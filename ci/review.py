@@ -36,7 +36,6 @@ def read(url):
 def export(name):
     import numpy as np
     import torch
-    from onnx import TensorProto
     import onnxruntime as ort
     from onnxruntime.quantization import quantize_dynamic, QuantType
     from transformers import ViTForImageClassification
@@ -77,9 +76,11 @@ def export(name):
         def forward(self, pixels):
             small = torch.nn.functional.interpolate(
                 pixels, size=(224, 224), mode="bilinear", align_corners=False)
-            base = self.backbone(small)[0]
-            large = self.backbone(pixels, interpolate_pos_encoding=True)[0]
-            return (base + large) * .5
+            # The head is affine. Projecting the mean CLS token produces the
+            # same mean logits, with a single weight transpose for quantization.
+            base = self.backbone.vit(small)[0][:, 0]
+            large = self.backbone.vit(pixels, interpolate_pos_encoding=True)[0][:, 0]
+            return self.backbone.classifier((base + large) * .5)
 
     model = TwoScale(model).eval()
     original = str(root / "fp32.onnx")
@@ -89,10 +90,7 @@ def export(name):
         torch.onnx.export(model, (dummy,), original, opset_version=17,
                           input_names=["pixels"], output_names=["logits"])
     quantize_dynamic(original, path, op_types_to_quantize=["MatMul", "Gemm"],
-                     weight_type=QuantType.QUInt8,
-                     # ORT splits the FP32 classifier heads into MatMul and Add
-                     # after shape inference, leaving their intermediate untyped.
-                     extra_options={"DefaultTensorType": TensorProto.FLOAT})
+                     weight_type=QuantType.QUInt8)
     session = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
     inp, = session.get_inputs()
     out, = session.get_outputs()
@@ -104,7 +102,12 @@ def export(name):
     for image in (np.zeros(SHAPE, np.float32), rng.uniform(-1, 1, SHAPE).astype("float32"),
                   np.linspace(-1, 1, np.prod(SHAPE), dtype="float32").reshape(SHAPE)):
         with torch.inference_mode():
-            ref = model(torch.from_numpy(image)).softmax(-1).numpy()
+            source = torch.from_numpy(image)
+            smaller = torch.nn.functional.interpolate(
+                source, size=(224, 224), mode="bilinear", align_corners=False)
+            base = model.backbone(smaller)[0]
+            large = model.backbone(source, interpolate_pos_encoding=True)[0]
+            ref = ((base + large) * .5).softmax(-1).numpy()
         logits, = session.run(None, {"pixels": image})
         prob = torch.from_numpy(logits).softmax(-1).numpy()
         assert np.isfinite(prob).all() and np.isfinite(ref).all()
