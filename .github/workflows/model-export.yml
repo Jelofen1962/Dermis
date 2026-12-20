@@ -23,7 +23,6 @@ jobs:
           cache: pip
           cache-dependency-path: ci/requirements.txt
       - run: python -m pip install -r ci/requirements.txt
-      - run: python ci/inspect_model.py
       - run: python ci/export.py
       - uses: actions/upload-artifact@v4
         with:

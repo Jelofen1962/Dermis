@@ -70,7 +70,7 @@ class _PhotoPageState extends State<PhotoPage> {
           ? SkinMap.extract(
               Size(result['width'].toDouble(), result['height'].toDouble()),
               (result['points'] as List).cast<double>(),
-              result['pixels'] as Uint8List,
+              result['mask'] as Uint8List,
             )
           : null;
     } on PlatformException {

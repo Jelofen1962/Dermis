@@ -1,3 +1,4 @@
+import inspect_model as skin
 import hashlib
 import json
 import re
@@ -31,12 +32,16 @@ if __name__ == "__main__":
     with zipfile.ZipFile(ZIP) as z:
         manifest = json.loads(z.read("manifest.json"))
         data = z.read("yunet.onnx")
-        if (manifest["version"] != 1 or manifest["revision"] != REV
+        skin.check(z.read(skin.NAME))
+        terms = z.read(skin.LICENSE)
+        if (manifest["version"] != 2 or manifest["segmentation"] != skin.CONTRACT
+                or hashlib.sha256(terms).hexdigest() != manifest["segmentation_license_sha256"]
+                or b"Version 2.0, January 2004" not in terms or manifest["revision"] != REV
                 or manifest["sha256"] != digest or hashlib.sha256(data).hexdigest() != digest
                 or manifest["input"] != [1, 3, 640, 640] or manifest["validated"] is not True
                 or z.read("LICENSE") != license_text):
             raise ValueError("Incompatible model bundle")
         dest = Path("assets")
         dest.mkdir(exist_ok=True)
-        for name in ("yunet.onnx", "LICENSE", "manifest.json"):
+        for name in (skin.NAME, skin.LICENSE, "yunet.onnx", "LICENSE", "manifest.json"):
             (dest / name).write_bytes(z.read(name))

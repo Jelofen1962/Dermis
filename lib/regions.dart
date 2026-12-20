@@ -54,47 +54,6 @@ class FaceFrame {
     return FaceFrame(origin, axis, nose, mouth);
   }
 
-  // Estimate the portrait's own luminance and chroma from inner cheek pixels.
-  // Never apply an absolute skin color range across different people.
-  Uint8List mask(Size size, Uint8List pixels) {
-    final result = Uint8List(256 * 256);
-    if (pixels.length != result.length * 3) return result;
-    final samples = List.generate(3, (_) => <int>[]);
-    for (final side in [-.48, .48]) {
-      final center = origin + axis * side + Offset(-axis.dy, axis.dx) * .43;
-      final cx = (center.dx * 256 / size.width).floor();
-      final cy = (center.dy * 256 / size.height).floor();
-      final rx = (axis.distance * 22 / size.width).ceil();
-      final ry = (axis.distance * 22 / size.height).ceil();
-      for (var y = cy - ry; y <= cy + ry; y++) {
-        for (var x = cx - rx; x <= cx + rx; x++) {
-          if (x < 0 || y < 0 || x >= 256 || y >= 256) continue;
-          final offset = (y * 256 + x) * 3;
-          for (var c = 0; c < 3; c++) {
-            samples[c].add(pixels[offset + c]);
-          }
-        }
-      }
-    }
-    if (samples.first.length < 12) return result;
-    final median = samples.map((values) {
-      values.sort();
-      return values[values.length ~/ 2];
-    }).toList();
-    for (var i = 0; i < result.length; i++) {
-      final y = pixels[i * 3];
-      final cr = pixels[i * 3 + 1] - median[1];
-      final cb = pixels[i * 3 + 2] - median[2];
-      if (y > 8 &&
-          y < 249 &&
-          (y - median[0]).abs() < 65 &&
-          cr * cr + cb * cb <= 324) {
-        result[i] = 1;
-      }
-    }
-    return result;
-  }
-
   Zone? zone(double px, double py) {
     final dx = px - origin.dx;
     final dy = py - origin.dy;
@@ -119,10 +78,9 @@ class SkinMap {
   final Size size;
   final Map<Zone, Path> paths;
 
-  static SkinMap? extract(Size size, List<double> points, Uint8List pixels) {
+  static SkinMap? extract(Size size, List<double> points, Uint8List mask) {
     final frame = FaceFrame.fromPoints(points);
-    if (frame == null) return null;
-    final mask = frame.mask(size, pixels);
+    if (frame == null || mask.length != 256 * 256) return null;
     final paths = <Zone, Path>{};
     final dx = size.width / 256;
     final dy = size.height / 256;

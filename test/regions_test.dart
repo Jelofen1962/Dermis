@@ -9,10 +9,10 @@ void main() {
   const points = <double>[98, 100, 158, 100, 128, 131, 109, 157, 147, 157];
 
   test('extracts five zones only where skin is present', () {
-    final mask = Uint8List(65536 * 3);
+    final mask = Uint8List(65536);
     expect(SkinMap.extract(size, points, mask), isNull);
-    mask.fillRange(0, mask.length, 120);
-    mask[(60 * 256 + 128) * 3 + 1] = 210;
+    mask.fillRange(0, mask.length, 1);
+    mask[60 * 256 + 128] = 0;
     final map = SkinMap.extract(size, points, mask)!;
     expect(map.paths.keys, unorderedEquals(Zone.values));
     final forehead = map.paths[Zone.forehead]!;

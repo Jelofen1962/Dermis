@@ -19,6 +19,9 @@ import org.opencv.imgproc.Imgproc
 import org.opencv.objdetect.FaceDetectorYN
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import org.tensorflow.lite.Interpreter
 import kotlin.concurrent.thread
 import kotlin.math.max
 
@@ -110,16 +113,53 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun skinPixels(bgr: Mat): ByteArray {
+    private fun skinMask(rgba: Mat): ByteArray {
+        val count = 256 * 256
+        val input = ByteBuffer.allocateDirect(count * 3 * 4).order(ByteOrder.nativeOrder())
         val small = Mat()
+        val rgb = Mat()
         try {
-            Imgproc.resize(bgr, small, Size(256.0, 256.0), 0.0, 0.0, Imgproc.INTER_AREA)
-            Imgproc.cvtColor(small, small, Imgproc.COLOR_BGR2YCrCb)
-            val pixels = ByteArray(256 * 256 * 3)
-            check(small.get(0, 0, pixels) == pixels.size)
-            return pixels
+            Imgproc.resize(rgba, small, Size(256.0, 256.0), 0.0, 0.0, Imgproc.INTER_LINEAR)
+            Imgproc.cvtColor(small, rgb, Imgproc.COLOR_RGBA2RGB)
+            val bytes = ByteArray(count * 3)
+            check(rgb.get(0, 0, bytes) == bytes.size)
+            for (value in bytes) input.putFloat((value.toInt() and 255) / 127.5f - 1f)
+            input.rewind()
         } finally {
+            rgb.release()
             small.release()
+        }
+        val model = assets.open("flutter_assets/assets/selfie_multiclass_256x256.tflite").use {
+            val buffer = ByteBuffer.allocateDirect(16371837).order(ByteOrder.nativeOrder())
+            val chunk = ByteArray(65536)
+            while (true) {
+                val n = it.read(chunk)
+                if (n < 0) break
+                buffer.put(chunk, 0, n)
+            }
+            check(!buffer.hasRemaining())
+            buffer.rewind()
+            buffer
+        }
+        val scores = ByteBuffer.allocateDirect(count * 6 * 4).order(ByteOrder.nativeOrder())
+        Interpreter(model, Interpreter.Options().setNumThreads(2)).use { engine ->
+            check(engine.getInputTensor(0).shape().contentEquals(intArrayOf(1, 256, 256, 3)))
+            check(engine.getOutputTensor(0).shape().contentEquals(intArrayOf(1, 256, 256, 6)))
+            engine.run(input, scores)
+        }
+        scores.rewind()
+        // The pinned labels file assigns face-skin to class 3, body-skin to 2.
+        return ByteArray(count) {
+            var best = Float.NEGATIVE_INFINITY
+            var category = -1
+            for (c in 0 until 6) {
+                val score = scores.getFloat()
+                if (score > best) {
+                    best = score
+                    category = c
+                }
+            }
+            if (category == 3) 1.toByte() else 0.toByte()
         }
     }
 
@@ -157,7 +197,7 @@ class MainActivity : FlutterActivity() {
                 "width" to bitmap.width,
                 "height" to bitmap.height,
                 "points" to points,
-                "pixels" to if (points.isEmpty()) ByteArray(0) else skinPixels(bgr),
+                "mask" to if (points.isEmpty()) ByteArray(0) else skinMask(rgba),
                 "faces" to bounds,
                 "quality" to quality(bgr, faces)
             )

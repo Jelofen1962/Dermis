@@ -1,3 +1,4 @@
+import inspect_model as skin
 import hashlib
 import json
 import zipfile
@@ -37,10 +38,17 @@ for img in (np.zeros((640, 640, 3), np.uint8),
         np.testing.assert_allclose(a, b, atol=0.001, rtol=0.001)
         errors[name] = max(errors.get(name, 0), float(np.max(np.abs(a-b))))
     assert detector.detect(img)[1] is None
-report = dict(version=1, revision=REV, sha256=digest, license="MIT", input=shape,
+weights, terms = skin.acquire()
+with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr(skin.NAME, weights)
+    z.writestr(skin.LICENSE, terms)
+with zipfile.ZipFile(ZIP) as z:
+    error = skin.compare(weights, z.read(skin.NAME))
+report = dict(version=2, segmentation=skin.CONTRACT, segmentation_max_error=error,
+              segmentation_license_sha256=hashlib.sha256(terms).hexdigest(), revision=REV, sha256=digest, license="MIT", input=shape,
               outputs=outputs, max_abs_error=errors, validated=True, format="ONNX")
 Path("manifest.json").write_text(json.dumps(report, indent=2))
-with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(ZIP, "a", zipfile.ZIP_DEFLATED) as z:
     z.writestr("yunet.onnx", model)
     z.writestr("LICENSE", license_text)
     z.write("manifest.json")

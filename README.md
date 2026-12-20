@@ -11,9 +11,10 @@ All to restore the map, or switch off the overlay to view the original.
 Left and right refer to the displayed image. Clear photo removes the current
 preview and map. No photos or region measurements are saved by Dermis.
 
-YuNet supplies the eye, nose and mouth landmarks. Dermis estimates skin
-from the two inner cheek patches in YCrCb space and intersects that mask
-with five landmark-relative regions. Eye, brow and lip margins are approximate.
+YuNet supplies the eye, nose and mouth landmarks. Google MediaPipe Selfie Multiclass v1
+(Apache 2.0) provides the face-skin class. Dermis intersects its mask with
+five landmark-relative regions. The model stays in its original TFLite format.
+The bundle carries both licenses and the model card revision. Eye, brow and lip margins are approximate.
 The mask can miss skin or include hair, makeup or background, especially
 with occlusion, unusual lighting or head rotation. These are visual guides
 only. No skin health or disease classification is performed.

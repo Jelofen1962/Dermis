@@ -59,7 +59,7 @@ jobs:
           flutter create --no-pub --platforms android --org com.jelofen "$host"
           gradle="$host/android/app/build.gradle.kts"
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 28/' "$gradle"
-          echo 'dependencies { implementation("org.opencv:opencv:4.11.0") }' >> "$gradle"
+          echo 'dependencies { implementation("org.opencv:opencv:4.11.0"); implementation("org.tensorflow:tensorflow-lite:2.14.0") }' >> "$gradle"
           sed -i 's/android:label="dermis"/android:label="Dermis"/' "$host/android/app/src/main/AndroidManifest.xml"
           cp -rn "$host/android" .
       - run: flutter pub get
@@ -77,7 +77,7 @@ jobs:
             grep -i 'CN=Android Debug' signer.txt
             unzip -Z1 "$apk" > contents.txt
             test "$(awk -F/ '/^lib\// {print $2}' contents.txt | sort -u)" = "$abi"
-            for lib in flutter app opencv_java4; do
+            for lib in flutter app opencv_java4 tensorflowlite_jni; do
               grep -Fx "lib/$abi/lib$lib.so" contents.txt
             done
           done
@@ -85,7 +85,9 @@ jobs:
           jarsigner -verify dermis-release.aab | grep 'jar verified'
           keytool -printcert -jarfile dermis-release.aab | grep -i 'CN=Android Debug'
           for path in dermis-release-*.apk dermis-release.aab; do
-            unzip -p "$path" '*assets/flutter_assets/assets/yunet.onnx' | cmp - assets/yunet.onnx
+            for file in yunet.onnx selfie_multiclass_256x256.tflite LICENSE-MediaPipe.txt; do
+              unzip -p "$path" "*assets/flutter_assets/assets/$file" | cmp - "assets/$file"
+            done
             echo "$path $(stat -c%s "$path") $(sha256sum "$path" | cut -d' ' -f1)" | tee -a packages.txt
           done
           jq -Rn --arg run "$RUN_ID" --arg commit "$(git rev-parse HEAD)" \
