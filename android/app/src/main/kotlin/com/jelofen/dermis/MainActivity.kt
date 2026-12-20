@@ -110,6 +110,19 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun skinPixels(bgr: Mat): ByteArray {
+        val small = Mat()
+        try {
+            Imgproc.resize(bgr, small, Size(256.0, 256.0), 0.0, 0.0, Imgproc.INTER_AREA)
+            Imgproc.cvtColor(small, small, Imgproc.COLOR_BGR2YCrCb)
+            val pixels = ByteArray(256 * 256 * 3)
+            check(small.get(0, 0, pixels) == pixels.size)
+            return pixels
+        } finally {
+            small.release()
+        }
+    }
+
     private fun analyze(uri: Uri): Map<String, Any> {
         val engine = detector
         val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) {
@@ -134,10 +147,17 @@ class MainActivity : FlutterActivity() {
                     bounds.add(faces.get(row, col)[0] / extent)
                 }
             }
+            val points = if (faces.rows() == 1) {
+                (4..13).map { faces.get(0, it)[0] }
+            } else emptyList()
             val stream = ByteArrayOutputStream()
             check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream))
             return mapOf(
                 "preview" to stream.toByteArray(),
+                "width" to bitmap.width,
+                "height" to bitmap.height,
+                "points" to points,
+                "pixels" to if (points.isEmpty()) ByteArray(0) else skinPixels(bgr),
                 "faces" to bounds,
                 "quality" to quality(bgr, faces)
             )

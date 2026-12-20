@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'regions.dart';
+
 void main() => runApp(const Dermis());
 
 String guidance(List<double> face, [List<double> quality = const []]) {
@@ -46,6 +48,10 @@ class PhotoPage extends StatefulWidget {
 class _PhotoPageState extends State<PhotoPage> {
   static const channel = MethodChannel('dermis/photo');
   Uint8List? preview;
+  SkinMap? skin;
+  Zone? selected;
+  bool original = false;
+  bool singleFace = false;
   String message = 'Check framing, light and focus.';
   bool busy = false;
 
@@ -55,12 +61,22 @@ class _PhotoPageState extends State<PhotoPage> {
       final result = await channel.invokeMapMethod<String, dynamic>('choose');
       if (!mounted || result == null) return;
       preview = result['preview'] as Uint8List;
-      message = guidance(
-        (result['faces'] as List).cast<double>(),
-        (result['quality'] as List).cast<double>(),
-      );
+      final faces = (result['faces'] as List).cast<double>();
+      message = guidance(faces, (result['quality'] as List).cast<double>());
+      singleFace = faces.length == 4;
+      selected = null;
+      original = false;
+      skin = singleFace
+          ? SkinMap.extract(
+              Size(result['width'].toDouble(), result['height'].toDouble()),
+              (result['points'] as List).cast<double>(),
+              result['pixels'] as Uint8List,
+            )
+          : null;
     } on PlatformException {
       preview = null;
+      skin = null;
+      singleFace = false;
       message = 'Could not check this photo. Try another image.';
     } finally {
       if (mounted) setState(() => busy = false);
@@ -87,10 +103,47 @@ class _PhotoPageState extends State<PhotoPage> {
                 color: const Color(0xffe1eee9),
                 child: preview == null
                     ? const Icon(Icons.portrait_outlined, size: 96)
-                    : Image.memory(preview!, fit: BoxFit.contain),
+                    : CustomPaint(
+                        foregroundPainter: skin == null || original
+                            ? null
+                            : SkinOverlay(skin!, selected),
+                        child: Image.memory(preview!, fit: BoxFit.contain),
+                      ),
               ),
             ),
           ),
+          if (skin != null) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Show skin regions'),
+              value: !original,
+              onChanged: (value) => setState(() => original = !value),
+            ),
+            if (!original) ...[
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('All'),
+                    selected: selected == null,
+                    onSelected: (_) => setState(() => selected = null),
+                  ),
+                  for (final zone in Zone.values)
+                    if (skin!.paths.containsKey(zone))
+                      ChoiceChip(
+                        avatar: CircleAvatar(backgroundColor: zone.color),
+                        label: Text(zone.label),
+                        selected: selected == zone,
+                        onSelected: (active) => setState(() {
+                          selected = active ? zone : null;
+                        }),
+                      ),
+                ],
+              ),
+              const Text('Estimates only. Left and right follow the photo.'),
+            ],
+          ] else if (singleFace)
+            const Text('Try a clear front-facing photo for the skin map.'),
           const SizedBox(height: 24),
           Semantics(
             liveRegion: true,
@@ -108,6 +161,8 @@ class _PhotoPageState extends State<PhotoPage> {
                   ? null
                   : () => setState(() {
                       preview = null;
+                      skin = null;
+                      singleFace = false;
                       message = 'Check framing, light and focus.';
                     }),
               child: const Text('Clear photo'),

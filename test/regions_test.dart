@@ -1,0 +1,35 @@
+import 'dart:typed_data';
+
+import 'package:dermis/regions.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const size = Size(256, 256);
+  const points = <double>[98, 100, 158, 100, 128, 131, 109, 157, 147, 157];
+
+  test('extracts five zones only where skin is present', () {
+    final mask = Uint8List(65536 * 3);
+    expect(SkinMap.extract(size, points, mask), isNull);
+    mask.fillRange(0, mask.length, 120);
+    mask[(60 * 256 + 128) * 3 + 1] = 210;
+    final map = SkinMap.extract(size, points, mask)!;
+    expect(map.paths.keys, unorderedEquals(Zone.values));
+    final forehead = map.paths[Zone.forehead]!;
+    expect(forehead.contains(const Offset(128.5, 60.5)), false);
+    expect(map.paths[Zone.forehead]!.contains(const Offset(120, 60)), true);
+    expect(map.paths[Zone.nose]!.contains(const Offset(128, 130)), true);
+    expect(map.paths[Zone.left]!.contains(const Offset(90, 130)), true);
+    expect(map.paths[Zone.right]!.contains(const Offset(166, 130)), true);
+    expect(map.paths[Zone.chin]!.contains(const Offset(128, 183)), true);
+  });
+
+  test('omits eyes, brows and lips and rejects invalid geometry', () {
+    final frame = FaceFrame.fromPoints(points)!;
+    expect(frame.zone(98, 100), isNull);
+    expect(frame.zone(158, 84), isNull);
+    expect(frame.zone(128, 157), isNull);
+    expect(FaceFrame.fromPoints([]), isNull);
+    expect(FaceFrame.fromPoints(List.filled(10, 0)), isNull);
+  });
+}
