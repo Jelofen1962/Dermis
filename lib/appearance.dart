@@ -200,7 +200,8 @@ Map<Zone, Reading> measure(Photo photo) {
         texture: complete ? gradient / 8 : null,
         shine: math.max(0.0, s.l - median),
         support:
-            neighbors / 121 *
+            neighbors /
+            121 *
             coverage *
             math.min(1.0, photo.focus / 100) *
             math.min(1.0, lightFactor),

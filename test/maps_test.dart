@@ -39,7 +39,8 @@ void main() {
       expect(field.mean, isNotNull);
       expect(field.values.values.every((v) => v.isFinite), true);
     }
-    HeatField view(HeatLayer layer) => HeatField(skin, readings, layer, Group.t);
+    HeatField view(HeatLayer layer) =>
+        HeatField(skin, readings, layer, Group.t);
     expect(view(HeatLayer.red).values[spot], greaterThan(6));
     expect(view(HeatLayer.tone).values[spot], greaterThan(0));
     expect(view(HeatLayer.texture).values[spot], greaterThan(0));
@@ -49,12 +50,8 @@ void main() {
   });
 
   test('subregions partition the measured pixels', () {
-    HeatField view(Enum region) => HeatField(
-      skin,
-      readings,
-      HeatLayer.support,
-      region,
-    );
+    HeatField view(Enum region) =>
+        HeatField(skin, readings, HeatLayer.support, region);
     final t = view(Group.t).values.keys.toSet();
     final u = view(Group.u).values.keys.toSet();
     expect(t.intersection(u), isEmpty);

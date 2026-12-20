@@ -181,9 +181,9 @@ class _PhotoPageState extends State<PhotoPage> {
                   ? null
                   : () {
                       final viewer = MapViewer(preview!, skin!, readings);
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => viewer),
-                      );
+                      Navigator.of(
+                        context,
+                      ).push(MaterialPageRoute<void>(builder: (_) => viewer));
                     },
               icon: const Icon(Icons.layers_outlined),
               label: const Text('Explore skin maps'),

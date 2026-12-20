@@ -204,22 +204,19 @@ class _MapViewerState extends State<MapViewer> {
     ),
   );
 
-  Widget control(
-    String name,
-    double value,
-    ValueChanged<double> onChange,
-  ) => Row(
-    children: [
-      SizedBox(width: 84, child: Text(name)),
-      Expanded(
-        child: Semantics(
-          label: name,
-          child: Slider(value: value, onChanged: onChange),
-        ),
-      ),
-      Text('${(100 * value).round()}%'),
-    ],
-  );
+  Widget control(String name, double value, ValueChanged<double> onChange) =>
+      Row(
+        children: [
+          SizedBox(width: 84, child: Text(name)),
+          Expanded(
+            child: Semantics(
+              label: name,
+              child: Slider(value: value, onChanged: onChange),
+            ),
+          ),
+          Text('${(100 * value).round()}%'),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -348,12 +345,8 @@ class _Reveal extends CustomClipper<Rect> {
   final double split;
 
   @override
-  Rect getClip(Size size) => Rect.fromLTRB(
-    size.width * split,
-    0,
-    size.width,
-    size.height,
-  );
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(size.width * split, 0, size.width, size.height);
 
   @override
   bool shouldReclip(_Reveal oldClipper) => oldClipper.split != split;

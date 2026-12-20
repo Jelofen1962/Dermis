@@ -119,6 +119,7 @@ class SkinMap {
     final id = parts[index];
     return id == 0 ? null : Area.values[id - 1];
   }
+
   final List<int> areas;
 
   final Size size;
