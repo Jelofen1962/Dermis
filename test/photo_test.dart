@@ -23,11 +23,11 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     await tester.pumpWidget(const Dermis());
     final button = find.text('Choose photo');
-    await tester.ensureVisible(button);
+    await tester.scrollUntilVisible(button, 200);
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.textContaining('Could not'), findsOneWidget);
-    await tester.ensureVisible(button);
+    await tester.scrollUntilVisible(button, 200);
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(calls, 2);
