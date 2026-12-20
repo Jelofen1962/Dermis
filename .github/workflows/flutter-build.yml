@@ -42,7 +42,10 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ env.RUN_ID }}
           name: dermis-model-bundle
-      - run: python3 ci/verify.py
+      - name: Verify and unpack model bundle
+        run: |
+          python3 ci/verify.py
+          rm dermis-model-bundle.zip
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -122,6 +125,8 @@ jobs:
       - name: Build app bundle with clean intermediates
         shell: bash
         run: |
+          # Verified APKs are already published. Free runner space for the AAB.
+          rm dermis-release-{arm64-v8a,armeabi-v7a,x86_64}.apk
           (cd android && bash gradlew --stop)
           flutter clean
           flutter pub get
