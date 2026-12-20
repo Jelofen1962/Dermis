@@ -1,0 +1,89 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dermis/appearance.dart';
+import 'package:dermis/maps.dart';
+import 'package:dermis/regions.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const size = Size(256, 256);
+  const points = <double>[98, 100, 158, 100, 128, 131, 109, 157, 147, 157];
+  late SkinMap skin;
+  late Map<Zone, Reading> readings;
+  const hole = 60 * 256 + 128;
+  const glare = 60 * 256 + 115;
+  const spot = 60 * 256 + 140;
+
+  setUp(() {
+    final mask = Uint8List(65536)..fillRange(0, 65536, 1);
+    mask[hole] = 0;
+    skin = SkinMap.extract(size, points, mask)!;
+    final rgb = Uint8List(65536 * 3)..fillRange(0, 65536 * 3, 128);
+    rgb.fillRange(glare * 3, glare * 3 + 3, 255);
+    rgb[spot * 3] = 170;
+    readings = measure((
+      rgb: rgb,
+      zones: skin.zones,
+      areas: skin.areas,
+      focus: 130,
+      light: 128,
+    ));
+  });
+
+  test('all layers respect holes and separate glare from local contrast', () {
+    for (final layer in HeatLayer.values) {
+      final field = HeatField(skin, readings, layer, Group.all);
+      expect(field.values.containsKey(hole), false);
+      expect(field.mean, isNotNull);
+      expect(field.values.values.every((v) => v.isFinite), true);
+    }
+    HeatField view(HeatLayer layer) => HeatField(skin, readings, layer, Group.t);
+    expect(view(HeatLayer.red).values[spot], greaterThan(6));
+    expect(view(HeatLayer.tone).values[spot], greaterThan(0));
+    expect(view(HeatLayer.texture).values[spot], greaterThan(0));
+    expect(view(HeatLayer.shine).values[glare], greaterThan(25));
+    expect(view(HeatLayer.support).values[glare], 0);
+    expect(view(HeatLayer.red).values[glare], isNull);
+  });
+
+  test('subregions partition the measured pixels', () {
+    HeatField view(Enum region) => HeatField(
+      skin,
+      readings,
+      HeatLayer.support,
+      region,
+    );
+    final t = view(Group.t).values.keys.toSet();
+    final u = view(Group.u).values.keys.toSet();
+    expect(t.intersection(u), isEmpty);
+    expect(t.union(u), view(Group.all).values.keys.toSet());
+    for (final area in Area.values) {
+      expect(view(area).mean, isNotNull, reason: area.label);
+    }
+    expect(HeatField(skin, {}, HeatLayer.tone, Group.all).mean, isNull);
+  });
+
+  testWidgets('compare and reset zoom', (tester) async {
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    );
+    await tester.pumpWidget(MaterialApp(home: MapViewer(png, skin, readings)));
+    await tester.pumpAndSettle();
+    final viewer = tester.widget<InteractiveViewer>(
+      find.byType(InteractiveViewer),
+    );
+    final controller = viewer.transformationController!;
+    controller.value = Matrix4.diagonal3Values(2, 2, 1);
+    await tester.tap(find.byTooltip('Show original'));
+    await tester.pumpAndSettle();
+    expect(find.text('Original photo'), findsOneWidget);
+    expect(controller.value.getMaxScaleOnAxis(), 2);
+    await tester.tap(find.byTooltip('Show analysis'));
+    await tester.tap(find.byTooltip('Reset zoom'));
+    await tester.pumpAndSettle();
+    expect(controller.value.getMaxScaleOnAxis(), 1);
+    expect(find.text('Original photo'), findsNothing);
+  });
+}

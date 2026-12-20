@@ -26,9 +26,19 @@ Sample lab(int red, int green, int blue) {
   return (l: 116 * y - 16, a: 500 * (x - y), b: 200 * (y - z));
 }
 
+typedef Pixel = ({
+  int index,
+  double? redness,
+  double? tone,
+  double? texture,
+  double? shine,
+  double support,
+});
+
 class Reading {
   const Reading({
     required this.color,
+    required this.pixels,
     required this.marks,
     required this.spread,
     required this.variation,
@@ -42,6 +52,7 @@ class Reading {
   });
 
   final Sample color;
+  final List<Pixel> pixels;
   final List<Mark> marks;
   final double spread;
   final double variation;
@@ -104,6 +115,7 @@ Map<Zone, Reading> measure(Photo photo) {
     var a = 0.0;
     var b = 0.0;
     final valid = <int>[];
+    final field = <Pixel>[];
     for (final i in pixels) {
       final s = samples[i]!;
       if (s.l < 8 || s.l < median - 22) {
@@ -119,6 +131,14 @@ Map<Zone, Reading> measure(Photo photo) {
         b += s.b;
         continue;
       }
+      field.add((
+        index: i,
+        redness: null,
+        tone: null,
+        texture: null,
+        shine: candidates.containsKey(i) ? math.max(0.0, s.l - median) : null,
+        support: 0.0,
+      ));
       samples[i] = null;
     }
     final n = valid.length;
@@ -153,13 +173,15 @@ Map<Zone, Reading> measure(Photo photo) {
           _square(delta) + _square(s.a - color.a) + _square(s.b - color.b);
       residual += _square(delta);
       if (delta < -6) dark++;
-      if (x == 0 || x == 255 || y == 0 || y == 255) continue;
+      final chroma = s.a - redness / neighbors;
+      final interior = x > 0 && x < 255 && y > 0 && y < 255;
       // Count non-uniform local binary patterns, with a noise floor of 2 L*.
       const ring = [-257, -256, -255, 1, 257, 256, 255, -1];
       var bits = 0;
       var gradient = 0.0;
-      var complete = true;
+      var complete = interior;
       for (final offset in ring) {
+        if (!interior) break;
         final j = i + offset;
         if (photo.zones[j] != zone.index + 1 || samples[j] == null) {
           complete = false;
@@ -169,12 +191,26 @@ Map<Zone, Reading> measure(Photo photo) {
         bits = (bits << 1) | (diff > 2 ? 1 : 0);
         gradient += diff.abs();
       }
+      // Support describes sampling conditions, not diagnostic certainty.
+      final lightFactor = math.min(photo.light, 260 - photo.light) / 65;
+      field.add((
+        index: i,
+        redness: neighbors >= 20 ? chroma : null,
+        tone: neighbors >= 20 ? delta.abs() : null,
+        texture: complete ? gradient / 8 : null,
+        shine: math.max(0.0, s.l - median),
+        support:
+            neighbors / 121 *
+            coverage *
+            math.min(1.0, photo.focus / 100) *
+            math.min(1.0, lightFactor),
+      ));
       if (!complete) continue;
       var changes = (bits ^ ((bits << 1) | (bits >> 7))) & 255;
       changes &= changes - 1;
       changes &= changes - 1;
       if (changes != 0) texture++;
-      if (s.a - redness / neighbors > 6) {
+      if (chroma > 6) {
         candidates[i] = PatternKind.red;
       } else if (delta < -6) {
         candidates[i] = PatternKind.dark;
@@ -187,6 +223,7 @@ Map<Zone, Reading> measure(Photo photo) {
     if (centers < 40) continue;
     result[zone] = Reading(
       color: color,
+      pixels: field,
       marks: groupMarks(candidates),
       spread: math.sqrt(spread / n),
       variation: math.sqrt(residual / n),

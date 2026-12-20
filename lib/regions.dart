@@ -17,6 +17,25 @@ enum Zone {
   final Color color;
 }
 
+enum Area {
+  upper('Upper forehead', Zone.forehead),
+  central('Central forehead', Zone.forehead),
+  leftTemple('Left temple', Zone.forehead),
+  rightTemple('Right temple', Zone.forehead),
+  leftEye('Below left eye', Zone.left),
+  rightEye('Below right eye', Zone.right),
+  leftCheek('Left cheek', Zone.left),
+  rightCheek('Right cheek', Zone.right),
+  bridge('Nose bridge', Zone.nose),
+  tip('Nose tip', Zone.nose),
+  chin('Chin', Zone.chin),
+  jaw('Jawline', Zone.chin);
+
+  const Area(this.label, this.zone);
+  final String label;
+  final Zone zone;
+}
+
 // Coordinates are measured in eye distances, relative to the eye midpoint.
 class FaceFrame {
   FaceFrame(this.origin, this.axis, this.nose, this.mouth);
@@ -56,28 +75,50 @@ class FaceFrame {
     return FaceFrame(origin, axis, nose, mouth);
   }
 
-  Zone? zone(double px, double py) {
+  Zone? zone(double px, double py) => area(px, py)?.zone;
+
+  Area? area(double px, double py) {
     final dx = px - origin.dx;
     final dy = py - origin.dy;
     final x = (dx * axis.dx + dy * axis.dy) / axis.distanceSquared;
     final y = (dy * axis.dx - dx * axis.dy) / axis.distanceSquared;
     final width = x.abs();
-    if (y < -.5 && y > -1.05 && width < .72) return Zone.forehead;
+    if (y < -.5 && y > -1.05 && width < .72) {
+      return y < -.78 ? Area.upper : Area.central;
+    }
+    if (width > .82 && width < 1.02 && y > -.64 && y < -.14) {
+      return x < 0 ? Area.leftTemple : Area.rightTemple;
+    }
     if (y < .23 || width > .94) return null;
     if (y > mouth.dy + .32 && y < mouth.dy + .58) {
-      return (x - mouth.dx).abs() < .38 ? Zone.chin : null;
+      if ((x - mouth.dx).abs() < .38) return Area.chin;
+    }
+    if (y > mouth.dy + .04 && y < mouth.dy + .42) {
+      final edge = .98 - (y - mouth.dy);
+      if (width > edge - .19 && width < edge) return Area.jaw;
     }
     if (y > mouth.dy - .27 && (x - mouth.dx).abs() < .66) return null;
-    if (y < nose.dy + .12 && (x - nose.dx).abs() < .19) return Zone.nose;
+    if (y < nose.dy + .12 && (x - nose.dx).abs() < .19) {
+      return y < nose.dy - .12 ? Area.bridge : Area.tip;
+    }
     if (y > mouth.dy || (x - nose.dx).abs() < .31) return null;
-    return x < 0 ? Zone.left : Zone.right;
+    if (y < .36 && width < .76) {
+      return x < 0 ? Area.leftEye : Area.rightEye;
+    }
+    return x < 0 ? Area.leftCheek : Area.rightCheek;
   }
 }
 
 class SkinMap {
-  SkinMap(this.size, this.paths, this.zones, this.areas);
+  SkinMap(this.size, this.paths, this.zones, this.areas, this.parts);
 
   final Uint8List zones;
+  final Uint8List parts;
+
+  Area? partAt(int index) {
+    final id = parts[index];
+    return id == 0 ? null : Area.values[id - 1];
+  }
   final List<int> areas;
 
   final Size size;
@@ -86,6 +127,7 @@ class SkinMap {
   static SkinMap? extract(Size size, List<double> points, Uint8List mask) {
     final frame = FaceFrame.fromPoints(points);
     if (frame == null || mask.length != 256 * 256) return null;
+    final parts = Uint8List(mask.length);
     final zones = Uint8List(mask.length);
     final areas = List.filled(Zone.values.length, 0);
     final paths = <Zone, Path>{};
@@ -97,11 +139,13 @@ class SkinMap {
       for (var x = 0; x <= 256; x++) {
         Zone? next;
         if (x < 256) {
-          final zone = frame.zone((x + .5) * dx, (y + .5) * dy);
-          if (zone != null) {
+          final part = frame.area((x + .5) * dx, (y + .5) * dy);
+          if (part != null) {
+            final zone = part.zone;
             areas[zone.index]++;
             final i = y * 256 + x;
             if (mask[i] != 0) {
+              parts[i] = part.index + 1;
               zones[i] = zone.index + 1;
               next = zone;
             }
@@ -116,7 +160,7 @@ class SkinMap {
         previous = next;
       }
     }
-    return paths.isEmpty ? null : SkinMap(size, paths, zones, areas);
+    return paths.isEmpty ? null : SkinMap(size, paths, zones, areas, parts);
   }
 }
 

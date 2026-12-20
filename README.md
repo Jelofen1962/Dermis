@@ -69,3 +69,26 @@ smaller than four pixels (nine for texture) are suppressed. These estimates
 can reflect shadows, hair or makeup. A dark spot is not evidence of a lesion,
 scar or pore. Lines need not be wrinkles. No under-eye, pore, scar or disease
 classification is provided. No training or fine-tuning is performed.
+
+## Interactive maps
+
+Tap Explore skin maps on a measured portrait. Pinch or pan, tap a skin
+region or select a region in the menu. The image button toggles the original
+at the same zoom. The Original slider moves a split comparison across the
+image. Reset zoom returns the portrait to fit.
+
+The viewer uses the 256 × 256 segmentation grid. Redness is a* minus the
+local mean. Tone is absolute deviation from local mean L*. Both require
+at least 20 usable samples in an 11 × 11 neighborhood. Texture averages
+absolute L* differences with eight neighbors. Shine shows positive lightness
+above the face median, including suspected reflections. Sampling support
+multiplies local usable fraction, zone coverage, exposure and focus factors.
+Glare and shadows receive zero support. Values outside each color scale are
+clipped for display only. Fewer than 20 samples suppress the selected map.
+Unmeasured skin remains transparent. These are uncalibrated image statistics.
+
+The five parent regions include 12 landmark-based subdivisions. Forehead
+includes temples, cheeks include below-eye bands and the chin group includes
+jawline samples. The T-zone groups upper and central forehead, bridge and
+nose tip. The U-zone is the remaining sampled skin. Boundaries are approximate.
+The maps do not detect individual pores or establish pigment or oil levels.

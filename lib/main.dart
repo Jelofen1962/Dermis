@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'appearance.dart';
 import 'appearance_panel.dart';
 import 'classifiers.dart';
+import 'maps.dart';
 import 'patterns.dart';
 import 'regions.dart';
 
@@ -174,6 +175,19 @@ class _PhotoPageState extends State<PhotoPage> {
               ),
             ),
           ),
+          if (readings.isNotEmpty)
+            FilledButton.tonalIcon(
+              onPressed: busy
+                  ? null
+                  : () {
+                      final viewer = MapViewer(preview!, skin!, readings);
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => viewer),
+                      );
+                    },
+              icon: const Icon(Icons.layers_outlined),
+              label: const Text('Explore skin maps'),
+            ),
           if (skin != null) ...[
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
