@@ -43,7 +43,7 @@ class _GapPageState extends State<GapPage> {
       return;
     }
     setState(() {
-      busy = true;
+      busy = !send;
       error = null;
     });
     try {
@@ -74,6 +74,7 @@ class _GapPageState extends State<GapPage> {
           ),
         );
         if (!mounted || approved != true) return;
+        setState(() => busy = true);
       }
       final connection = http.Client();
       client = connection;

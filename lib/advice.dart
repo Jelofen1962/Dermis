@@ -35,7 +35,6 @@ Dot, pit, pigmentation and under-eye markers are visual patterns only.
 Do not diagnose disease, grade severity or infer skin health from these.
 2. Compare only supplied history in chronological order. Consider lighting,
 pose, sampling, products and camera differences. Do not claim causation.
-Earlier portraits are named by the time ID in history.json.
 Map colors run from blue (lower) to yellow (higher), with transparent gaps.
 3. If web search is available, search using generic terms without private
 details. Prefer independent guidance and peer-reviewed evidence. Assess
@@ -78,7 +77,12 @@ class AdviceInput {
 
   String get prompt {
     final files = [...documents.keys, ...images.keys];
-    return '$instructions\nUse these inputs in order: ${files.join(', ')}.';
+    return [
+      instructions,
+      if (history.isNotEmpty)
+        'Match earlier portraits by their time IDs in history.json.',
+      'Use these inputs in order: ${files.join(', ')}.',
+    ].join('\n');
   }
 
   String get message => [
