@@ -1,0 +1,97 @@
+name: Flutter build
+on:
+  workflow_run:
+    workflows: ["Model export"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      model_run_id:
+        description: Successful main model export run ID
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: flutter-${{ github.event_name }}-${{ inputs.model_run_id || 'main' }}
+  cancel-in-progress: true
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RUN_ID: ${{ inputs.model_run_id || github.event.workflow_run.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - name: Require trusted export
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .path == ".github/workflows/model-export.yml" and .head_branch == "main" and
+            .head_repository.full_name == $repo and .conclusion == "success" and
+            (.event == "push" or .event == "workflow_dispatch")'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN_ID }}
+          name: dermis-model-bundle
+      - run: python3 ci/verify.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+      - name: Generate Android host in isolation
+        run: |
+          host="$RUNNER_TEMP/dermis"
+          flutter create --no-pub --platforms android --org com.jelofen "$host"
+          gradle="$host/android/app/build.gradle.kts"
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 28/' "$gradle"
+          echo 'dependencies { implementation("org.opencv:opencv:4.11.0") }' >> "$gradle"
+          sed -i 's/android:label="dermis"/android:label="Dermis"/' "$host/android/app/src/main/AndroidManifest.xml"
+          cp -rn "$host/android" .
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test --reporter expanded
+      - run: flutter build apk --release
+      - run: flutter build appbundle --release
+      - name: Verify signing and packaged model
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk dermis-release.apk
+          cp build/app/outputs/bundle/release/app-release.aab dermis-release.aab
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs dermis-release.apk > signer.txt
+          grep -i 'CN=Android Debug' signer.txt
+          jarsigner -verify dermis-release.aab | grep 'jar verified'
+          keytool -printcert -jarfile dermis-release.aab | grep -i 'CN=Android Debug'
+          for path in dermis-release.apk dermis-release.aab; do
+            unzip -p "$path" '*assets/flutter_assets/assets/yunet.onnx' | cmp - assets/yunet.onnx
+          done
+          jq -n --arg run "$RUN_ID" --arg commit "$(git rev-parse HEAD)" \
+            --arg apk "$(sha256sum dermis-release.apk | cut -d' ' -f1)" \
+            --arg aab "$(sha256sum dermis-release.aab | cut -d' ' -f1)" \
+            --slurpfile model assets/manifest.json \
+            '{commit:$commit,export_run:$run,model:$model[0],apk_sha256:$apk,aab_sha256:$aab,
+              signing:"Android debug key, release mode",device_tested:false,flutter:"3.32.8",
+              formatting:"passed",analysis:"passed",flutter_tests:"passed"}' > build-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dermis-android
+          if-no-files-found: error
+          path: |
+            dermis-release.apk
+            dermis-release.aab
+            build-report.json
