@@ -61,8 +61,11 @@ class Reading {
   final bool detectorAvailable;
   bool available(PatternKind kind) =>
       kind == PatternKind.spot ? detectorAvailable : details.available(kind);
-  double get density => 10000 * marks.where((m) =>
-      m.kind == PatternKind.red || m.kind == PatternKind.dark).length /
+  double get density =>
+      10000 *
+      marks
+          .where((m) => m.kind == PatternKind.red || m.kind == PatternKind.dark)
+          .length /
       pixels.where((p) => p.support > 0).length;
   final Sample color;
   final List<Pixel> pixels;
@@ -96,7 +99,14 @@ const darkThreshold = -4.5;
 const shadowLimit = 22;
 const backgroundRadii = [3, 7, 13];
 
-Map<Zone, Reading> measure(Photo photo, {DetailInput? detail, List<double>? detections, bool bilateral = false, bool frontFacing = true, List<int>? expected}) {
+Map<Zone, Reading> measure(
+  Photo photo, {
+  DetailInput? detail,
+  List<double>? detections,
+  bool bilateral = false,
+  bool frontFacing = true,
+  List<int>? expected,
+}) {
   const count = gridCells;
   if (photo.rgb.length != count * 3 ||
       photo.zones.length != count ||
@@ -132,8 +142,13 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail, List<double>? dete
       if (id == Area.rightEye.index + 1) bands[1]++;
     }
   }
-  final balanced = !bilateral || (frontFacing && bands.first >= 100 && bands.last >= 100 &&
-      math.min(bands.first, bands.last) >= .5 * math.max(bands.first, bands.last));
+  final balanced =
+      !bilateral ||
+      (frontFacing &&
+          bands.first >= 100 &&
+          bands.last >= 100 &&
+          math.min(bands.first, bands.last) >=
+              .5 * math.max(bands.first, bands.last));
   for (final zone in Zone.values) {
     final pixels = indices[zone.index];
     final area = photo.areas[zone.index];
@@ -174,7 +189,9 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail, List<double>? dete
     }
     final n = valid.length;
     final coverage = n / area;
-    final geometry = expected == null ? 1.0 : pixels.length / math.max(1, expected[zone.index]);
+    final geometry = expected == null
+        ? 1.0
+        : pixels.length / math.max(1, expected[zone.index]);
     if (n < 100 || coverage < .55) continue;
     final color = (l: l / n, a: a / n, b: b / n);
     var spread = 0.0;
@@ -215,10 +232,14 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail, List<double>? dete
       }
       final delta = neighbors == 0 ? 0.0 : s.l - sum / weight;
       final chroma = neighbors == 0 ? 0.0 : s.a - redness / weight;
-      spread += _square(delta) + _square(s.a - color.a) + _square(s.b - color.b);
+      spread +=
+          _square(delta) + _square(s.a - color.a) + _square(s.b - color.b);
       residual += _square(delta);
       if (delta < darkThreshold) dark++;
-      if (neighbors >= 8 && delta <= -5 && s.b - yellow / weight >= 2 && chroma <= 6) {
+      if (neighbors >= 8 &&
+          delta <= -5 &&
+          s.b - yellow / weight >= 2 &&
+          chroma <= 6) {
         pigmentMask[i] = 1;
       }
       final shaded = s.l < median - shadowLimit;
@@ -320,18 +341,26 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail, List<double>? dete
       strong: strong,
     );
   }
-  if (bilateral && (result[Zone.left]?.details.eye == null ||
-      result[Zone.right]?.details.eye == null)) {
+  if (bilateral &&
+      (result[Zone.left]?.details.eye == null ||
+          result[Zone.right]?.details.eye == null)) {
     for (final side in [Zone.left, Zone.right]) {
       final reading = result[side];
       if (reading == null || reading.details.eye == null) continue;
-      reading.details = Details(fine: reading.details.fine, pigment: reading.details.pigment);
+      reading.details = Details(
+        fine: reading.details.fine,
+        pigment: reading.details.pigment,
+      );
       reading.marks.removeWhere((m) => m.kind == PatternKind.circle);
     }
   }
   if (detections != null) {
-    for (final mark in mergeSpots(detections, (i) => measurable[i] == 1 &&
-        result.containsKey(Zone.values[photo.zones[i]-1]))) {
+    for (final mark in mergeSpots(
+      detections,
+      (i) =>
+          measurable[i] == 1 &&
+          result.containsKey(Zone.values[photo.zones[i] - 1]),
+    )) {
       result[Zone.values[photo.zones[mark.cell!] - 1]]!.marks.add(mark);
     }
   }

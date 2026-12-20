@@ -95,7 +95,11 @@ class _ReportPageState extends State<ReportPage> {
                 tilePadding: EdgeInsets.zero,
                 title: Text(zone.label),
                 leading: CircleAvatar(radius: 7, backgroundColor: zone.color),
-                subtitle: Text(report.readings[zone]?.strong == true ? 'Good sample' : 'Limited or unavailable'),
+                subtitle: Text(
+                  report.readings[zone]?.strong == true
+                      ? 'Good sample'
+                      : 'Limited or unavailable',
+                ),
                 children: [
                   for (final item in report.region(zone).entries)
                     ListTile(

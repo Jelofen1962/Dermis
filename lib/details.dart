@@ -11,11 +11,21 @@ typedef DetailInput = ({
 Map<Zone, Reading> analyzePhoto(({Photo photo, DetailInput detail}) input) =>
     measure(input.photo, detail: input.detail);
 
-typedef Scan = ({Photo photo, DetailInput detail, Float32List? boxes, List<int> expected, bool frontFacing});
+typedef Scan = ({
+  Photo photo,
+  DetailInput detail,
+  Float32List? boxes,
+  List<int> expected,
+  bool frontFacing,
+});
 
 Map<Zone, Reading> measureScan(Scan scan) => measure(
-    scan.photo, detail: scan.detail, detections: scan.boxes, expected: scan.expected,
-    bilateral: true, frontFacing: scan.frontFacing,
+  scan.photo,
+  detail: scan.detail,
+  detections: scan.boxes,
+  expected: scan.expected,
+  bilateral: true,
+  frontFacing: scan.frontFacing,
 );
 
 class Details {
@@ -64,7 +74,8 @@ Details _details(
 
   final light = median((s) => s.l);
   final patches = <int, PatternKind>{
-    for (final i in skin) if (pigmentMask[i] != 0) i: PatternKind.pigment,
+    for (final i in skin)
+      if (pigmentMask[i] != 0) i: PatternKind.pigment,
   };
   final groups = groupMarks(patches);
   marks.addAll(groups);
@@ -168,16 +179,18 @@ bool _finePatterns(DetailInput input, List<int> skin, List<Mark> marks) {
         if (outer == null || outer.bright < 6) continue;
         if (!dot && (outer.mean < 18 || outer.range < 12)) continue;
         final r = dot ? small : large;
-        found.add(Mark(
-          dot ? PatternKind.pore : PatternKind.pit,
-          Rect.fromLTRB(
-            (x - r) / w,
-            (y - r) / h,
-            (x + r + 1) / w,
-            (y + r + 1) / h,
+        found.add(
+          Mark(
+            dot ? PatternKind.pore : PatternKind.pit,
+            Rect.fromLTRB(
+              (x - r) / w,
+              (y - r) / h,
+              (x + r + 1) / w,
+              (y + r + 1) / h,
+            ),
+            cell: cell,
           ),
-          cell: cell,
-        ));
+        );
       }
     }
   }

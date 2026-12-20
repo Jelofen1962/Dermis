@@ -80,7 +80,10 @@ class Analysis {
           'Measured regions': readings.length,
           'Strong regions': report.scores.length,
           if (report.scan['detectorAvailable'] == true)
-            'Model spot candidates': readings.values.expand((r) => r.marks).where((m) => m.kind == PatternKind.spot).length,
+            'Model spot candidates': readings.values
+                .expand((r) => r.marks)
+                .where((m) => m.kind == PatternKind.spot)
+                .length,
           if (report.scan['qualityMetrics'] is Map)
             for (final entry in (report.scan['qualityMetrics'] as Map).entries)
               if (entry.value is num) entry.key as String: entry.value as num,

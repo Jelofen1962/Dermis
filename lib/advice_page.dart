@@ -118,16 +118,37 @@ class _AdvicePageState extends State<AdvicePage> {
     }
     final live = selected == current && widget.skin != null;
     if (live && masks) {
-      images['maps/regions.png'] = await evidenceLayer(widget.skin!, widget.report!, false);
+      images['maps/regions.png'] = await evidenceLayer(
+        widget.skin!,
+        widget.report!,
+        false,
+      );
       if (widget.report!.scan['detectorAvailable'] == true) {
-        images['maps/model-boxes.png'] = await evidenceLayer(widget.skin!, widget.report!, true);
+        images['maps/model-boxes.png'] = await evidenceLayer(
+          widget.skin!,
+          widget.report!,
+          true,
+        );
       }
     }
-    final trace = live ? scanTrace(widget.report!, widget.skin!,
-      jsonDecode(await rootBundle.loadString('assets/manifest.json')) as Map,
-      images.keys, spatial: !api || masks) : <String,Object?>{};
+    final trace = live
+        ? scanTrace(
+            widget.report!,
+            widget.skin!,
+            jsonDecode(await rootBundle.loadString('assets/manifest.json'))
+                as Map,
+            images.keys,
+            spatial: !api || masks,
+          )
+        : <String, Object?>{};
     final past = earlier.toList()..sort((a, b) => a.time.compareTo(b.time));
-    return AdviceInput(selected!, past, includeProfile ? profile : {}, images, trace: trace);
+    return AdviceInput(
+      selected!,
+      past,
+      includeProfile ? profile : {},
+      images,
+      trace: trace,
+    );
   }
 
   Future<void> proceed({bool api = false, bool paste = false}) async {
@@ -309,7 +330,9 @@ class _AdvicePageState extends State<AdvicePage> {
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Region mask and model boxes'),
-                subtitle: const Text('Adds spatial detail to API requests. This can increase cost.'),
+                subtitle: const Text(
+                  'Adds spatial detail to API requests. This can increase cost.',
+                ),
                 value: masks,
                 onChanged: (v) => setState(() => masks = v!),
               ),
@@ -327,7 +350,10 @@ class _AdvicePageState extends State<AdvicePage> {
             const Text(
               'Prepare files locally, then choose where to share them. No key required.',
             ),
-            if (selected == current) const Text('The offline analysis includes individual detection coordinates. Portraits and overlay files are optional.'),
+            if (selected == current)
+              const Text(
+                'The offline analysis includes individual detection coordinates. Portraits and overlay files are optional.',
+              ),
             FilledButton.icon(
               onPressed: () => proceed(),
               icon: const Icon(Icons.folder_zip_outlined),

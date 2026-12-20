@@ -56,9 +56,15 @@ professional evaluation. Clearly separate observations from suggestions.
 const maxResponse = 60000;
 
 class AdviceInput {
-  AdviceInput(this.analysis, this.history, this.profile, this.images, {this.trace = const {}});
+  AdviceInput(
+    this.analysis,
+    this.history,
+    this.profile,
+    this.images, {
+    this.trace = const {},
+  });
 
-  final Map<String,Object?> trace;
+  final Map<String, Object?> trace;
 
   final Analysis analysis;
   final List<Analysis> history;
@@ -76,7 +82,10 @@ class AdviceInput {
       'analysis.json': encoder.convert({
         ...record(analysis),
         'schemaVersion': 2,
-        if (trace.isEmpty) 'limitations': ['Saved summary only. Spatial evidence was not retained.'],
+        if (trace.isEmpty)
+          'limitations': [
+            'Saved summary only. Spatial evidence was not retained.',
+          ],
         ...trace,
       }),
       if (history.isNotEmpty)

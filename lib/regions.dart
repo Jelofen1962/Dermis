@@ -85,7 +85,7 @@ class FaceFrame {
     final dy = py - origin.dy;
     final x = (dx * axis.dx + dy * axis.dy) / axis.distanceSquared;
     final y = (dy * axis.dx - dx * axis.dy) / axis.distanceSquared;
-    return Offset(x,y);
+    return Offset(x, y);
   }
 
   Area? area(double px, double py) {
@@ -104,7 +104,8 @@ class FaceFrame {
     if (y < .12) {
       if (width > .8) return x < 0 ? Area.leftTemple : Area.rightTemple;
       if (width < .22) return Area.bridge;
-      if ((width - .5).abs() < .21 && (y.abs() < .08 || (y + .27).abs() < .04)) return null;
+      if ((width - .5).abs() < .21 && (y.abs() < .08 || (y + .27).abs() < .04))
+        return null;
       return x < 0 ? Area.leftCheek : Area.rightCheek;
     }
     if (y < nose.dy + .15 && relative < .2) {
@@ -198,7 +199,16 @@ class SkinMap {
     }
     return paths.isEmpty
         ? null
-        : SkinMap(size, paths, zones, areas, parts, frame.axis.distance, expected, frame);
+        : SkinMap(
+            size,
+            paths,
+            zones,
+            areas,
+            parts,
+            frame.axis.distance,
+            expected,
+            frame,
+          );
   }
 }
 

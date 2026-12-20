@@ -22,7 +22,14 @@ enum PatternKind {
 }
 
 class Mark {
-  const Mark(this.kind, this.bounds, {this.pixels, this.confidence, this.view, this.cell});
+  const Mark(
+    this.kind,
+    this.bounds, {
+    this.pixels,
+    this.confidence,
+    this.view,
+    this.cell,
+  });
   final PatternKind kind;
   final Rect bounds;
   final int? pixels;
@@ -46,16 +53,38 @@ List<Mark> mergeSpots(List<double> raw, bool Function(int) usable) {
     final h = raw[i + 3];
     final score = raw[i + 4];
     final view = raw[i + 5];
-    if (!(x >= 0 && x < 1 && y >= 0 && y < 1 && w > 0 && w <= 1 &&
-          h > 0 && h <= 1 && score >= spotThreshold && score <= 1 &&
-          view >= 0 && view <= 4 && view == view.truncate())) continue;
+    if (!(x >= 0 &&
+        x < 1 &&
+        y >= 0 &&
+        y < 1 &&
+        w > 0 &&
+        w <= 1 &&
+        h > 0 &&
+        h <= 1 &&
+        score >= spotThreshold &&
+        score <= 1 &&
+        view >= 0 &&
+        view <= 4 &&
+        view == view.truncate()))
+      continue;
     final cell = (y * grid).floor() * grid + (x * grid).floor();
     if (!usable(cell)) continue;
-    final box = Rect.fromCenter(center: Offset(x, y), width: w, height: h)
-        .intersect(const Rect.fromLTWH(0, 0, 1, 1));
-    candidates.add(Mark(PatternKind.spot, box, confidence: score, view: view.toInt(), cell: cell));
+    final box = Rect.fromCenter(
+      center: Offset(x, y),
+      width: w,
+      height: h,
+    ).intersect(const Rect.fromLTWH(0, 0, 1, 1));
+    candidates.add(
+      Mark(
+        PatternKind.spot,
+        box,
+        confidence: score,
+        view: view.toInt(),
+        cell: cell,
+      ),
+    );
   }
-  candidates.sort((a,b) => b.confidence!.compareTo(a.confidence!));
+  candidates.sort((a, b) => b.confidence!.compareTo(a.confidence!));
   final kept = <Mark>[];
   double area(Rect box) => box.width * box.height;
   for (final m in candidates) {
@@ -63,8 +92,10 @@ List<Mark> mergeSpots(List<double> raw, bool Function(int) usable) {
       final overlap = m.bounds.intersect(k.bounds);
       if (overlap.isEmpty) return false;
       final shared = area(overlap);
-      return shared / (area(m.bounds) + area(k.bounds) - shared) >= overlapLimit;
-    })) continue;
+      return shared / (area(m.bounds) + area(k.bounds) - shared) >=
+          overlapLimit;
+    }))
+      continue;
     kept.add(m);
   }
   return kept;

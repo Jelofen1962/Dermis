@@ -66,7 +66,13 @@ class Consistency {
 }
 
 class PhotoReport {
-  PhotoReport(this.time, this.readings, this.guidance, this.outputs, {this.scan = const {}}) {
+  PhotoReport(
+    this.time,
+    this.readings,
+    this.guidance,
+    this.outputs, {
+    this.scan = const {},
+  }) {
     for (final entry in readings.entries) {
       final score = Consistency.forRegion(entry.value);
       if (score != null) scores[entry.key] = score;
@@ -74,7 +80,7 @@ class PhotoReport {
     overall = Consistency.overall(scores.values);
   }
 
-  final Map<String,Object?> scan;
+  final Map<String, Object?> scan;
   final DateTime time;
   final Map<Zone, Reading> readings;
   final String guidance;
@@ -90,17 +96,26 @@ class PhotoReport {
   Map<String, String> get summary {
     final values = readings.values;
     String mean(double Function(Reading) value) =>
-        number(values.map(value).reduce((a,b) => a+b) / values.length);
-    final pigment = values.map((r)=>r.details.pigment).whereType<double>().toList();
+        number(values.map(value).reduce((a, b) => a + b) / values.length);
+    final pigment = values
+        .map((r) => r.details.pigment)
+        .whereType<double>()
+        .toList();
     return {
-      'Model spot candidates': values.any((r) => r.detectorAvailable) ?
-        values.expand((r) => r.marks).where((m) => m.kind == PatternKind.spot).length.toString() : 'Unavailable',
+      'Model spot candidates': values.any((r) => r.detectorAvailable)
+          ? values
+                .expand((r) => r.marks)
+                .where((m) => m.kind == PatternKind.spot)
+                .length
+                .toString()
+          : 'Unavailable',
       'Red and dark groups per 10k usable pixels': mean((r) => r.density),
       'Local tone variation (L*)': mean((r) => r.variation),
-      'Pigmentation-like area': pigment.isEmpty ? 'Withheld' :
-        percent(pigment.reduce((a,b)=>a+b)/pigment.length),
+      'Pigmentation-like area': pigment.isEmpty
+          ? 'Withheld'
+          : percent(pigment.reduce((a, b) => a + b) / pigment.length),
       'Surface contrast (L*)': mean((r) => r.roughness),
-      'Usable parsed skin': '${mean((r)=>100*r.coverage)}%',
+      'Usable parsed skin': '${mean((r) => 100 * r.coverage)}%',
     };
   }
 

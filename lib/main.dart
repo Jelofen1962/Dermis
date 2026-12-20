@@ -1,3 +1,5 @@
+import 'dart:typed_data' show Float32List;
+
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -79,9 +81,7 @@ class _PhotoPageState extends State<PhotoPage> {
 
   Widget patternChip(PatternKind kind) {
     final available = readings.entries.any(
-      (e) =>
-          (selected == null || selected == e.key) &&
-          e.value.available(kind),
+      (e) => (selected == null || selected == e.key) && e.value.available(kind),
     );
     final count = available ? matching(kind).length.toString() : 'Unavailable';
     return ChoiceChip(
@@ -163,7 +163,10 @@ class _PhotoPageState extends State<PhotoPage> {
   bool get busy => stage != null;
 
   Future<void> choose() async {
-    setState(() => stage = 'Checking the portrait, mapping skin and scanning five overlapping views…');
+    setState(
+      () => stage =
+          'Checking the portrait, mapping skin and scanning five overlapping views…',
+    );
     try {
       final result = await channel.invokeMapMethod<String, dynamic>('choose');
       if (!mounted || result == null) return;
@@ -183,9 +186,13 @@ class _PhotoPageState extends State<PhotoPage> {
       }
       final measured = map != null && issue == null
           ? await compute(measureScan, (
-              boxes: result['detectorAvailable'] == true ? result['spots'] as Float32List : null,
+              boxes: result['detectorAvailable'] == true
+                  ? result['spots'] as Float32List
+                  : null,
               expected: map.expected,
-              frontFacing: map.frame.nose.dx.abs() <= .15 && map.frame.mouth.dx.abs() <= .16,
+              frontFacing:
+                  map.frame.nose.dx.abs() <= .15 &&
+                  map.frame.mouth.dx.abs() <= .16,
               photo: (
                 rgb: result['rgb'] as Uint8List,
                 zones: map.zones,
@@ -221,36 +228,53 @@ class _PhotoPageState extends State<PhotoPage> {
       preview = result['preview'] as Uint8List;
       message = guidance(faces, quality);
       if (measured.isNotEmpty) {
-        message += ' Decoded ${result["detailWidth"]} × ${result["detailHeight"]}. Scan 1024 × 1024. Parser ${result["parserSide"]} × ${result["parserSide"]}.';
+        message +=
+            ' Decoded ${result["detailWidth"]} × ${result["detailHeight"]}. Scan 1024 × 1024. Parser ${result["parserSide"]} × ${result["parserSide"]}.';
         if (result['detailWidth'] < 1024 || result['detailHeight'] < 1024) {
           message += ' Low source resolution limits fine detail.';
         }
-        if (result['detectorAvailable'] != true) message += ' Spot detector unavailable.';
+        if (result['detectorAvailable'] != true)
+          message += ' Spot detector unavailable.';
       }
       report = measured.isEmpty
           ? null
-          : PhotoReport(DateTime.now(), measured, message, scores, scan: {
-            'image': {
-              'originalWidth': result['originalWidth'],
-              'originalHeight': result['originalHeight'],
-              'decodedWidth': result['detailWidth'],
-              'decodedHeight': result['detailHeight'],
-              'faceLocator': [result['width'], result['height']],
-              'parserSide': result['parserSide'],
-              'orientation': 'Upright image, origin top left, x right, y down. Left means image left.',
-            },
-            'qualityMetrics': {
-              'laplacianVariance160': quality[1],
-              'meanGray160': quality[0],
-              'noseOffsetEyeDistances': map!.frame.nose.dx,
-              'eyeDistancePx': map.eyeSpan * result['detailWidth'] / map.size.width,
-              'cheekLightnessGap': measured[Zone.left] != null && measured[Zone.right] != null ?
-                (measured[Zone.left]!.color.l - measured[Zone.right]!.color.l).abs() : null,
-              'repeatabilityICC': null,
-            },
-            'detectorAvailable': result['detectorAvailable'],
-            'processingMs': (result['nativeMs'] as int) + workerTimer.elapsedMilliseconds,
-          });
+          : PhotoReport(
+              DateTime.now(),
+              measured,
+              message,
+              scores,
+              scan: {
+                'image': {
+                  'originalWidth': result['originalWidth'],
+                  'originalHeight': result['originalHeight'],
+                  'decodedWidth': result['detailWidth'],
+                  'decodedHeight': result['detailHeight'],
+                  'faceLocator': [result['width'], result['height']],
+                  'parserSide': result['parserSide'],
+                  'orientation':
+                      'Upright image, origin top left, x right, y down. Left means image left.',
+                },
+                'qualityMetrics': {
+                  'laplacianVariance160': quality[1],
+                  'meanGray160': quality[0],
+                  'noseOffsetEyeDistances': map!.frame.nose.dx,
+                  'eyeDistancePx':
+                      map.eyeSpan * result['detailWidth'] / map.size.width,
+                  'cheekLightnessGap':
+                      measured[Zone.left] != null &&
+                          measured[Zone.right] != null
+                      ? (measured[Zone.left]!.color.l -
+                                measured[Zone.right]!.color.l)
+                            .abs()
+                      : null,
+                  'repeatabilityICC': null,
+                },
+                'detectorAvailable': result['detectorAvailable'],
+                'processingMs':
+                    (result['nativeMs'] as int) +
+                    workerTimer.elapsedMilliseconds,
+              },
+            );
       singleFace = faces.length == 4;
       selected = null;
       original = false;

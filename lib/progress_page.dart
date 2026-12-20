@@ -69,7 +69,9 @@ class _ProgressPageState extends State<ProgressPage> {
     final entries = widget.entries.reversed.toList();
     final items = entries.map((e) => e.analysis!);
     final metrics = metricsFor(items, area);
-    final initial = metrics.contains('Model spot candidates') ? 'Model spot candidates' : metrics.first;
+    final initial = metrics.contains('Model spot candidates')
+        ? 'Model spot candidates'
+        : metrics.first;
     final key = metric ?? initial;
     final values = [for (final a in items) a.values[area]?[key]];
     final available = values.whereType<num>().toList();
