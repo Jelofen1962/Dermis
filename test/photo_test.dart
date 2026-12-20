@@ -1,3 +1,5 @@
+import 'dart:ui' show Size;
+
 import 'package:dermis/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,9 @@ void main() {
   });
 
   testWidgets('picker cancellation allows retry after errors', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
     const channel = MethodChannel('dermis/photo');
     final messenger = tester.binding.defaultBinaryMessenger;
     var calls = 0;
@@ -23,12 +28,10 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     await tester.pumpWidget(const Dermis());
     final button = find.text('Choose photo');
-    await tester.scrollUntilVisible(button, 200);
-    await tester.tap(button);
+    await tester.tap(button.hitTestable());
     await tester.pumpAndSettle();
     expect(find.textContaining('Could not'), findsOneWidget);
-    await tester.scrollUntilVisible(button, 200);
-    await tester.tap(button);
+    await tester.tap(button.hitTestable());
     await tester.pumpAndSettle();
     expect(calls, 2);
     expect(button, findsOneWidget);
