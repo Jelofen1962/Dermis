@@ -56,7 +56,9 @@ void main() {
     final t = view(Group.t).values.keys.toSet();
     final u = view(Group.u).values.keys.toSet();
     expect(t.intersection(u), isEmpty);
-    expect(t.union(u), view(Group.all).values.keys.toSet());
+    final all = view(Group.all).values;
+    expect(t.length + u.length, all.length);
+    expect(all.keys.every((i) => t.contains(i) || u.contains(i)), isTrue);
     for (final area in Area.values) {
       expect(view(area).mean, isNotNull, reason: area.label);
     }

@@ -472,6 +472,7 @@ class _PhotoPageState extends State<PhotoPage> {
               onPressed: busy
                   ? null
                   : () => setState(() {
+                      channel.invokeMethod<void>('forgetPhoto');
                       saved = false;
                       preview = null;
                       report = null;

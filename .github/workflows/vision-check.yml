@@ -22,4 +22,4 @@ jobs:
           dart format lib test ci/portrait_test.dart
           git diff -- lib test ci/portrait_test.dart
           flutter analyze
-      - run: flutter test --reporter expanded
+      - run: timeout 170s flutter test --no-pub --reporter expanded
