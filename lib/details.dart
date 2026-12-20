@@ -1,0 +1,216 @@
+part of 'appearance.dart';
+
+typedef DetailInput = ({
+  Uint8List parts,
+  Uint8List gray,
+  int width,
+  int height,
+  double eyeSpan,
+});
+
+Map<Zone, Reading> analyzePhoto(({Photo photo, DetailInput detail}) input) =>
+    measure(input.photo, detail: input.detail);
+
+class Details {
+  const Details({this.fine = false, this.pigment, this.eye});
+
+  final bool fine;
+  final double? pigment;
+  final ({double darkness, double fraction, double texture})? eye;
+
+  bool available(PatternKind kind) => switch (kind) {
+    PatternKind.pit || PatternKind.pore => fine,
+    PatternKind.circle => eye != null,
+    PatternKind.pigment => pigment != null,
+    _ => true,
+  };
+}
+
+Details _details(
+  DetailInput input,
+  Zone zone,
+  List<int> valid,
+  List<Sample?> samples,
+  List<Mark> marks,
+) {
+  if (input.parts.length != 65536) return const Details();
+  final skin = <int>[];
+  final band = <int>[];
+  for (final i in valid) {
+    final id = input.parts[i];
+    if (id < 1 || id > Area.values.length) continue;
+    final area = Area.values[id - 1];
+    if (area.zone != zone) continue;
+    if (area == Area.leftEye || area == Area.rightEye) {
+      band.add(i);
+    } else {
+      skin.add(i);
+    }
+  }
+  if (skin.length < 100) return const Details();
+  double median(double Function(Sample) channel) {
+    final values = [for (final i in skin) channel(samples[i]!)]..sort();
+    return values[values.length ~/ 2];
+  }
+
+  final light = median((s) => s.l);
+  final yellow = median((s) => s.b);
+  final red = median((s) => s.a);
+  final patches = <int, PatternKind>{};
+  for (final i in skin) {
+    final s = samples[i]!;
+    if (light - s.l >= 5 && s.b - yellow >= 2 && s.a - red <= 6) {
+      patches[i] = PatternKind.pigment;
+    }
+  }
+  final groups = groupMarks(patches);
+  marks.addAll(groups);
+  final pigment = groups.fold<int>(0, (n, m) => n + m.pixels) / skin.length;
+
+  ({double darkness, double fraction, double texture})? eye;
+  if (band.length >= 20) {
+    final dark = <int, PatternKind>{};
+    var sum = 0.0;
+    var difference = 0.0;
+    var pairs = 0;
+    final indices = band.toSet();
+    for (final i in band) {
+      final l = samples[i]!.l;
+      sum += l;
+      if (light - l >= 6) dark[i] = PatternKind.circle;
+      for (final j in [if (i % 256 < 255) i + 1, i + 256]) {
+        if (!indices.contains(j)) continue;
+        difference += (l - samples[j]!.l).abs();
+        pairs++;
+      }
+    }
+    if (pairs >= 16) {
+      eye = (
+        darkness: light - sum / band.length,
+        fraction: dark.length / band.length,
+        texture: difference / pairs,
+      );
+      marks.addAll(groupMarks(dark));
+    }
+  }
+  return Details(
+    eye: eye,
+    pigment: pigment,
+    fine: _finePatterns(input, skin, marks),
+  );
+}
+
+// Search at two scales relative to eye spacing. Only use neighborhoods
+// entirely inside usable skin. A bright rim distinguishes pits from flat dots.
+bool _finePatterns(DetailInput input, List<int> skin, List<Mark> marks) {
+  final w = input.width;
+  final h = input.height;
+  final gray = input.gray;
+  if (w < 256 ||
+      h < 256 ||
+      w > 1920 ||
+      h > 1920 ||
+      gray.length != w * h ||
+      !input.eyeSpan.isFinite ||
+      input.eyeSpan < 200 ||
+      input.eyeSpan > w) {
+    return false;
+  }
+  final mask = Uint8List(65536);
+  for (final i in skin) {
+    mask[i] = 1;
+  }
+  final small = math.max(2, (input.eyeSpan / 110).round());
+  final large = small * 3;
+  final dx = (large * 256 / w).ceil();
+  final dy = (large * 256 / h).ceil();
+  final found = <Mark>[];
+  var tested = 0;
+  for (final cell in skin) {
+    final col = cell % 256;
+    final row = cell ~/ 256;
+    if (col < dx || row < dy || col + dx >= 256 || row + dy >= 256) {
+      continue;
+    }
+    var inside = true;
+    for (var y = row - dy; y <= row + dy && inside; y++) {
+      for (var x = col - dx; x <= col + dx; x++) {
+        if (mask[y * 256 + x] == 0) {
+          inside = false;
+          break;
+        }
+      }
+    }
+    if (!inside) continue;
+    final endX = (col + 1) * w ~/ 256;
+    final endY = (row + 1) * h ~/ 256;
+    for (var y = row * h ~/ 256; y < endY; y++) {
+      for (var x = col * w ~/ 256; x < endX; x++) {
+        final i = y * w + x;
+        final center = gray[i];
+        tested++;
+        if (center < 16 || center > 230) continue;
+        // Break ties in scan order to count a flat minimum once.
+        if (gray[i - 1] <= center ||
+            gray[i - w] <= center ||
+            gray[i + 1] < center ||
+            gray[i + w] < center) {
+          continue;
+        }
+        final inner = _ring(gray, i, w, small, center);
+        if (inner == null) continue;
+        final dot = inner.bright >= 7 && inner.mean >= 14;
+        if (!dot && inner.bright > 3) continue;
+        final outer = _ring(gray, i, w, large, center);
+        if (outer == null || outer.bright < 6) continue;
+        if (!dot && (outer.mean < 18 || outer.range < 12)) continue;
+        final r = dot ? small : large;
+        found.add((
+          kind: dot ? PatternKind.pore : PatternKind.pit,
+          bounds: Rect.fromLTRB(
+            (x - r) / w,
+            (y - r) / h,
+            (x + r + 1) / w,
+            (y + r + 1) / h,
+          ),
+          pixels: 1,
+        ));
+      }
+    }
+  }
+  if (tested < 400) return false;
+  marks.addAll(found);
+  return true;
+}
+
+({int bright, double mean, int range})? _ring(
+  Uint8List gray,
+  int i,
+  int width,
+  int radius,
+  int center,
+) {
+  final d = radius * width;
+  var bright = 0;
+  var total = 0;
+  var low = 255;
+  var high = 0;
+  for (final offset in [
+    -d - radius,
+    -d,
+    -d + radius,
+    -radius,
+    radius,
+    d - radius,
+    d,
+    d + radius,
+  ]) {
+    final v = gray[i + offset];
+    if (v < center || v > 245) return null;
+    if (v >= center + 10) bright++;
+    low = math.min(low, v);
+    high = math.max(high, v);
+    total += v - center;
+  }
+  return (bright: bright, mean: total / 8, range: high - low);
+}

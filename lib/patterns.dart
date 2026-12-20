@@ -7,7 +7,11 @@ enum PatternKind {
   dark('Dark spots', Color(0xffffbf48)),
   line('Line-like marks', Color(0xff74e3ff)),
   texture('Textured areas', Color(0xffbf94ff)),
-  shine('Highlights', Color(0xff80ffd7));
+  shine('Highlights', Color(0xff80ffd7)),
+  pore('Pore-like dots', Color(0xff32dbff)),
+  pit('Pitted texture', Color(0xffff81cb)),
+  pigment('Pigmentation-like patches', Color(0xffffad45)),
+  circle('Dark circle patterns', Color(0xff929cff));
 
   const PatternKind(this.label, this.color);
   final String label;
@@ -57,6 +61,10 @@ List<Mark> groupMarks(Map<int, PatternKind> candidates) {
     }
     final n = cells.length;
     if (n < (kind == PatternKind.texture ? 9 : 4)) continue;
+    if ((kind == PatternKind.pigment || kind == PatternKind.circle) &&
+        n < 12) {
+      continue;
+    }
     if (kind == PatternKind.dark && n >= 7) {
       // Principal-axis ratio distinguishes elongated runs at any rotation.
       final a = n * xx - sx * sx;

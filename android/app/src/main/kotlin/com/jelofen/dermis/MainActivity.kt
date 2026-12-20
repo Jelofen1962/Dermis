@@ -260,14 +260,17 @@ class MainActivity : FlutterActivity() {
 
     private fun analyze(uri: Uri): Map<String, Any> {
         val engine = detector
-        val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) {
+        val source = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) {
             decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
-            val scale = 640.0 / max(info.size.width, info.size.height)
+            val scale = (1920.0 / max(info.size.width, info.size.height)).coerceAtMost(1.0)
             decoder.setTargetSize(max(1, (info.size.width * scale).toInt()),
                 max(1, (info.size.height * scale).toInt()))
         }
+        val scale = 640.0 / max(source.width, source.height)
+        val bitmap = Bitmap.createScaledBitmap(source, max(1, (source.width * scale).toInt()),
+            max(1, (source.height * scale).toInt()), true)
         val rgba = Mat()
         val bgr = Mat()
         val faces = Mat()
@@ -288,9 +291,25 @@ class MainActivity : FlutterActivity() {
             } else emptyList()
             val pixels = if (points.isEmpty()) ByteArray(0) else ByteArray(256 * 256 * 3)
             val mask = if (points.isEmpty()) ByteArray(0) else skinMask(rgba, pixels)
+            // Keep fine detail at source resolution, separate from the model inputs.
+            val gray = if (points.isNotEmpty() && max(source.width, source.height) > 640) {
+                val detail = Mat()
+                try {
+                    Utils.bitmapToMat(source, detail)
+                    Imgproc.cvtColor(detail, detail, Imgproc.COLOR_RGBA2GRAY)
+                    ByteArray(source.width * source.height).also {
+                        check(detail.get(0, 0, it) == it.size)
+                    }
+                } finally {
+                    detail.release()
+                }
+            } else ByteArray(0)
             val stream = ByteArrayOutputStream()
             check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream))
             return mapOf(
+                "gray" to gray,
+                "detailWidth" to source.width,
+                "detailHeight" to source.height,
                 "preview" to stream.toByteArray(),
                 "width" to bitmap.width,
                 "height" to bitmap.height,
@@ -305,6 +324,7 @@ class MainActivity : FlutterActivity() {
             bgr.release()
             rgba.release()
             bitmap.recycle()
+            if (source !== bitmap) source.recycle()
         }
     }
 }

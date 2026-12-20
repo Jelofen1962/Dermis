@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'patterns.dart';
 import 'regions.dart';
+
+part 'details.dart';
 
 typedef Sample = ({double l, double a, double b});
 
@@ -37,6 +40,7 @@ typedef Pixel = ({
 
 class Reading {
   const Reading({
+    required this.details,
     required this.color,
     required this.pixels,
     required this.marks,
@@ -51,6 +55,7 @@ class Reading {
     required this.strong,
   });
 
+  final Details details;
   final Sample color;
   final List<Pixel> pixels;
   final List<Mark> marks;
@@ -78,7 +83,7 @@ double _square(double v) => v * v;
 double distance(Sample a, Sample b) =>
     math.sqrt(_square(a.l - b.l) + _square(a.a - b.a) + _square(a.b - b.b));
 
-Map<Zone, Reading> measure(Photo photo) {
+Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
   const count = 256 * 256;
   if (photo.rgb.length != count * 3 ||
       photo.zones.length != count ||
@@ -222,10 +227,21 @@ Map<Zone, Reading> measure(Photo photo) {
       centers++;
     }
     if (centers < 40) continue;
+    final strong =
+        coverage >= .8 &&
+        photo.focus >= 100 &&
+        photo.light >= 65 &&
+        photo.light <= 195 &&
+        centers >= 100;
+    final marks = groupMarks(candidates);
+    final details = strong && detail != null
+        ? _details(detail, zone, valid, samples, marks)
+        : const Details();
     result[zone] = Reading(
+      details: details,
       color: color,
       pixels: field,
-      marks: groupMarks(candidates),
+      marks: marks,
       spread: math.sqrt(spread / n),
       variation: math.sqrt(residual / n),
       texture: texture / centers,
@@ -234,12 +250,7 @@ Map<Zone, Reading> measure(Photo photo) {
       shadow: shadow / pixels.length,
       dark: dark / n,
       coverage: coverage,
-      strong:
-          coverage >= .8 &&
-          photo.focus >= 100 &&
-          photo.light >= 65 &&
-          photo.light <= 195 &&
-          centers >= 100,
+      strong: strong,
     );
   }
   return result;

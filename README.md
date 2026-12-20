@@ -67,8 +67,37 @@ regions. The circles are independent of classifier output. They use local
 CIELAB contrast, irregular texture and elongated dark group shapes. Groups
 smaller than four pixels (nine for texture) are suppressed. These estimates
 can reflect shadows, hair or makeup. A dark spot is not evidence of a lesion,
-scar or pore. Lines need not be wrinkles. No under-eye, pore, scar or disease
-classification is provided. No training or fine-tuning is performed.
+scar or pore. Lines need not be wrinkles. These visual estimates cannot establish a diagnosis. No training or fine-tuning is performed.
+
+## Experimental detail patterns
+
+Choose a sharp original photo in even light. Select a pattern under Local
+patterns to circle candidates. Filter by region and open the report for
+counts, area fractions and separate left and right under-eye measurements.
+Unavailable means the sample did not qualify. Zero means no matches in
+eligible samples. These measurements do not affect the consistency index.
+
+- Pore-like dots and pitted texture use a temporary grayscale image capped
+  at 1920 pixels on its longest side, without enlargement. The face needs
+  at least 200 pixels between eyes. The app searches for local minima with
+  two surrounding rings scaled to eye spacing. Small contrasting dots and
+  broader depressions with asymmetric rim brightness are separate patterns.
+  Neither confirms actual pores, depth, acne scars or their cause.
+- Pigmentation-like area counts darker, more yellow patches relative to the
+  regional median (at least 5 L* darker and 2 b* higher, at most 6 a* redder).
+  It excludes the under-eye bands and groups smaller than 12 pixels.
+- Each under-eye band needs at least 20 usable samples and 16 adjacent pairs.
+  Darkness is the same-side cheek median L* minus band mean L*. Negative
+  values mean a brighter band. Roughness is mean absolute adjacent L*
+  difference. Dark area includes all samples at least 6 L* below the cheek
+  median. Dark circle markers require groups of at least 12 such pixels.
+
+All detail patterns require good regional quality and 100 usable non-eye
+samples. Fine detail requires 400 eligible centers. The skin mask and
+color measurements remain on the 256 grid. Hair, shadows, makeup, noise
+and compression can imitate these patterns. Thresholds are experimental.
+Synthetic tests exercise detection logic only. No representative labeled
+portrait validation has been performed. No extra models are downloaded.
 
 ## Interactive maps
 

@@ -74,6 +74,22 @@ class _PhotoPageState extends State<PhotoPage> {
           if (mark.kind == kind) mark,
   ];
 
+  Widget patternChip(PatternKind kind) {
+    final available = readings.entries.any(
+      (e) =>
+          (selected == null || selected == e.key) &&
+          e.value.details.available(kind),
+    );
+    final count = available ? matching(kind).length.toString() : 'Unavailable';
+    return ChoiceChip(
+      label: Text('${kind.label} ($count)'),
+      selected: pattern == kind && available,
+      onSelected: available
+          ? (active) => setState(() => pattern = active ? kind : null)
+          : null,
+    );
+  }
+
   Future<Map<String, List<double>>> classify(Uint8List rgb) async {
     try {
       final raw = await channel.invokeMapMethod<String, dynamic>(
@@ -110,12 +126,22 @@ class _PhotoPageState extends State<PhotoPage> {
             )
           : null;
       final measured = map != null && issue == null
-          ? await compute(measure, (
-              rgb: result['rgb'] as Uint8List,
-              zones: map.zones,
-              areas: map.areas,
-              focus: quality[1],
-              light: quality[0],
+          ? await compute(analyzePhoto, (
+              photo: (
+                rgb: result['rgb'] as Uint8List,
+                zones: map.zones,
+                areas: map.areas,
+                focus: quality[1],
+                light: quality[0],
+              ),
+              detail: (
+                parts: map.parts,
+                gray: result['gray'] as Uint8List,
+                width: result['detailWidth'] as int,
+                height: result['detailHeight'] as int,
+                eyeSpan:
+                    map.eyeSpan * (result['detailWidth'] as int) / map.size.width,
+              ),
             ))
           : <Zone, Reading>{};
       if (!mounted) return;
@@ -232,6 +258,12 @@ class _PhotoPageState extends State<PhotoPage> {
                         selected: selected == zone,
                         onSelected: (active) => setState(() {
                           selected = active ? zone : null;
+                          final detail = readings[zone]?.details;
+                          if (active &&
+                              pattern != null &&
+                              detail?.available(pattern!) != true) {
+                            pattern = null;
+                          }
                         }),
                       ),
                 ],
@@ -251,15 +283,12 @@ class _PhotoPageState extends State<PhotoPage> {
                       selected: pattern == null,
                       onSelected: (_) => setState(() => pattern = null),
                     ),
-                    for (final kind in PatternKind.values)
-                      ChoiceChip(
-                        label: Text('${kind.label} (${matching(kind).length})'),
-                        selected: pattern == kind,
-                        onSelected: (active) => setState(() {
-                          pattern = active ? kind : null;
-                        }),
-                      ),
+                    for (final kind in PatternKind.values) patternChip(kind),
                   ],
+                ),
+                const Text(detailNote),
+                const Text(
+                  'Use a sharp, high-resolution portrait in even light. Counts include eligible regions only. See the report for under-eye comparisons.',
                 ),
                 const Text(
                   'Circles mark groups of similar pixels in measured skin. Counts depend on lighting and image detail. A zero means no matching groups were found.',

@@ -110,7 +110,16 @@ class FaceFrame {
 }
 
 class SkinMap {
-  SkinMap(this.size, this.paths, this.zones, this.areas, this.parts);
+  SkinMap(
+    this.size,
+    this.paths,
+    this.zones,
+    this.areas,
+    this.parts,
+    this.eyeSpan,
+  );
+
+  final double eyeSpan;
 
   final Uint8List zones;
   final Uint8List parts;
@@ -161,7 +170,9 @@ class SkinMap {
         previous = next;
       }
     }
-    return paths.isEmpty ? null : SkinMap(size, paths, zones, areas, parts);
+    return paths.isEmpty
+        ? null
+        : SkinMap(size, paths, zones, areas, parts, frame.axis.distance);
   }
 }
 

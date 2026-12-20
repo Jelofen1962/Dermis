@@ -3,7 +3,11 @@ import 'classifiers.dart';
 import 'patterns.dart';
 import 'regions.dart';
 
+const detailNote =
+    'Experimental patterns only. Dots and pits cannot confirm pores or acne scars. Shadows and makeup can mimic pigmentation and dark circles.';
+
 const methodNotes = [
+  detailNote,
   'Tone consistency is the share of samples within 6 L* of nearby skin. Low red contrast counts samples at most 6 a* above nearby skin. Texture regularity counts uniform local binary patterns.',
   'Each region index is the average of these three percentages. The photo index weights qualifying regions equally and requires at least three. A high value describes a more uniform image, not healthier skin.',
   'Good samples need at least 80% usable skin, 100 complete neighborhoods and local comparisons, focus of 100 or more and brightness from 65 to 195. Sample quality is a heuristic, not a probability.',
@@ -117,9 +121,12 @@ class PhotoReport {
     if (r == null) return {'Status': 'Insufficient usable skin'};
     final score = scores[zone];
     final c = r.color;
+    final eye = r.details.eye;
+    final pigment = r.details.pigment;
     final marks = [
       for (final kind in PatternKind.values)
-        '${kind.label} ${r.marks.where((mark) => mark.kind == kind).length}',
+        if (r.details.available(kind))
+          '${kind.label} ${r.marks.where((mark) => mark.kind == kind).length}',
     ];
     return {
       'Sample':
@@ -135,6 +142,18 @@ class PhotoReport {
       'Irregularity / roughness':
           '${percent(r.texture)} / ${number(r.roughness)} L*',
       'Pixel groups': marks.join(', '),
+      if (!r.details.fine) 'Pore-like dots / pits': 'Unavailable',
+      'Pigmentation-like area':
+          pigment == null ? 'Unavailable' : percent(pigment),
+      if (zone == Zone.left || zone == Zone.right) ...{
+        'Under-eye darkness': eye == null
+            ? 'Unavailable'
+            : '${number(eye.darkness)} L* below cheek median',
+        if (eye != null) ...{
+          'Dark under-eye area': percent(eye.fraction),
+          'Under-eye roughness': '${number(eye.texture)} L*',
+        },
+      },
     };
   }
 }
