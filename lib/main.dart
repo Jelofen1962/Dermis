@@ -140,7 +140,9 @@ class _PhotoPageState extends State<PhotoPage> {
                 width: result['detailWidth'] as int,
                 height: result['detailHeight'] as int,
                 eyeSpan:
-                    map.eyeSpan * (result['detailWidth'] as int) / map.size.width,
+                    map.eyeSpan *
+                    (result['detailWidth'] as int) /
+                    map.size.width,
               ),
             ))
           : <Zone, Reading>{};

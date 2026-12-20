@@ -143,8 +143,9 @@ class PhotoReport {
           '${percent(r.texture)} / ${number(r.roughness)} L*',
       'Pixel groups': marks.join(', '),
       if (!r.details.fine) 'Pore-like dots / pits': 'Unavailable',
-      'Pigmentation-like area':
-          pigment == null ? 'Unavailable' : percent(pigment),
+      'Pigmentation-like area': pigment == null
+          ? 'Unavailable'
+          : percent(pigment),
       if (zone == Zone.left || zone == Zone.right) ...{
         'Under-eye darkness': eye == null
             ? 'Unavailable'

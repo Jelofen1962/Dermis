@@ -61,8 +61,7 @@ List<Mark> groupMarks(Map<int, PatternKind> candidates) {
     }
     final n = cells.length;
     if (n < (kind == PatternKind.texture ? 9 : 4)) continue;
-    if ((kind == PatternKind.pigment || kind == PatternKind.circle) &&
-        n < 12) {
+    if ((kind == PatternKind.pigment || kind == PatternKind.circle) && n < 12) {
       continue;
     }
     if (kind == PatternKind.dark && n >= 7) {
