@@ -3,19 +3,25 @@ import unittest
 from benchmark import check_records, metrics, summarize
 
 
-def example(i):
+def reference(i):
     label = i % 2
-    prediction = 1 - label if i % 5 == 0 else label
-    return dict(subject=str(i), tone=i // 40 + 1,
+    return dict(file=f"{i}.jpg", subject=str(i), tone=i // 40 + 1,
                 split="calibration" if i % 40 < 20 else "test",
-                labels=dict(wrinkles=label, circle=label), accepted=True,
-                outputs=dict(wrinkles=[0, 9] if prediction else [9, 0], circle=prediction))
+                labels=dict(wrinkles=label, circle=label))
+
+
+def example(i):
+    row = reference(i)
+    label = row["labels"]["wrinkles"]
+    prediction = 1 - label if i % 5 == 0 else label
+    return dict(row, accepted=True, outputs=dict(
+        wrinkles=[0, 9] if prediction else [9, 0], circle=prediction))
 
 
 class Benchmark(unittest.TestCase):
     def test_isolation_and_coverage(self):
         rows = [example(i) for i in range(400)]
-        check_records(rows)
+        check_records([reference(i) for i in range(400)])
         report = summarize(rows)
         wrinkle = report["tasks"]["wrinkles"]
         self.assertAlmostEqual(wrinkle["raw"]["accuracy"], .8)
@@ -32,11 +38,11 @@ class Benchmark(unittest.TestCase):
 
     def test_reject_bad_inputs(self):
         with self.assertRaises(ValueError):
-            check_records([example(1), dict(example(21), subject="1")])
+            check_records([reference(1), dict(reference(21), subject="1")])
         with self.assertRaises(ValueError):
-            check_records([dict(example(1), tone=11)])
+            check_records([dict(reference(1), tone=11)])
         with self.assertRaises(ValueError):
-            check_records([dict(example(1), labels={"acne": 5})])
+            check_records([dict(reference(1), labels={"acne": 5})])
         with self.assertRaises(ValueError):
             metrics([[0, float("nan")]], [0])
 

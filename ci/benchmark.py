@@ -101,7 +101,7 @@ def check_records(records):
     if not isinstance(records, list) or not 1 <= len(records) <= 2000:
         raise ValueError("Invalid corpus size")
     for r in records:
-        if set(r) - {"file", "subject", "split", "tone", "labels"}:
+        if set(r) != {"file", "subject", "split", "tone", "labels"}:
             raise ValueError("Unexpected metadata")
         if (not isinstance(r["subject"], str) or not r["subject"] or r["subject"] in people
                 or r["split"] not in ("calibration", "test")
