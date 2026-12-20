@@ -178,7 +178,8 @@ class MainActivity : FlutterActivity() {
         val paint = TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f }
         val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, 515)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(3f, 1f).build()
-        return PdfDocument().use { pdf ->
+        val pdf = PdfDocument()
+        return try {
             var first = 0
             var pageNumber = 1
             while (first < layout.lineCount) {
@@ -187,13 +188,18 @@ class MainActivity : FlutterActivity() {
                 while (end < layout.lineCount && layout.getLineBottom(end) - top <= 762) end++
                 val info = PdfDocument.PageInfo.Builder(595, 842, pageNumber++).create()
                 val page = pdf.startPage(info)
-                page.canvas.translate(40f, 40f - top)
-                page.canvas.clipRect(0, top, 515, layout.getLineBottom(end - 1))
-                layout.draw(page.canvas)
-                pdf.finishPage(page)
+                try {
+                    page.canvas.translate(40f, 40f - top)
+                    page.canvas.clipRect(0, top, 515, layout.getLineBottom(end - 1))
+                    layout.draw(page.canvas)
+                } finally {
+                    pdf.finishPage(page)
+                }
                 first = end
             }
             ByteArrayOutputStream().also { pdf.writeTo(it) }.toByteArray()
+        } finally {
+            pdf.close()
         }
     }
 
