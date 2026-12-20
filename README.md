@@ -147,6 +147,9 @@ Model export publishes `portrait-evaluation/benchmark.json` and an Actions
 summary. The public check compares YuNet's face count with one expected face
 per NASA official portrait. It reports source availability, how many fixed
 upper-center crops yield measurements, and eligibility for each pattern.
+A second view uses original resolution when available and a face-centered
+square 1.65 times the longer detected face dimension, clipped to the image.
+These views reuse subjects. Never pool them as independent observations.
 Source IDs in the report refer to https://images.nasa.gov/details/ followed
 by the ID. NASA supplies the portraits only. It has no role in this evaluation.
 No cosmetic labels or skin tones are inferred from the subjects. The ten
@@ -182,7 +185,8 @@ cause, localization, counts or clinical severity.
 
 The runner uses Pillow and OpenCV to approximate Android decoding and resizing,
 the exported model weights, and the app's Dart quality, region and detail code.
-Metrics include eligible and labeled counts, top-class accuracy, ten-bin
+Metrics include eligible and labeled counts, confusion matrices (reference
+rows, predicted columns), top-class accuracy, ten-bin
 expected calibration error, multiclass Brier score, negative log likelihood,
 and accuracy and count at the app's 60% display threshold. Binary patterns
 include confusion counts in TN, FP, FN, TP order. Each temperature minimizes

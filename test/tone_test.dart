@@ -12,6 +12,7 @@ void main() {
       final photo = sample();
       final input = detail();
       final base = 54 + step * 19;
+      input.gray.fillRange(0, input.gray.length, base);
       final color = [base + 12, base, base - 8];
       for (var i = 0; i < photo.zones.length; i++) {
         if (photo.zones[i] != 0) photo.rgb.setAll(3 * i, color);
@@ -26,9 +27,21 @@ void main() {
           photo.rgb.setAll(i * 3, color.map((v) => v - 21));
         }
       }
+      input.gray[150 * 1024 + 200] = base - 25;
+      final pit = 180 * 1024 + 240;
+      for (var y = -2; y <= 2; y++) {
+        for (var x = -2; x <= 2; x++) {
+          input.gray[pit + y * 1024 + x] = base - 20;
+        }
+      }
+      input.gray[pit] = base - 25;
+      input.gray[pit + 6] = base + 14;
       final changed = measure(photo, detail: input)[Zone.left]!;
       expect(changed.details.eye!.fraction, 1);
-      expect(changed.marks.map((m) => m.kind), contains(PatternKind.circle));
+      final kinds = changed.marks.map((m) => m.kind);
+      expect(kinds, contains(PatternKind.circle));
+      expect(kinds, contains(PatternKind.pit));
+      expect(kinds, contains(PatternKind.pore));
       expect(changed.details.pigment, 0);
     }
   });

@@ -38,7 +38,10 @@ def metrics(logits, labels, temperature=1.0):
     shown = score >= .6
     bins = np.minimum((score * 10).astype(int), 9)
     ece = sum(abs((score - correct)[bins == b].sum()) for b in range(10)) / len(y)
+    classes = z.shape[1]
+    matrix = np.bincount(y * classes + prob.argmax(axis=1), minlength=classes**2)
     return dict(n=len(y), accuracy=float(correct.mean()), ece=float(ece),
+                truth_by_prediction=matrix.reshape(classes, classes).tolist(),
                 nll=float(-logp[np.arange(len(y)), y].mean()),
                 brier=float(np.square(prob - np.eye(z.shape[1])[y]).sum(axis=1).mean()),
                 displayed=int(shown.sum()),
@@ -141,17 +144,45 @@ def corpus(url, sha):
 
 
 def public():
+    # Keep the fixed crop independent of face detection. A second, aligned
+    # view tests detail availability without treating it as another subject.
     for key in PORTRAITS:
-        for size in ("large", "medium", "orig"):
-            try:
-                url = f"https://images-assets.nasa.gov/image/{key}/{key}~{size}.jpg"
-                with urlopen(url, timeout=20) as response:
-                    data = response.read(16 * 1024**2)
-                if data.startswith(b"\xff\xd8"):
-                    yield dict(source=key), data
+        for aligned, sizes in [(False, ("large", "medium")), (True, ("orig", "large"))]:
+            for size in sizes:
+                try:
+                    url = f"https://images-assets.nasa.gov/image/{key}/{key}~{size}.jpg"
+                    with urlopen(url, timeout=20) as response:
+                        data = response.read(16 * 1024**2 + 1)
+                    if len(data) > 16 * 1024**2 or not data.startswith(b"\xff\xd8"):
+                        continue
+                    with Image.open(io.BytesIO(data), formats=["JPEG"]) as image:
+                        if image.width * image.height > 24000000:
+                            continue
+                        image.verify()
+                    yield dict(source=key, aligned=aligned, sha256=hashlib.sha256(data).hexdigest()), data
                     break
-            except OSError:
-                continue
+                except (OSError, ValueError):
+                    continue
+
+
+def public_crop(image, faces, row):
+    fw = int(640 * image.width / image.height)
+    faces.setInputSize((fw, 640))
+    preview = cv2.resize(np.asarray(image), (fw, 640))
+    detected = faces.detect(cv2.cvtColor(preview, cv2.COLOR_RGB2BGR))[1]
+    row["single"] = detected is not None and len(detected) == 1
+    limit = min(image.size)
+    if row["aligned"]:
+        if not row["single"]:
+            return None
+        x, y, w, h = detected[0, :4] * (image.height / 640)
+        side = min(limit, round(max(w, h) * 1.65))
+        left = max(0, min(image.width - side, round(x + (w - side) / 2)))
+        top = max(0, min(image.height - side, round(y + (h - side) / 2)))
+    else:
+        side = limit // 2
+        left, top = (image.width - side) // 2, image.height // 16
+    return image.crop((left, top, left + side, top + side))
 
 
 def prepare(root, records):
@@ -166,21 +197,16 @@ def prepare(root, records):
             if image.width * image.height > 24000000:
                 raise ValueError("Image too large")
             image = ImageOps.exif_transpose(image).convert("RGB")
+            r.update(outputs={}, accepted=False)
+            rows.append(r)
             if "source" in r:
-                # Official portraits include the torso. Use a fixed upper-center
-                # crop for the app, retaining the full image for face-count tests.
-                full = np.asarray(image)
-                side = min(image.width, image.height) // 2
-                left, top = (image.width - side) // 2, image.height // 16
-                image = image.crop((left, top, left + side, top + side))
-                fw = int(640 * full.shape[1] / full.shape[0])
-                faces.setInputSize((fw, 640))
-                detected = faces.detect(cv2.cvtColor(cv2.resize(full, (fw, 640)), cv2.COLOR_RGB2BGR))[1]
-                r["single"] = detected is not None and len(detected) == 1
+                image = public_crop(image, faces, r)
+                if image is None:
+                    continue
             image.thumbnail((1920, 1920))
             rgb = np.asarray(image)
         digest = hashlib.sha256(rgb.tobytes()).hexdigest()
-        if digest in seen:
+        if digest in seen and "source" not in r:
             raise ValueError("Repeated image")
         seen.add(digest)
         w, h = image.size
@@ -189,9 +215,7 @@ def prepare(root, records):
         preview = cv2.resize(rgb, size)
         faces.setInputSize(size)
         boxes = faces.detect(cv2.cvtColor(preview, cv2.COLOR_RGB2BGR))[1]
-        r.update(outputs={}, accepted=False, faces=0 if boxes is None else len(boxes))
-        rows.append(r)
-        if r["faces"] != 1:
+        if boxes is None or len(boxes) != 1:
             continue
         x, y, a, b = map(float, boxes[0, :4])
         crop = preview[max(0, int(y+.1*b)):int(y+.9*b), max(0, int(x+.1*a)):int(x+.9*a)]
@@ -240,14 +264,16 @@ def main():
         root = Path(directory)
         rows = prepare(root, public())
         if not rows:
-            raise RuntimeError("No public portraits available for the benchmark")
+            print("::warning::Public portrait sources unavailable. See evaluation coverage.")
         report = dict(commit=os.getenv("GITHUB_SHA"), expected=len(PORTRAITS),
-                      public_sources=[r["source"] for r in rows],
-                      public_single_face_correct=sum(r["single"] for r in rows),
-                      public_crop_accepted=sum(r["accepted"] for r in rows),
-                      public_crop_eligible={k: sum(k in r["outputs"] for r in rows)
-                                            for k in (*MODELS, *PATTERNS)},
                       labeled="No independent labels supplied. Calibration unavailable.")
+        for aligned, name in [(False, "fixed"), (True, "aligned")]:
+            group = [r for r in rows if r["aligned"] == aligned]
+            report[name] = dict(
+                available=len(group), single_face_correct=sum(r["single"] for r in group),
+                crop_accepted=sum(r["accepted"] for r in group),
+                eligible={k: sum(k in r["outputs"] for r in group) for k in (*MODELS, *PATTERNS)},
+                public_sources={r["source"]: r["sha256"] for r in group})
     if url or sha:
         try:
             with tempfile.TemporaryDirectory() as directory:
