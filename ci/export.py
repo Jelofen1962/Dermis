@@ -1,3 +1,4 @@
+import review
 import inspect_model as skin
 import hashlib
 import json
@@ -44,12 +45,18 @@ with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr(skin.LICENSE, terms)
 with zipfile.ZipFile(ZIP) as z:
     error = skin.compare(weights, z.read(skin.NAME))
-report = dict(version=2, segmentation=skin.CONTRACT, segmentation_max_error=error,
+classifiers = {key: review.export(key) for key in review.MODELS}
+report = dict(version=3, classifiers=classifiers, segmentation=skin.CONTRACT, segmentation_max_error=error,
               segmentation_license_sha256=hashlib.sha256(terms).hexdigest(), revision=REV, sha256=digest, license="MIT", input=shape,
               outputs=outputs, max_abs_error=errors, validated=True, format="ONNX")
 Path("manifest.json").write_text(json.dumps(report, indent=2))
 with zipfile.ZipFile(ZIP, "a", zipfile.ZIP_DEFLATED) as z:
     z.writestr("yunet.onnx", model)
     z.writestr("LICENSE", license_text)
+    for name in classifiers:
+        z.write(name + ".onnx")
+    z.write(Path("ci", review.NOTICE), review.NOTICE)
     z.write("manifest.json")
+with zipfile.ZipFile(ZIP) as z:
+    review.verify(z, report)
 print(report)

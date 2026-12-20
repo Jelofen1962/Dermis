@@ -12,7 +12,7 @@ jobs:
   export:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,7 +23,6 @@ jobs:
           cache: pip
           cache-dependency-path: ci/requirements.txt
       - run: python -m pip install -r ci/requirements.txt
-      - run: python ci/review.py
       - run: python ci/export.py
       - uses: actions/upload-artifact@v4
         with:
