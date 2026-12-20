@@ -9,7 +9,15 @@ void main() {
     expect(guidance([0, .2, .4, .5]), contains('center'));
     expect(guidance([.4, .4, .2, .2]), contains('closer'));
     expect(guidance([0, 0, 1, 1]), contains('back'));
-    expect(guidance([.3, .2, .4, .6]), contains('well framed'));
+  });
+
+  test('checks lighting before focus on a centered face', () {
+    const face = [.3, .2, .4, .6];
+    expect(guidance(face), contains('another photo'));
+    expect(guidance(face, [44, 0]), contains('dark'));
+    expect(guidance(face, [216, 0]), contains('bright'));
+    expect(guidance(face, [120, 59]), contains('soft'));
+    expect(guidance(face, [120, 60]), contains('focus look good'));
   });
 
   testWidgets('picker cancellation allows retry after errors', (tester) async {

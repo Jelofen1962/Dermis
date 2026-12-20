@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 void main() => runApp(const Dermis());
 
-String guidance(List<double> face) {
+String guidance(List<double> face, [List<double> quality = const []]) {
   if (face.isEmpty) return 'No face found. Try a brighter photo.';
   if (face.length > 4) return 'Choose a photo with just one person.';
   final [x, y, w, h] = face;
@@ -17,7 +17,12 @@ String guidance(List<double> face) {
     return 'Move your face toward the center.';
   }
   if (h < .34) return 'Move closer to the camera.';
-  return 'Your face is well framed.';
+  if (quality.length != 2) return 'Try another photo to check image quality.';
+  final [light, sharpness] = quality;
+  if (light < 45) return 'Too dark. Face a window and try again.';
+  if (light > 215) return 'Too bright. Move away from direct light.';
+  if (sharpness < 60) return 'Looks soft. Hold steady and tap to focus.';
+  return 'Well framed. Lighting and focus look good.';
 }
 
 class Dermis extends StatelessWidget {
@@ -41,7 +46,7 @@ class PhotoPage extends StatefulWidget {
 class _PhotoPageState extends State<PhotoPage> {
   static const channel = MethodChannel('dermis/photo');
   Uint8List? preview;
-  String message = 'Choose a portrait to check your framing.';
+  String message = 'Check framing, light and focus.';
   bool busy = false;
 
   Future<void> choose() async {
@@ -50,7 +55,10 @@ class _PhotoPageState extends State<PhotoPage> {
       final result = await channel.invokeMapMethod<String, dynamic>('choose');
       if (!mounted || result == null) return;
       preview = result['preview'] as Uint8List;
-      message = guidance((result['faces'] as List).cast<double>());
+      message = guidance(
+        (result['faces'] as List).cast<double>(),
+        (result['quality'] as List).cast<double>(),
+      );
     } on PlatformException {
       preview = null;
       message = 'Could not check this photo. Try another image.';
@@ -100,7 +108,7 @@ class _PhotoPageState extends State<PhotoPage> {
                   ? null
                   : () => setState(() {
                       preview = null;
-                      message = 'Choose a portrait to check your framing.';
+                      message = 'Check framing, light and focus.';
                     }),
               child: const Text('Clear photo'),
             ),

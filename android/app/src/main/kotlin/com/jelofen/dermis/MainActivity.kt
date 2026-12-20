@@ -9,7 +9,11 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import org.opencv.android.OpenCVLoader
 import org.opencv.android.Utils
+import org.opencv.core.Core
+import org.opencv.core.CvType
 import org.opencv.core.Mat
+import org.opencv.core.MatOfDouble
+import org.opencv.core.Rect
 import org.opencv.core.Size
 import org.opencv.imgproc.Imgproc
 import org.opencv.objdetect.FaceDetectorYN
@@ -74,6 +78,38 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun quality(bgr: Mat, faces: Mat): List<Double> {
+        if (faces.rows() != 1) return emptyList()
+        val x = faces.get(0, 0)[0]
+        val y = faces.get(0, 1)[0]
+        val w = faces.get(0, 2)[0]
+        val h = faces.get(0, 3)[0]
+        val left = (x + 0.1 * w).toInt().coerceAtLeast(0)
+        val top = (y + 0.1 * h).toInt().coerceAtLeast(0)
+        val right = (x + 0.9 * w).toInt().coerceAtMost(bgr.cols())
+        val bottom = (y + 0.9 * h).toInt().coerceAtMost(bgr.rows())
+        if (right <= left || bottom <= top) return emptyList()
+        val crop = bgr.submat(Rect(left, top, right - left, bottom - top))
+        val gray = Mat()
+        val edges = Mat()
+        val mean = MatOfDouble()
+        val deviation = MatOfDouble()
+        try {
+            Imgproc.cvtColor(crop, gray, Imgproc.COLOR_BGR2GRAY)
+            Imgproc.resize(gray, gray, Size(160.0, 160.0), 0.0, 0.0, Imgproc.INTER_AREA)
+            Imgproc.Laplacian(gray, edges, CvType.CV_32F)
+            Core.meanStdDev(edges, mean, deviation)
+            val sigma = deviation.toArray()[0]
+            return listOf(Core.mean(gray).`val`[0], sigma * sigma)
+        } finally {
+            deviation.release()
+            mean.release()
+            edges.release()
+            gray.release()
+            crop.release()
+        }
+    }
+
     private fun analyze(uri: Uri): Map<String, Any> {
         val engine = detector
         val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) {
@@ -100,7 +136,11 @@ class MainActivity : FlutterActivity() {
             }
             val stream = ByteArrayOutputStream()
             check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream))
-            return mapOf("preview" to stream.toByteArray(), "faces" to bounds)
+            return mapOf(
+                "preview" to stream.toByteArray(),
+                "faces" to bounds,
+                "quality" to quality(bgr, faces)
+            )
         } finally {
             faces.release()
             bgr.release()

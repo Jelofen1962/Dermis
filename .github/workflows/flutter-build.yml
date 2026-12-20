@@ -66,31 +66,53 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test --reporter expanded
-      - run: flutter build apk --release
+      - run: flutter build apk --release --split-per-abi
       - run: flutter build appbundle --release
-      - name: Verify signing and packaged model
+      - name: Verify architecture, signatures and bundled weights
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk dermis-release.apk
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            apk="dermis-release-$abi.apk"
+            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "$apk"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > signer.txt
+            grep -i 'CN=Android Debug' signer.txt
+            unzip -Z1 "$apk" > contents.txt
+            test "$(awk -F/ '/^lib\// {print $2}' contents.txt | sort -u)" = "$abi"
+            for lib in flutter app opencv_java4; do
+              grep -Fx "lib/$abi/lib$lib.so" contents.txt
+            done
+          done
           cp build/app/outputs/bundle/release/app-release.aab dermis-release.aab
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs dermis-release.apk > signer.txt
-          grep -i 'CN=Android Debug' signer.txt
           jarsigner -verify dermis-release.aab | grep 'jar verified'
           keytool -printcert -jarfile dermis-release.aab | grep -i 'CN=Android Debug'
-          for path in dermis-release.apk dermis-release.aab; do
+          for path in dermis-release-*.apk dermis-release.aab; do
             unzip -p "$path" '*assets/flutter_assets/assets/yunet.onnx' | cmp - assets/yunet.onnx
+            echo "$path $(stat -c%s "$path") $(sha256sum "$path" | cut -d' ' -f1)" | tee -a packages.txt
           done
-          jq -n --arg run "$RUN_ID" --arg commit "$(git rev-parse HEAD)" \
-            --arg apk "$(sha256sum dermis-release.apk | cut -d' ' -f1)" \
-            --arg aab "$(sha256sum dermis-release.aab | cut -d' ' -f1)" \
+          jq -Rn --arg run "$RUN_ID" --arg commit "$(git rev-parse HEAD)" \
             --slurpfile model assets/manifest.json \
-            '{commit:$commit,export_run:$run,model:$model[0],apk_sha256:$apk,aab_sha256:$aab,
+            '{commit:$commit,export_run:$run,model:$model[0],
+              packages:[inputs | split(" ") | {file:.[0],bytes:(.[1]|tonumber),sha256:.[2]}],
               signing:"Android debug key, release mode",device_tested:false,flutter:"3.32.8",
-              formatting:"passed",analysis:"passed",flutter_tests:"passed"}' > build-report.json
+              formatting:"passed",analysis:"passed",flutter_tests:"passed"}' < packages.txt > build-report.json
       - uses: actions/upload-artifact@v4
         with:
-          name: dermis-android
+          name: dermis-arm64-v8a
+          if-no-files-found: error
+          path: dermis-release-arm64-v8a.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dermis-armeabi-v7a
+          if-no-files-found: error
+          path: dermis-release-armeabi-v7a.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dermis-x86_64
+          if-no-files-found: error
+          path: dermis-release-x86_64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dermis-bundle-and-report
           if-no-files-found: error
           path: |
-            dermis-release.apk
             dermis-release.aab
             build-report.json
