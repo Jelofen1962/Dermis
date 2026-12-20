@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'appearance.dart';
 import 'appearance_panel.dart';
 import 'classifiers.dart';
+import 'history.dart';
+import 'history_page.dart';
 import 'maps.dart';
 import 'patterns.dart';
 import 'regions.dart';
@@ -106,6 +108,49 @@ class _PhotoPageState extends State<PhotoPage> {
     }
   }
 
+  bool saved = false;
+
+  Future<void> save() async {
+    if (busy || saved || report == null) return;
+    setState(() => stage = 'Saving analysis…');
+    try {
+      saved = await saveAnalysis(context, report!, preview!);
+      if (mounted && saved) {
+        const bar = SnackBar(content: Text('Saved to history.'));
+        ScaffoldMessenger.of(context).showSnackBar(bar);
+      }
+    } catch (_) {
+      if (mounted) {
+        const bar = SnackBar(content: Text('Could not save this analysis.'));
+        ScaffoldMessenger.of(context).showSnackBar(bar);
+      }
+    } finally {
+      if (mounted) setState(() => stage = null);
+    }
+  }
+
+  Future<void> history() async {
+    if (busy) return;
+    setState(() => stage = 'Opening history…');
+    try {
+      final store = await HistoryStore.open();
+      if (!mounted) return;
+      setState(() => stage = null);
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => HistoryPage(store)),
+      );
+      final current = report;
+      if (!mounted || !saved || current == null) return;
+      final exists = await store.contains(current.time);
+      if (mounted && report == current) setState(() => saved = exists);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => stage = null);
+      const bar = SnackBar(content: Text('Could not access history.'));
+      ScaffoldMessenger.of(context).showSnackBar(bar);
+    }
+  }
+
   bool singleFace = false;
   String message = 'Check framing, light and focus.';
   String? stage;
@@ -158,6 +203,7 @@ class _PhotoPageState extends State<PhotoPage> {
           ? await classify(result['rgb'] as Uint8List)
           : <String, List<double>>{};
       if (!mounted) return;
+      saved = false;
       outputs = scores;
       pattern = null;
       readings = measured;
@@ -171,6 +217,7 @@ class _PhotoPageState extends State<PhotoPage> {
       selected = null;
       original = false;
     } on PlatformException {
+      saved = false;
       preview = null;
       report = null;
       skin = null;
@@ -186,7 +233,16 @@ class _PhotoPageState extends State<PhotoPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Dermis')),
+    appBar: AppBar(
+      title: const Text('Dermis'),
+      actions: [
+        TextButton.icon(
+          onPressed: busy ? null : history,
+          icon: const Icon(Icons.history),
+          label: const Text('History'),
+        ),
+      ],
+    ),
     bottomNavigationBar: stage == null
         ? null
         : SafeArea(
@@ -232,6 +288,12 @@ class _PhotoPageState extends State<PhotoPage> {
               ),
             ),
           ),
+          if (report != null)
+            FilledButton.tonalIcon(
+              onPressed: busy ? null : (saved ? history : save),
+              icon: Icon(saved ? Icons.check : Icons.bookmark_add_outlined),
+              label: Text(saved ? 'Saved · Open history' : 'Save to history'),
+            ),
           if (report != null)
             FilledButton.icon(
               onPressed: busy
@@ -337,6 +399,7 @@ class _PhotoPageState extends State<PhotoPage> {
               onPressed: busy
                   ? null
                   : () => setState(() {
+                      saved = false;
                       preview = null;
                       report = null;
                       skin = null;

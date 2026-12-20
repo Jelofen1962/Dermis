@@ -1,0 +1,218 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show MethodChannel;
+
+import 'appearance.dart';
+import 'patterns.dart';
+import 'regions.dart';
+import 'report.dart';
+
+const whole = 'Whole photo';
+const indexMetric = 'Consistency index';
+const coverageMetric = 'Usable skin (%)';
+
+typedef Measurements = Map<String, num>;
+
+Measurements _scores(Consistency? score) => {
+  if (score != null) ...{
+    indexMetric: score.index * 100,
+    for (final item in score.components.entries)
+      '${item.key} (%)': item.value * 100,
+  },
+};
+
+// Keep full precision in the archive. No pixels, coordinates or paths go into
+// the measurement data. A missing key means the measurement was withheld.
+Measurements _region(Reading r, Consistency? score, double meanRed) {
+  final eye = r.details.eye;
+  final pigment = r.details.pigment;
+  return {
+    ..._scores(score),
+    coverageMetric: r.coverage * 100,
+    'Lightness (L*)': r.color.l,
+    'Red-green (a*)': r.color.a,
+    'Yellow-blue (b*)': r.color.b,
+    'Relative redness (a*)': r.color.a - meanRed,
+    'Color spread': r.spread,
+    'Tone variation (L*)': r.variation,
+    'Dark area (%)': r.dark * 100,
+    'Irregular texture (%)': r.texture * 100,
+    'Roughness (L*)': r.roughness,
+    'Possible shine (%)': r.shine * 100,
+    'Possible shadow (%)': r.shadow * 100,
+    if (pigment != null) 'Pigmentation-like area (%)': pigment * 100,
+    if (eye != null) ...{
+      'Under-eye darkness (L*)': eye.darkness,
+      'Dark under-eye area (%)': eye.fraction * 100,
+      'Under-eye roughness (L*)': eye.texture,
+    },
+    for (final kind in PatternKind.values)
+      if (r.details.available(kind))
+        '${kind.label} (count)': r.marks.where((m) => m.kind == kind).length,
+  };
+}
+
+class Analysis {
+  Analysis(this.time, this.values, this.quality, this.predictions);
+
+  final DateTime time;
+  final Map<String, Measurements> values;
+  final Map<String, String> quality;
+  final Map<String, String> predictions;
+
+  String get id => time.microsecondsSinceEpoch.toString();
+  String get date => time.toLocal().toString().substring(0, 19);
+  num? get index => values[whole]![indexMetric];
+
+  factory Analysis.capture(PhotoReport report) {
+    final readings = report.readings;
+    if (readings.isEmpty) throw ArgumentError('No measurements');
+    final left = readings[Zone.left];
+    final right = readings[Zone.right];
+    final mean = readings.values.fold<double>(0, (v, r) => v + r.color.a);
+    return Analysis(
+      report.time,
+      {
+        whole: {
+          ..._scores(report.overall),
+          'Measured regions': readings.length,
+          'Scored regions': report.scores.length,
+          if (left != null && right != null)
+            'Cheek difference (CIE76)': distance(left.color, right.color),
+        },
+        for (final entry in readings.entries)
+          entry.key.label: _region(
+            entry.value,
+            report.scores[entry.key],
+            mean / readings.length,
+          ),
+      },
+      {
+        whole: report.coverage,
+        for (final entry in readings.entries)
+          entry.key.label: entry.value.strong ? 'Good' : 'Limited',
+      },
+      report.predictions,
+    );
+  }
+
+  Map<String, Object> toJson() => {
+    'version': 1,
+    'time': id,
+    'values': values,
+    'quality': quality,
+    'predictions': predictions,
+  };
+
+  factory Analysis.decode(String data) {
+    final json = jsonDecode(data) as Map<String, dynamic>;
+    if (json['version'] != 1) throw const FormatException();
+    final values = <String, Measurements>{};
+    for (final entry in (json['values'] as Map).entries) {
+      final metrics = Map<String, num>.from(entry.value as Map);
+      if (metrics.isEmpty || metrics.values.any((v) => !v.isFinite)) {
+        throw const FormatException();
+      }
+      values[entry.key as String] = metrics;
+    }
+    if (values[whole]?['Measured regions'] == null || values.length < 2) {
+      throw const FormatException();
+    }
+    return Analysis(
+      DateTime.fromMicrosecondsSinceEpoch(int.parse(json['time'] as String)),
+      values,
+      Map<String, String>.from(json['quality'] as Map),
+      Map<String, String>.from(json['predictions'] as Map),
+    );
+  }
+}
+
+class HistoryEntry {
+  HistoryEntry(this.folder, this.analysis, this.name, this.photo);
+
+  final Directory folder;
+  final Analysis? analysis;
+  final String name;
+  final File? photo;
+
+  String get title => name.isEmpty ? analysis!.date : name;
+}
+
+class HistoryStore {
+  HistoryStore(this.root);
+
+  final Directory root;
+
+  static Future<HistoryStore> open() async {
+    const channel = MethodChannel('dermis/photo');
+    final path = await channel.invokeMethod<String>('historyPath');
+    if (path == null || path.isEmpty) throw const FileSystemException();
+    return HistoryStore(Directory(path));
+  }
+
+  Future<bool> contains(DateTime time) =>
+      Directory('${root.path}/${time.microsecondsSinceEpoch}').exists();
+
+  Future<void> save(Analysis analysis, String name, Uint8List? preview) async {
+    await root.create(recursive: true);
+    final target = '${root.path}/${analysis.id}';
+    if (await contains(analysis.time)) {
+      throw const FileSystemException('Already saved');
+    }
+    final draft = await root.createTemp('draft-');
+    try {
+      final file = File('${draft.path}/analysis.json');
+      await file.writeAsString(jsonEncode(analysis), flush: true);
+      await File('${draft.path}/name').writeAsString(name.trim(), flush: true);
+      if (preview != null) {
+        final image = File('${draft.path}/preview.jpg');
+        await image.writeAsBytes(preview, flush: true);
+      }
+      await draft.rename(target);
+    } catch (_) {
+      await draft.delete(recursive: true);
+      rethrow;
+    }
+  }
+
+  Future<List<HistoryEntry>> load() async {
+    if (!await root.exists()) return [];
+    final entries = <HistoryEntry>[];
+    await for (final folder in root.list(followLinks: false)) {
+      if (folder is! Directory) continue;
+      final id = folder.path.split(Platform.pathSeparator).last;
+      try {
+        final file = File('${folder.path}/analysis.json');
+        final data = Analysis.decode(await file.readAsString());
+        if (data.id != id) throw const FormatException();
+        final title = await File('${folder.path}/name').readAsString();
+        final photo = File('${folder.path}/preview.jpg');
+        final preview = await photo.exists() ? photo : null;
+        entries.add(HistoryEntry(folder, data, title, preview));
+      } catch (_) {
+        // Keep damaged or interrupted records deletable without losing others.
+        entries.add(HistoryEntry(folder, null, 'Unreadable entry', null));
+      }
+    }
+    entries.sort((a, b) {
+      final x = a.analysis?.time;
+      final y = b.analysis?.time;
+      if (x == null) return y == null ? 0 : 1;
+      return y == null ? -1 : y.compareTo(x);
+    });
+    return entries;
+  }
+
+  Future<void> rename(HistoryEntry entry, String name) async {
+    final target = '${entry.folder.path}/name';
+    final draft = File('$target.tmp');
+    await draft.writeAsString(name.trim(), flush: true);
+    await draft.rename(target);
+  }
+
+  Future<void> remove(HistoryEntry entry) async {
+    await entry.folder.delete(recursive: true);
+  }
+}

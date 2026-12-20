@@ -9,7 +9,8 @@ Only the model export and Flutter build workflows belong in this repository.
 Choose a single well-lit, front-facing photo. Tap a region to isolate it,
 All to restore the map, or switch off the overlay to view the original.
 Left and right refer to the displayed image. Clear photo removes the current
-preview and map. No photos or region measurements are saved by Dermis.
+preview and map. History is optional. Clearing the current photo leaves
+saved analyses and exported PDFs intact.
 
 This build is for **private, non-commercial research and evaluation**.
 The [BiSeNet ResNet34 v2 release](https://github.com/yakhyo/face-parsing/releases/tag/weights)
@@ -217,3 +218,45 @@ below 10 calibration examples per class. These are reporting floors, not
 evidence of representativeness. Verify class balance, subgroup coverage, label
 agreement and device effects before drawing conclusions. A successful build
 alone does not establish accuracy or parity across skin tones.
+
+
+## Phase 10 history and progress
+
+Tap **Save to history** after measuring a portrait. A name is optional.
+The entry includes the analysis time, full-precision regional measurements,
+sample quality, eligible counts and scores, and displayed classifier results.
+**Include portrait preview** is off by default. Turn it on for each photo
+you want to compare. Only the resized preview is saved, with no original
+file path, landmark coordinates, segmentation mask or per-pixel map.
+
+Open **History** for the newest entries first. Tap one to review it or
+select two and tap **Compare**. The earlier analysis appears first. Pinch
+to zoom both previews together. Measurements can be compared even without
+photos. Use **View progress** to chart an individual measurement for the
+whole photo or a region, oldest first. Missing values stay unavailable.
+Change uses the first and last available values. Percentage differences
+are percentage points. Check region coverage, sample quality, lighting,
+pose and distance before interpreting a change. These comparisons describe
+images and cannot establish improvement or deterioration in skin health.
+
+Use an entry's menu to rename or delete it. **Delete all history** requires
+confirmation. Deleting entries removes their saved previews, leaving the
+original photos and exported files untouched. History uses Android's
+app-private no-backup directory. No cloud sync or account is required.
+Uninstalling or clearing app data removes history. The research builds
+use temporary signing keys. If installing a newer APK requires uninstalling,
+save any needed PDF reports first. PDFs cannot restore history.
+
+## Phase 11 plan for AI-assisted recommendations
+
+Offer both routes from the same user-reviewed selection of results.
+
+- **Use API** will let a general-purpose language model search for information
+  and assess the evidence. Wait for the API documentation before choosing
+  authentication, request formats, search capabilities and response handling.
+- **Get files and prompt** will let the user export the selected analysis
+  files and a ready-to-copy prompt to use with their preferred AI.
+
+Keep portraits excluded by default. Show what will leave the device and
+request explicit consent before any API submission. Phase 10 makes no AI
+service requests.

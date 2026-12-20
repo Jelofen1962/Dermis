@@ -44,6 +44,9 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when {
                     pending != null -> result.error("busy", null, null)
+                    call.method == "historyPath" -> {
+                        result.success(File(noBackupFilesDir, "history").path)
+                    }
                     call.method == "saveReport" -> {
                         val bytes = call.arguments as? ByteArray
                         if (bytes == null || bytes.isEmpty()) {
