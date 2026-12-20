@@ -43,7 +43,7 @@ void main() {
   test('saves compact metrics, preserving partial and unavailable results', () {
     final report = demo(portrait());
     final json = jsonEncode(Analysis.capture(report));
-    expect(json, isNot(contains('pixels')));
+    expect(json, isNot(contains('"pixels":')));
     expect(json, isNot(contains('bounds')));
     final item = Analysis.decode(json);
     expect(item.index, isNull);

@@ -484,10 +484,16 @@ class _FilesPageState extends State<_FilesPage> {
       final files = widget.input.files(await report());
       if (original && widget.live != null) {
         try {
-          final source = await documents.invokeMapMethod<String, dynamic>('originalPhoto');
+          final source = await documents.invokeMapMethod<String, dynamic>(
+            'originalPhoto',
+          );
           files['photos/${source!['name']}'] = source['data'] as Uint8List;
         } catch (_) {
-          if (mounted) notifyUser(context, 'Could not read the original. Check access, image type and the 20 MiB limit.');
+          if (mounted)
+            notifyUser(
+              context,
+              'Could not read the original. Check access, image type and the 20 MiB limit.',
+            );
           return;
         }
       }
@@ -533,7 +539,9 @@ class _FilesPageState extends State<_FilesPage> {
                 value: original,
                 onChanged: busy ? null : (v) => setState(() => original = v!),
                 title: const Text('Include original file in ZIP'),
-                subtitle: const Text('Up to 20 MiB. Includes private metadata such as location. Only share with trusted recipients.'),
+                subtitle: const Text(
+                  'Up to 20 MiB. Includes private metadata such as location. Only share with trusted recipients.',
+                ),
               ),
             FilledButton(
               onPressed: busy ? null : () => export(false),

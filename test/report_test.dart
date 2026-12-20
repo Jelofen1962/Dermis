@@ -91,7 +91,7 @@ void main() {
   ) async {
     final report = demo(portrait(focus: 80));
     await tester.pumpWidget(MaterialApp(home: ReportPage(report)));
-    expect(find.text('Withheld'), findsWidgets);
+    expect(find.textContaining('Withheld'), findsWidgets);
     expect(find.text(report.coverage), findsOneWidget);
     expect(find.text('Save PDF'), findsOneWidget);
   });

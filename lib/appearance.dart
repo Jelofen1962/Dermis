@@ -117,6 +117,12 @@ Map<Zone, Reading> measure(
     return {};
   }
   final samples = List<Sample?>.filled(count, null);
+  bool eyeBand(int i) {
+    if (detail == null || detail.parts.length != count) return false;
+    final id = detail.parts[i];
+    return id == Area.leftEye.index + 1 || id == Area.rightEye.index + 1;
+  }
+
   final indices = List.generate(Zone.values.length, (_) => <int>[]);
   for (var i = 0; i < count; i++) {
     final zone = photo.zones[i] - 1;
@@ -209,6 +215,7 @@ Map<Zone, Reading> measure(
       var yellow = 0.0;
       var weight = 0.0;
       var neighbors = 0;
+      final underEye = eyeBand(i);
       final x = i % grid;
       final y = i ~/ grid;
       for (final radius in backgroundRadii) {
@@ -221,6 +228,8 @@ Map<Zone, Reading> measure(
             final j = row * grid + col;
             final other = samples[j];
             if (photo.zones[j] != zone.index + 1 || other == null) continue;
+            // A darker under-eye band must not bias the cheek baseline.
+            if (!underEye && eyeBand(j)) continue;
             final w = 1 / (1 + _square((s.l - other.l) / 14));
             sum += w * other.l;
             redness += w * other.a;

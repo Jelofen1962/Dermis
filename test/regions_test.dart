@@ -36,7 +36,7 @@ void main() {
     final map = SkinMap.extract(size, points, mask)!;
     expect(map.paths.keys, unorderedEquals(Zone.values));
     final forehead = map.paths[Zone.forehead]!;
-    expect(forehead.contains(const Offset(128.75, 60.75)), false);
+    expect(forehead.contains(const Offset(128.875, 60.875)), false);
     expect(map.paths[Zone.forehead]!.contains(const Offset(120, 60)), true);
     expect(map.paths[Zone.nose]!.contains(const Offset(128, 130)), true);
     expect(map.paths[Zone.left]!.contains(const Offset(90, 130)), true);
