@@ -1,0 +1,42 @@
+import hashlib
+import json
+import re
+import urllib.request
+import zipfile
+from pathlib import Path
+
+REV = "48b10fa505aeb51fbd127fc60a5c660040e823b7"
+BASE = f"opencv/opencv_zoo/{REV}/models/face_detection_yunet/"
+NAME = "face_detection_yunet_2023mar.onnx"
+ZIP = "dermis-model-bundle.zip"
+
+
+def fetch(host, name):
+    with urllib.request.urlopen(f"https://{host}/{BASE}{name}", timeout=60) as response:
+        return response.read()
+
+
+def source():
+    pointer = fetch("raw.githubusercontent.com", NAME)
+    match = re.search(rb"oid sha256:([a-f0-9]{64})", pointer)
+    digest = match[1].decode() if match else hashlib.sha256(pointer).hexdigest()
+    license_text = fetch("raw.githubusercontent.com", "LICENSE")
+    if not license_text.startswith(b"MIT License") or b"2020 Shiqi Yu" not in license_text:
+        raise ValueError("Unexpected license")
+    return digest, license_text
+
+
+if __name__ == "__main__":
+    digest, license_text = source()
+    with zipfile.ZipFile(ZIP) as z:
+        manifest = json.loads(z.read("manifest.json"))
+        data = z.read("yunet.onnx")
+        if (manifest["version"] != 1 or manifest["revision"] != REV
+                or manifest["sha256"] != digest or hashlib.sha256(data).hexdigest() != digest
+                or manifest["input"] != [1, 3, 640, 640] or manifest["validated"] is not True
+                or z.read("LICENSE") != license_text):
+            raise ValueError("Incompatible model bundle")
+        dest = Path("assets")
+        dest.mkdir(exist_ok=True)
+        for name in ("yunet.onnx", "LICENSE", "manifest.json"):
+            (dest / name).write_bytes(z.read(name))
