@@ -97,7 +97,7 @@ class _PhotoPageState extends State<PhotoPage> {
     } on PlatformException {
       preview = null;
       skin = null;
-                      readings = {};
+      readings = {};
       singleFace = false;
       message = 'Could not check this photo. Try another image.';
     } finally {
@@ -184,7 +184,7 @@ class _PhotoPageState extends State<PhotoPage> {
                   : () => setState(() {
                       preview = null;
                       skin = null;
-      readings = {};
+                      readings = {};
                       singleFace = false;
                       message = 'Check framing, light and focus.';
                     }),
