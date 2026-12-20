@@ -15,6 +15,20 @@ String patternResult(List<double> logits, List<String> labels) {
   return '${labels[logits.indexOf(best)]} · ${(score * 100).round()}%';
 }
 
+Map<String, String> patternSummary(Map<String, List<double>> outputs) => {
+  'Blemish pattern': patternResult(outputs['acne'] ?? [], const [
+    'Fewest visible spots',
+    'Occasional spots',
+    'Some spots',
+    'More spots',
+    'Most visible spots',
+  ]),
+  'Wrinkle pattern': patternResult(outputs['wrinkles'] ?? [], const [
+    'Less like the wrinkle class',
+    'More like the wrinkle class',
+  ]),
+};
+
 class ClassifierPanel extends StatelessWidget {
   const ClassifierPanel(this.outputs, {super.key});
 
@@ -33,29 +47,12 @@ class ClassifierPanel extends StatelessWidget {
       const Text(
         'These model scores describe patterns in the whole photo. They do not diagnose acne, measure severity or explain the circles.',
       ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Blemish pattern'),
-        subtitle: Text(
-          patternResult(outputs['acne'] ?? [], const [
-            'Fewest visible spots',
-            'Occasional spots',
-            'Some spots',
-            'More spots',
-            'Most visible spots',
-          ]),
+      for (final entry in patternSummary(outputs).entries)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(entry.key),
+          subtitle: Text(entry.value),
         ),
-      ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Wrinkle pattern'),
-        subtitle: Text(
-          patternResult(outputs['wrinkles'] ?? [], const [
-            'Less like the wrinkle class',
-            'More like the wrinkle class',
-          ]),
-        ),
-      ),
       const Text(
         'A percentage is the top model score, not a probability of a condition. Scores below 60% are inconclusive. Lighting, makeup and camera settings can change results.',
       ),

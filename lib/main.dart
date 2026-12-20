@@ -8,6 +8,8 @@ import 'classifiers.dart';
 import 'maps.dart';
 import 'patterns.dart';
 import 'regions.dart';
+import 'report.dart';
+import 'report_page.dart';
 
 void main() => runApp(const Dermis());
 
@@ -57,6 +59,7 @@ class PhotoPage extends StatefulWidget {
 class _PhotoPageState extends State<PhotoPage> {
   static const channel = MethodChannel('dermis/photo');
   Uint8List? preview;
+  PhotoReport? report;
   SkinMap? skin;
   Map<Zone, Reading> readings = {};
   Zone? selected;
@@ -126,11 +129,15 @@ class _PhotoPageState extends State<PhotoPage> {
       skin = map;
       preview = result['preview'] as Uint8List;
       message = guidance(faces, quality);
+      report = measured.isEmpty
+          ? null
+          : PhotoReport(DateTime.now(), measured, message, scores);
       singleFace = faces.length == 4;
       selected = null;
       original = false;
     } on PlatformException {
       preview = null;
+      report = null;
       skin = null;
       readings = {};
       outputs = {};
@@ -175,6 +182,19 @@ class _PhotoPageState extends State<PhotoPage> {
               ),
             ),
           ),
+          if (report != null)
+            FilledButton.icon(
+              onPressed: busy
+                  ? null
+                  : () {
+                      final page = ReportPage(report!);
+                      Navigator.of(
+                        context,
+                      ).push(MaterialPageRoute<void>(builder: (_) => page));
+                    },
+              icon: const Icon(Icons.assessment_outlined),
+              label: const Text('View report and save PDF'),
+            ),
           if (readings.isNotEmpty)
             FilledButton.tonalIcon(
               onPressed: busy
@@ -265,6 +285,7 @@ class _PhotoPageState extends State<PhotoPage> {
                   ? null
                   : () => setState(() {
                       preview = null;
+                      report = null;
                       skin = null;
                       readings = {};
                       outputs = {};

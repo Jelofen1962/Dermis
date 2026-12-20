@@ -30,6 +30,7 @@ import kotlin.concurrent.thread
 import kotlin.math.max
 
 class MainActivity : FlutterActivity() {
+    private var pendingPdf: ByteArray? = null
     private var pending: MethodChannel.Result? = null
     private val detector by lazy {
         check(OpenCVLoader.initLocal())
@@ -46,6 +47,26 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when {
                     pending != null -> result.error("busy", null, null)
+                    call.method == "saveReport" -> {
+                        val bytes = call.arguments as? ByteArray
+                        if (bytes == null || bytes.isEmpty()) {
+                            result.error("input", null, null)
+                        } else {
+                            pending = result
+                            pendingPdf = bytes
+                            try {
+                                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                    type = "application/pdf"
+                                    putExtra(Intent.EXTRA_TITLE, "Dermis-report.pdf")
+                                }, 72)
+                            } catch (e: Exception) {
+                                pendingPdf = null
+                                pending = null
+                                result.error("save", null, null)
+                            }
+                        }
+                    }
                     call.method == "classify" -> {
                         val rgb = call.arguments as? ByteArray
                         if (rgb == null || rgb.size != 256 * 256 * 3) {
@@ -74,7 +95,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != 71) return
+        val pdf = pendingPdf
+        if (requestCode != (if (pdf == null) 71 else 72)) return
+        pendingPdf = null
         val reply = pending ?: return
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) {
@@ -82,7 +105,15 @@ class MainActivity : FlutterActivity() {
             reply.success(null)
             return
         }
-        background(reply) { analyze(uri) }
+        if (pdf == null) {
+            background(reply) { analyze(uri) }
+        } else {
+            background(reply) {
+                val stream = checkNotNull(contentResolver.openOutputStream(uri, "w"))
+                stream.use { it.write(pdf) }
+                true
+            }
+        }
     }
 
     private fun background(reply: MethodChannel.Result, work: () -> Any) {

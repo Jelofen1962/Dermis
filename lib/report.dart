@@ -1,0 +1,140 @@
+import 'appearance.dart';
+import 'classifiers.dart';
+import 'patterns.dart';
+import 'regions.dart';
+
+const methodNotes = [
+  'Tone consistency is the share of samples within 6 L* of nearby skin. Low red contrast counts samples at most 6 a* above nearby skin. Texture regularity counts uniform local binary patterns.',
+  'Each region index is the average of these three percentages. The photo index weights qualifying regions equally and requires at least three. A high value describes a more uniform image, not healthier skin.',
+  'Good samples need at least 80% usable skin, 100 complete neighborhoods and local comparisons, focus of 100 or more and brightness from 65 to 195. Sample quality is a heuristic, not a probability.',
+  'Lighting, focus, makeup, compression and camera processing affect these uncalibrated results. Compare areas within this photo only. No diagnosis or pore measurement is provided.',
+];
+
+String number(double v) => v.toStringAsFixed(1);
+String percent(double v) => '${number(v * 100)}%';
+
+class Consistency {
+  const Consistency(this.tone, this.red, this.texture);
+
+  final double tone;
+  final double red;
+  final double texture;
+
+  double get index => (tone + red + texture) / 3;
+
+  Map<String, double> get components => {
+    'Tone consistency': tone,
+    'Low red contrast': red,
+    'Texture regularity': texture,
+  };
+
+  static Consistency? forRegion(Reading r) {
+    if (!r.strong || !r.texture.isFinite || r.texture < 0 || r.texture > 1) {
+      return null;
+    }
+    var n = 0;
+    var even = 0;
+    var lowRed = 0;
+    for (final p in r.pixels) {
+      final tone = p.tone;
+      final red = p.redness;
+      if (tone == null || red == null || !tone.isFinite || !red.isFinite) {
+        continue;
+      }
+      n++;
+      if (tone <= 6) even++;
+      if (red <= 6) lowRed++;
+    }
+    if (n < 100) return null;
+    return Consistency(even / n, lowRed / n, 1 - r.texture);
+  }
+
+  static Consistency? overall(Iterable<Consistency> regions) {
+    if (regions.length < 3) return null;
+    double average(double Function(Consistency) select) =>
+        regions.fold<double>(0, (v, r) => v + select(r)) / regions.length;
+    return Consistency(
+      average((s) => s.tone),
+      average((s) => s.red),
+      average((s) => s.texture),
+    );
+  }
+}
+
+class PhotoReport {
+  PhotoReport(this.time, this.readings, this.guidance, this.outputs) {
+    for (final entry in readings.entries) {
+      final score = Consistency.forRegion(entry.value);
+      if (score != null) scores[entry.key] = score;
+    }
+    overall = Consistency.overall(scores.values);
+  }
+
+  final DateTime time;
+  final Map<Zone, Reading> readings;
+  final String guidance;
+  final Map<String, List<double>> outputs;
+  final scores = <Zone, Consistency>{};
+  late final Consistency? overall;
+
+  String get date => time.toLocal().toString().substring(0, 16);
+
+  String get coverage =>
+      '${readings.length} of 5 measured  /  ${scores.length} eligible for scoring';
+
+  String scoreText(Consistency? score) =>
+      score == null ? 'Withheld' : '${number(100 * score.index)} / 100';
+
+  Map<String, String> get predictions => readings.length < 3
+      ? {'Whole-photo patterns': 'Requires three measured regions'}
+      : patternSummary(outputs);
+
+  List<String> get observations {
+    final lines = <String>[];
+    if (overall == null) {
+      lines.add('Retake in even light and hold the camera steady.');
+    } else {
+      final ranked = scores.entries.toList()
+        ..sort((a, b) => a.value.index.compareTo(b.value.index));
+      if (ranked.last.value.index - ranked.first.value.index >= .01) {
+        final low = ranked.first;
+        lines.add(
+          'Lowest consistency in this photo: ${low.key.label} (${scoreText(low.value)}).',
+        );
+      }
+    }
+    final left = readings[Zone.left];
+    final right = readings[Zone.right];
+    if (left != null && right != null) {
+      final difference = number(distance(left.color, right.color));
+      lines.add('Cheek color difference is $difference CIE76 units.');
+    }
+    return lines;
+  }
+
+  Map<String, String> region(Zone zone) {
+    final r = readings[zone];
+    if (r == null) return {'Status': 'Insufficient usable skin'};
+    final score = scores[zone];
+    final c = r.color;
+    final marks = [
+      for (final kind in PatternKind.values)
+        '${kind.label} ${r.marks.where((mark) => mark.kind == kind).length}',
+    ];
+    return {
+      'Sample':
+          '${percent(r.coverage)} usable / ${r.strong ? "Good" : "Limited"}',
+      if (score != null)
+        'Tone / low red / texture':
+            '${percent(score.tone)} / ${percent(score.red)} / ${percent(score.texture)}',
+      'Color L* / a* / b*': '${number(c.l)} / ${number(c.a)} / ${number(c.b)}',
+      'Spread / tone variation':
+          '${number(r.spread)} / ${number(r.variation)} L*',
+      'Dark / shine / shadow':
+          '${percent(r.dark)} / ${percent(r.shine)} / ${percent(r.shadow)}',
+      'Irregularity / roughness':
+          '${percent(r.texture)} / ${number(r.roughness)} L*',
+      'Pixel groups': marks.join(', '),
+    };
+  }
+}

@@ -92,3 +92,22 @@ includes temples, cheeks include below-eye bands and the chin group includes
 jawline samples. The T-zone groups upper and central forehead, bridge and
 nose tip. The U-zone is the remaining sampled skin. Boundaries are approximate.
 The maps do not detect individual pores or establish pigment or oil levels.
+
+## Experimental reports
+
+After a successful measurement, choose View report and save PDF. The report
+covers all five parent regions regardless of map filters. Limited samples
+retain descriptive measurements. Each scored region needs good sample
+quality and 100 valid local comparisons. At least three qualifying regions
+are needed for the overall index. Equal-weight components are the fractions
+within 6 L* of local lightness, at most 6 a* above local redness and uniform
+binary texture patterns. The photo index averages qualifying region indices
+on a 0-100 scale. This is an experimental description of image uniformity.
+It has no validated relationship to health, age, severity or treatment.
+
+A report contains the local analysis time, sample quality, indices, methods,
+regional measurements, mark counts, classifier outputs and source revisions.
+It contains no portrait, coordinates or image path. Saving uses Android's
+document picker. The chosen provider may sync files, so use a local folder
+for private storage. Clearing a photo does not delete exported documents.
+CI validates a synthetic PDF generated from artificial colors and labels.

@@ -71,6 +71,24 @@ jobs:
           git diff --exit-code -- lib test
       - run: flutter analyze
       - run: flutter test --reporter expanded
+      - name: Validate the synthetic PDF
+        run: |
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y poppler-utils
+          fi
+          pdfinfo dermis-sample.pdf
+          pdftotext -layout dermis-sample.pdf sample.txt
+          for heading in 'Appearance report' 'Synthetic sample' 'How the index works' 'Model bundle' 'Regional measurements' 'Forehead' 'Left cheek' 'Right cheek' 'Nose' 'Chin'; do
+            grep -F "$heading" sample.txt
+          done
+          pdfimages -list dermis-sample.pdf > images.txt
+          test "$(wc -l < images.txt)" -eq 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dermis-synthetic-report
+          path: dermis-sample.pdf
+          if-no-files-found: error
       - run: flutter build apk --release --split-per-abi
       - name: Verify architecture, signatures and bundled weights
         run: |
