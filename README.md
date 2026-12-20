@@ -140,3 +140,58 @@ It contains no portrait, coordinates or image path. Saving uses Android's
 document picker. The chosen provider may sync files, so use a local folder
 for private storage. Clearing a photo does not delete exported documents.
 CI validates a synthetic PDF generated from artificial colors and labels.
+
+## Phase 9 evaluation on GitHub Actions
+
+Model export publishes `portrait-evaluation/benchmark.json` and an Actions
+summary. The public check compares YuNet's face count with one expected face
+per NASA official portrait. It reports source availability, how many fixed
+upper-center crops yield measurements, and eligibility for each pattern.
+Source IDs in the report refer to https://images.nasa.gov/details/ followed
+by the ID. NASA supplies the portraits only. It has no role in this evaluation.
+No cosmetic labels or skin tones are inferred from the subjects. The ten
+synthetic colors in the Flutter tests check measurement behavior only.
+
+### Independent accuracy and calibration
+
+For a labeled evaluation, run Model export manually from main with repository
+secrets `PORTRAIT_URL` (short-lived HTTPS link to an approved ZIP) and
+`PORTRAIT_SHA256` (lowercase hex digest of that archive). Only provide images
+and annotations cleared for processing on GitHub-hosted runners and publication
+of aggregate metrics. No credentials, photos or annotation files belong in Git.
+Without both secrets the default run cannot estimate classification accuracy.
+The runner rejects partial configuration, duplicate subjects and duplicate
+decoded images. Use one sRGB JPEG or PNG per subject (up to 24 MP and 16 MiB,
+2,000 subjects and 1 GiB total compressed). Include a root `labels.json` array:
+
+```json
+[
+  {"file":"001.jpg","subject":"s01","split":"calibration","tone":4,"labels":{"acne":2,"wrinkles":1}},
+  {"file":"002.jpg","subject":"s02","split":"test","tone":7,"labels":{"pore":1,"pit":0,"pigment":1,"circle":0}}
+]
+```
+
+Use independent human annotations. Exclude training subjects and assign
+subjects to calibration or test before scoring. Tone is an externally annotated
+Monk Skin Tone category (1–10). Acne indices 0–4 map in order to the five
+checkpoint labels from level -1 to level 3. Wrinkles use 0 for non-wrinkle
+and 1 for wrinkle. Phase 8 labels record absence (0) or presence (1) anywhere
+in the relevant facial regions of visible dots, pits, darker warm patches
+and under-eye dark areas. Omit unknown labels. These targets do not assess
+cause, localization, counts or clinical severity.
+
+The runner uses Pillow and OpenCV to approximate Android decoding and resizing,
+the exported model weights, and the app's Dart quality, region and detail code.
+Metrics include eligible and labeled counts, top-class accuracy, ten-bin
+expected calibration error, multiclass Brier score, negative log likelihood,
+and accuracy and count at the app's 60% display threshold. Binary patterns
+include confusion counts in TN, FP, FN, TP order. Each temperature minimizes
+calibration-set log loss over 81 log-spaced values from 0.25 to 4. The same
+temperature applies across all test groups. Only the held-out results should
+be used to assess calibration. No temperature is automatically deployed.
+
+The report withholds metrics below 10 eligible test subjects and skips fitting
+below 10 calibration examples per class. These are reporting floors, not
+evidence of representativeness. Verify class balance, subgroup coverage, label
+agreement and device effects before drawing conclusions. A successful build
+alone does not establish accuracy or parity across skin tones.

@@ -34,3 +34,26 @@ jobs:
           name: model-validation
           path: manifest.json
           if-no-files-found: error
+      - name: Test held-out evaluation and calibration
+        run: python ci/test_benchmark.py
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+      - name: Prepare app measurement tests
+        run: |
+          mkdir -p assets
+          flutter pub get
+          flutter analyze ci/portrait_test.dart
+          flutter test --no-pub test/tone_test.dart
+      - name: Measure portrait coverage and evaluate available reference labels
+        env:
+          PORTRAIT_URL: ${{ github.event_name == 'workflow_dispatch' && secrets.PORTRAIT_URL || '' }}
+          PORTRAIT_SHA256: ${{ github.event_name == 'workflow_dispatch' && secrets.PORTRAIT_SHA256 || '' }}
+        run: python ci/benchmark.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portrait-evaluation
+          path: benchmark.json
+          if-no-files-found: error
