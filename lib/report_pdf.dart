@@ -12,13 +12,13 @@ Future<Uint8List> createPdf(PhotoReport report, String manifest) async {
   final classifiers = meta['classifiers'];
   final versions = {
     'YuNet': meta['revision'],
-    'BiSeNet ResNet34 v2': meta['segmentation']['revision'],
+    'SegFormer MiT-B5': meta['segmentation']['revision'],
+    'Glowlytics YOLOv8s': meta['detector']['weights_sha256'],
     'Skintelligent Acne': classifiers['acne']['revision'],
     'Skintelligent Wrinkles': classifiers['wrinkles']['revision'],
   };
   final doc = pw.Document(title: 'Dermis appearance report', author: 'Dermis');
   const ink = PdfColor.fromInt(0xff163d39);
-  const teal = PdfColor.fromInt(0xff146756);
   const muted = PdfColor.fromInt(0xff445754);
 
   pw.Widget line(String text, {double size = 10, bool bold = false}) => pw.Text(
@@ -73,17 +73,10 @@ Future<Uint8List> createPdf(PhotoReport report, String manifest) async {
     );
   }
 
-  final overall = report.overall;
   page('Appearance report', [
-    line('Experimental photo consistency', bold: true, size: 13),
-    pw.Text(
-      report.scoreText(overall),
-      style: pw.TextStyle(fontSize: 30, color: teal),
-    ),
+    line('Appearance and sampling', bold: true, size: 13),
     line(report.coverage),
-    if (overall != null)
-      for (final item in overall.components.entries)
-        pair(item.key, percent(item.value)),
+    for (final item in report.summary.entries) pair(item.key, item.value),
     heading('Photo quality and observations'),
     line(report.guidance),
     for (final note in report.observations) line(note),
@@ -91,9 +84,9 @@ Future<Uint8List> createPdf(PhotoReport report, String manifest) async {
     for (final item in report.predictions.entries)
       pair(item.key, item.value.replaceAll('·', '/')),
     line(
-      'Experimental classifier scores below 60% are inconclusive. These outputs do not measure clinical severity or contribute to the index.',
+      'Experimental classifier scores below 60% are inconclusive. These outputs do not measure clinical severity.',
     ),
-    heading('How the index works'),
+    heading('Reading the measurements'),
     for (final note in methodNotes)
       pw.Padding(
         padding: const pw.EdgeInsets.only(bottom: 5),
@@ -102,17 +95,17 @@ Future<Uint8List> createPdf(PhotoReport report, String manifest) async {
     heading('Model bundle ${meta['version']}'),
     for (final item in versions.entries)
       pair(item.key, (item.value as String).substring(0, 12)),
-    line('Source revisions shown as the first 12 characters.'),
+    line('Source revisions or weight hashes shown as the first 12 characters.'),
   ]);
   page('Regional measurements', [
     line(
-      'Left and right follow the photo. Pixel groups are visual markers only. Regions with insufficient usable samples receive no index.',
+      'Left and right follow the photo. Pixel groups are visual markers only. Regions with insufficient usable samples are flagged.',
     ),
     for (final zone in Zone.values)
       pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          heading('${zone.label} / ${report.scoreText(report.scores[zone])}'),
+          heading(zone.label),
           for (final item in report.region(zone).entries)
             pair(item.key, item.value),
         ],

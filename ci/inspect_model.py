@@ -64,8 +64,10 @@ def acquire():
     graph = model.graph
     assert graph.input[0].name == "pixel_values" and graph.output[0].name == "logits"
     graph.initializer.append(helper.make_tensor("target", TensorProto.INT64, [4], [1, 19, 1024, 1024]))
+    graph.initializer.append(helper.make_tensor("unused_roi", TensorProto.FLOAT, [0], []))
+    graph.initializer.append(helper.make_tensor("unused_scales", TensorProto.FLOAT, [0], []))
     graph.node.extend([
-        helper.make_node("Resize", ["logits", "", "", "target"], ["full"], mode="linear",
+        helper.make_node("Resize", ["logits", "unused_roi", "unused_scales", "target"], ["full"], mode="linear",
                          coordinate_transformation_mode="half_pixel"),
         helper.make_node("ArgMax", ["full"], ["winner"], axis=1, keepdims=0),
         helper.make_node("Cast", ["winner"], ["labels"], to=TensorProto.UINT8),

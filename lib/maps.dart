@@ -52,7 +52,7 @@ enum Group {
 
   bool includes(Area area) {
     final central = switch (area) {
-      Area.upper || Area.central || Area.bridge || Area.tip => true,
+      Area.upper || Area.central || Area.bridge || Area.tip || Area.noseSide => true,
       _ => false,
     };
     return this == all || (this == t) == central;

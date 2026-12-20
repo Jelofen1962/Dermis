@@ -40,8 +40,9 @@ typedef Pixel = ({
 });
 
 class Reading {
-  const Reading({
+  Reading({
     required this.details,
+    required this.detectorAvailable,
     required this.color,
     required this.pixels,
     required this.marks,
@@ -56,7 +57,13 @@ class Reading {
     required this.strong,
   });
 
-  final Details details;
+  Details details;
+  final bool detectorAvailable;
+  bool available(PatternKind kind) =>
+      kind == PatternKind.spot ? detectorAvailable : details.available(kind);
+  double get density => 10000 * marks.where((m) =>
+      m.kind == PatternKind.red || m.kind == PatternKind.dark).length /
+      pixels.where((p) => p.support > 0).length;
   final Sample color;
   final List<Pixel> pixels;
   final List<Mark> marks;
@@ -84,7 +91,12 @@ double _square(double v) => v * v;
 double distance(Sample a, Sample b) =>
     math.sqrt(_square(a.l - b.l) + _square(a.a - b.a) + _square(a.b - b.b));
 
-Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
+const redThreshold = 3.5;
+const darkThreshold = -4.5;
+const shadowLimit = 22;
+const backgroundRadii = [3, 7, 13];
+
+Map<Zone, Reading> measure(Photo photo, {DetailInput? detail, List<double>? detections, bool bilateral = false, bool frontFacing = true, List<int>? expected}) {
   const count = gridCells;
   if (photo.rgb.length != count * 3 ||
       photo.zones.length != count ||
@@ -110,6 +122,18 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
   if (levels.length < 256) return {};
   final median = levels[levels.length ~/ 2];
   final result = <Zone, Reading>{};
+  final pigmentMask = Uint8List(count);
+  final measurable = Uint8List(count);
+  final bands = [0, 0];
+  if (bilateral && detail != null && detail.parts.length == count) {
+    for (var i = 0; i < count; i++) {
+      final id = detail.parts[i];
+      if (id == Area.leftEye.index + 1) bands[0]++;
+      if (id == Area.rightEye.index + 1) bands[1]++;
+    }
+  }
+  final balanced = !bilateral || (frontFacing && bands.first >= 100 && bands.last >= 100 &&
+      math.min(bands.first, bands.last) >= .5 * math.max(bands.first, bands.last));
   for (final zone in Zone.values) {
     final pixels = indices[zone.index];
     final area = photo.areas[zone.index];
@@ -124,13 +148,14 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
     final field = <Pixel>[];
     for (final i in pixels) {
       final s = samples[i]!;
-      if (s.l < 8 || s.l < median - 22) {
+      if (s.l < 8) {
         shadow++;
       } else if (s.l > 96 ||
           (s.l > median + 15 && s.a.abs() + s.b.abs() < 18)) {
         shine++;
         candidates[i] = PatternKind.shine;
       } else {
+        if (s.l < median - shadowLimit) shadow++;
         valid.add(i);
         l += s.l;
         a += s.a;
@@ -149,6 +174,7 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
     }
     final n = valid.length;
     final coverage = n / area;
+    final geometry = expected == null ? 1.0 : pixels.length / math.max(1, expected[zone.index]);
     if (n < 100 || coverage < .55) continue;
     final color = (l: l / n, a: a / n, b: b / n);
     var spread = 0.0;
@@ -159,29 +185,43 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
     var centers = 0;
     for (final i in valid) {
       final s = samples[i]!;
-      // Subtract local illumination, never mixing regions or excluded pixels.
+      // Compare three surrounding rings without averaging the target into
+      // its own baseline. Downweight abrupt light steps at shadow boundaries.
       var sum = 0.0;
       var redness = 0.0;
+      var yellow = 0.0;
+      var weight = 0.0;
       var neighbors = 0;
       final x = i % grid;
       final y = i ~/ grid;
-      final bottom = math.min(grid - 1, y + 5);
-      final right = math.min(grid - 1, x + 5);
-      for (var row = math.max(0, y - 5); row <= bottom; row++) {
-        for (var col = math.max(0, x - 5); col <= right; col++) {
-          final j = row * grid + col;
-          if (photo.zones[j] != zone.index + 1 || samples[j] == null) continue;
-          sum += samples[j]!.l;
-          redness += samples[j]!.a;
-          neighbors++;
+      for (final radius in backgroundRadii) {
+        for (var dy = -1; dy <= 1; dy++) {
+          final row = y + dy * radius;
+          if (row < 0 || row >= grid) continue;
+          for (var dx = -1; dx <= 1; dx++) {
+            final col = x + dx * radius;
+            if (col < 0 || col >= grid || (dx == 0 && dy == 0)) continue;
+            final j = row * grid + col;
+            final other = samples[j];
+            if (photo.zones[j] != zone.index + 1 || other == null) continue;
+            final w = 1 / (1 + _square((s.l - other.l) / 14));
+            sum += w * other.l;
+            redness += w * other.a;
+            yellow += w * other.b;
+            weight += w;
+            neighbors++;
+          }
         }
       }
-      final delta = s.l - sum / neighbors;
-      spread +=
-          _square(delta) + _square(s.a - color.a) + _square(s.b - color.b);
+      final delta = neighbors == 0 ? 0.0 : s.l - sum / weight;
+      final chroma = neighbors == 0 ? 0.0 : s.a - redness / weight;
+      spread += _square(delta) + _square(s.a - color.a) + _square(s.b - color.b);
       residual += _square(delta);
-      if (delta < -6) dark++;
-      final chroma = s.a - redness / neighbors;
+      if (delta < darkThreshold) dark++;
+      if (neighbors >= 8 && delta <= -5 && s.b - yellow / weight >= 2 && chroma <= 6) {
+        pigmentMask[i] = 1;
+      }
+      final shaded = s.l < median - shadowLimit;
       final interior = x > 0 && x < grid - 1 && y > 0 && y < grid - 1;
       // Count non-uniform local binary patterns, with a noise floor of 2 L*.
       const ring = [
@@ -196,6 +236,8 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
       ];
       var bits = 0;
       var gradient = 0.0;
+      var wide = 0.0;
+      var wideCount = 0;
       var complete = interior;
       for (final offset in ring) {
         if (!interior) break;
@@ -207,50 +249,63 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
         final diff = samples[j]!.l - s.l;
         bits = (bits << 1) | (diff > 2 ? 1 : 0);
         gradient += diff.abs();
+        if (x >= 3 && y >= 3 && x + 3 < grid && y + 3 < grid) {
+          final k = i + 3 * offset;
+          if (photo.zones[k] == zone.index + 1 && samples[k] != null) {
+            wide += (samples[k]!.l - s.l).abs();
+            wideCount++;
+          }
+        }
       }
+      final contrast = wideCount == 8 ? (gradient + wide) / 16 : gradient / 8;
+      if (neighbors >= 8) measurable[i] = 1;
       // Support describes sampling conditions, not diagnostic certainty.
       final lightFactor = math.min(photo.light, 260 - photo.light) / 65;
       field.add((
         index: i,
-        redness: neighbors >= 20 ? chroma : null,
-        tone: neighbors >= 20 ? delta.abs() : null,
-        texture: complete ? gradient / 8 : null,
+        redness: neighbors >= 8 ? chroma : null,
+        tone: neighbors >= 8 ? delta.abs() : null,
+        texture: complete ? contrast : null,
         shine: math.max(0.0, s.l - median),
         support:
             neighbors /
-            121 *
+            24 *
+            (shaded ? .5 : 1.0) *
             coverage *
             math.min(1.0, photo.focus / 100) *
             math.min(1.0, lightFactor),
       ));
-      if (!complete) continue;
+      if (!complete || neighbors < 8) continue;
       var changes = (bits ^ ((bits << 1) | (bits >> 7))) & 255;
       changes &= changes - 1;
       changes &= changes - 1;
       if (changes != 0) texture++;
-      if (chroma > 6) {
+      if (chroma > redThreshold) {
         candidates[i] = PatternKind.red;
-      } else if (delta < -6) {
+      } else if (delta < darkThreshold) {
         candidates[i] = PatternKind.dark;
-      } else if (changes != 0 && gradient / 8 > 3) {
+      } else if (changes != 0 && contrast > 2.5) {
         candidates[i] = PatternKind.texture;
       }
-      roughness += gradient / 8;
+      roughness += contrast;
       centers++;
     }
     if (centers < 40) continue;
     final strong =
+        geometry >= .35 &&
         coverage >= .8 &&
+        shadow / pixels.length < .35 &&
         photo.focus >= 100 &&
         photo.light >= 65 &&
         photo.light <= 195 &&
         centers >= 100;
     final marks = groupMarks(candidates);
     final details = strong && detail != null
-        ? _details(detail, zone, valid, samples, marks)
+        ? _details(detail, zone, valid, samples, marks, pigmentMask, balanced)
         : const Details();
     result[zone] = Reading(
       details: details,
+      detectorAvailable: detections != null,
       color: color,
       pixels: field,
       marks: marks,
@@ -264,6 +319,21 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
       coverage: coverage,
       strong: strong,
     );
+  }
+  if (bilateral && (result[Zone.left]?.details.eye == null ||
+      result[Zone.right]?.details.eye == null)) {
+    for (final side in [Zone.left, Zone.right]) {
+      final reading = result[side];
+      if (reading == null || reading.details.eye == null) continue;
+      reading.details = Details(fine: reading.details.fine, pigment: reading.details.pigment);
+      reading.marks.removeWhere((m) => m.kind == PatternKind.circle);
+    }
+  }
+  if (detections != null) {
+    for (final mark in mergeSpots(detections, (i) => measurable[i] == 1 &&
+        result.containsKey(Zone.values[photo.zones[i]-1]))) {
+      result[Zone.values[photo.zones[mark.cell!] - 1]]!.marks.add(mark);
+    }
   }
   return result;
 }

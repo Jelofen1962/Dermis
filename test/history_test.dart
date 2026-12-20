@@ -46,7 +46,8 @@ void main() {
     expect(json, isNot(contains('pixels')));
     expect(json, isNot(contains('bounds')));
     final item = Analysis.decode(json);
-    expect(item.index, report.overall!.index * 100);
+    expect(item.index, isNull);
+    expect(item.values[whole]!['Strong regions'], 5);
     expect(item.predictions, report.predictions);
     final cheek = item.values['Left cheek']!;
     final texture = report.readings[Zone.left]!.texture;

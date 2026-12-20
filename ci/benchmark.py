@@ -188,7 +188,7 @@ def skin_mask(skin, rgb):
     labels, = skin.run(["labels"], {"pixel_values": inspect_model.pixels(rgb)})
     if labels.shape != (1, 1024, 1024) or labels.max() >= 19:
         raise ValueError("Invalid SegFormer labels")
-    return np.isin(labels[0], inspect_model.CONTRACT["skin_labels"])
+    return np.where(np.isin(labels[0], inspect_model.CONTRACT["skin_labels"]), labels[0], 0).astype(np.uint8)
 
 
 def prepare(root, records):

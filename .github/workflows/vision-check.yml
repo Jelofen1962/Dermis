@@ -15,3 +15,22 @@ jobs:
           pip install onnx==1.17.0 onnxruntime==1.20.1 numpy==1.26.4 opencv-python-headless==4.11.0.86
           cd ci
           python -c "import inspect_model as m; m.detector(); a,b,_=m.acquire(); m.compare(a,b)"
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          cache: true
+      - run: |
+          mkdir -p assets
+          echo '{"version":6,"revision":"synthetic-revision","segmentation":{"revision":"synthetic-parser"},"detector":{"weights_sha256":"synthetic-detector"},"classifiers":{"acne":{"revision":"synthetic-acne"},"wrinkles":{"revision":"synthetic-wrinkles"}}}' >assets/manifest.json
+          flutter pub get
+          dart format lib test ci/portrait_test.dart
+          git diff -- lib test ci/portrait_test.dart
+          flutter analyze
+      - if: always()
+        run: flutter test --reporter expanded

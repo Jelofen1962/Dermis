@@ -299,8 +299,8 @@ class _HistoryPageState extends State<HistoryPage> {
                     [
                       if (entry.name.isNotEmpty) a.date,
                       a.index == null
-                          ? 'Index withheld'
-                          : 'Index ${valueText(a.index)} / 100',
+                          ? a.quality[whole] ?? 'Measurements'
+                          : 'Legacy index ${valueText(a.index)} / 100',
                       entry.photo == null ? 'Measurements only' : 'With photo',
                     ].join('\n'),
                   ),

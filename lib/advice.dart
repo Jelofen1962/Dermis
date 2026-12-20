@@ -30,7 +30,10 @@ from a portrait. Ask about missing information that would change advice.
 
 1. Explain the current photo region by region. Rank the user's concerns.
 Respect limited samples, missing values and the uncertainty of the models.
-The index measures image uniformity. Model percentages are uncalibrated.
+Compare visible patterns against boxes and map coverage if supplied. Call
+out missed marks, false matches, low source resolution and sampling gaps.
+Model scores are uncalibrated. Color groups may overlap model candidates.
+Never sum them or infer skin quality from uniformity.
 Dot, pit, pigmentation and under-eye markers are visual patterns only.
 Do not diagnose disease, grade severity or infer skin health from these.
 2. Compare only supplied history in chronological order. Consider lighting,

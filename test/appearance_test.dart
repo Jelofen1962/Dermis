@@ -1,18 +1,19 @@
 import 'dart:typed_data';
 
 import 'package:dermis/appearance.dart';
+import 'package:dermis/grid.dart';
 import 'package:dermis/classifiers.dart';
 import 'package:dermis/patterns.dart';
 import 'package:dermis/regions.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Photo sample({double focus = 140, double light = 128}) {
-  final rgb = Uint8List(512 * 512 * 3);
+  final rgb = Uint8List(gridCells * 3);
   rgb.fillRange(0, rgb.length, 128);
-  final zones = Uint8List(512 * 512);
+  final zones = Uint8List(gridCells);
   for (var y = 40; y < 72; y++) {
     for (var x = 40; x < 72; x++) {
-      zones[y * 512 + x] = Zone.left.index + 1;
+      zones[y * grid + x] = Zone.left.index + 1;
     }
   }
   return (
@@ -35,11 +36,11 @@ void main() {
 
   test('diagonal lines remain connected and row edges stay separate', () {
     final marks = groupMarks({
-      for (var i = 0; i < 10; i++) i * 513: PatternKind.dark,
-      511: PatternKind.red,
-      512: PatternKind.red,
-      1023: PatternKind.red,
-      1024: PatternKind.red,
+      for (var i = 0; i < 10; i++) i * (grid + 1): PatternKind.dark,
+      grid - 1: PatternKind.red,
+      grid: PatternKind.red,
+      2 * grid - 1: PatternKind.red,
+      2 * grid: PatternKind.red,
     });
     expect(marks.single.kind, PatternKind.line);
     expect(marks.single.pixels, 10);
@@ -49,12 +50,12 @@ void main() {
     final photo = sample();
     for (var y = 48; y < 51; y++) {
       for (var x = 48; x < 51; x++) {
-        final i = (512 * y + x) * 3;
+        final i = (grid * y + x) * 3;
         photo.rgb[i] = 170;
         photo.rgb.fillRange(i + 36, i + 39, 90);
       }
     }
-    photo.rgb[(512 * 65 + 60) * 3] = 170;
+    photo.rgb[(grid * 65 + 60) * 3] = 170;
     final marks = measure(photo)[Zone.left]!.marks;
     expect(marks.where((m) => m.kind == PatternKind.red), hasLength(1));
     expect(marks.where((m) => m.kind == PatternKind.dark), hasLength(1));
@@ -71,7 +72,7 @@ void main() {
 
   test('flat color is uniform and ignores pixels outside the region', () {
     final photo = sample();
-    photo.rgb.fillRange(0, 512 * 20 * 3, 0);
+    photo.rgb.fillRange(0, grid * 20 * 3, 0);
     final r = measure(photo)[Zone.left]!;
     expect(r.strong, true);
     expect(r.coverage, 1);
@@ -87,14 +88,14 @@ void main() {
     expect(measure(sample(focus: 59)), isEmpty);
     expect(measure(sample(light: 220)), isEmpty);
     final photo = sample();
-    photo.zones.fillRange(0, 512 * 60, 0);
+    photo.zones.fillRange(0, grid * 60, 0);
     expect(measure(photo), isEmpty);
   });
 
   test('glare and shadow are counted but excluded from color', () {
     final photo = sample();
     for (var y = 40; y < 72; y++) {
-      final i = (512 * y + 40) * 3;
+      final i = (grid * y + 40) * 3;
       photo.rgb.fillRange(i, i + 12, 255);
       photo.rgb.fillRange(i + 12, i + 24, 0);
     }
@@ -111,7 +112,7 @@ void main() {
     final photo = sample();
     for (var y = 40; y < 72; y++) {
       for (var x = 40; x < 72; x++) {
-        final i = y * 512 + x;
+        final i = y * grid + x;
         photo.zones[i + 80] = Zone.right.index + 1;
         photo.rgb[(i + 80) * 3] = 170;
         if ((x + y).isEven) photo.rgb.fillRange(i * 3, i * 3 + 3, 90);

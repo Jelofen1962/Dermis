@@ -29,7 +29,10 @@ void main() {
       );
       if (map == null) continue;
       final width = data['source'][0] as int;
-      final readings = analyzePhoto((
+      final readings = measureScan((
+        boxes: null,
+        frontFacing: map.frame.nose.dx.abs() <= .15 && map.frame.mouth.dx.abs() <= .16,
+        expected: map.expected,
         photo: (
           rgb: file('rgb').readAsBytesSync(),
           zones: map.zones,
