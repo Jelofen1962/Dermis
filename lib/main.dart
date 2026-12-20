@@ -97,7 +97,7 @@ class _PhotoPageState extends State<PhotoPage> {
     } on PlatformException {
       preview = null;
       skin = null;
-      readings = {};
+                      readings = {};
       singleFace = false;
       message = 'Could not check this photo. Try another image.';
     } finally {

@@ -13,7 +13,13 @@ Photo sample({double focus = 140, double light = 128}) {
       zones[y * 256 + x] = Zone.left.index + 1;
     }
   }
-  return (rgb: rgb, zones: zones, areas: List.filled(5, 1024), focus: focus, light: light);
+  return (
+    rgb: rgb,
+    zones: zones,
+    areas: List.filled(5, 1024),
+    focus: focus,
+    light: light,
+  );
 }
 
 void main() {

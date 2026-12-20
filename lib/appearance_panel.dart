@@ -28,13 +28,19 @@ class AppearancePanel extends StatelessWidget {
         Text('Skin appearance', style: theme.headlineSmall),
         const SizedBox(height: 8),
         if (values.isEmpty)
-          const Text('Results withheld. Retake in soft, even light with a steady camera.')
+          const Text(
+            'Results withheld. Retake in soft, even light with a steady camera.',
+          )
         else ...[
           Text('${values.length} of 5 regions have enough usable skin.'),
           if (left != null && right != null)
-            Text('Cheek color difference  ${number(distance(left.color, right.color))} ΔE76'),
+            Text(
+              'Cheek color difference  ${number(distance(left.color, right.color))} ΔE76',
+            ),
           const SizedBox(height: 8),
-          const Text('Lighting, makeup and camera settings affect these estimates. Compare regions within this photo only.'),
+          const Text(
+            'Lighting, makeup and camera settings affect these estimates. Compare regions within this photo only.',
+          ),
           for (final zone in Zone.values)
             if (selected == null || selected == zone)
               region(zone, values[zone], mean),
@@ -70,9 +76,14 @@ class AppearancePanel extends StatelessWidget {
       tilePadding: EdgeInsets.zero,
       leading: CircleAvatar(radius: 8, backgroundColor: zone.color),
       title: Text(zone.label),
-      subtitle: Text('${percent(r.coverage)} usable · ${r.strong ? "Good" : "Limited"} sample quality'),
+      subtitle: Text(
+        '${percent(r.coverage)} usable · ${r.strong ? "Good" : "Limited"} sample quality',
+      ),
       children: [
-        metric('Color L* / a* / b*', '${number(c.l)} / ${number(c.a)} / ${number(c.b)}'),
+        metric(
+          'Color L* / a* / b*',
+          '${number(c.l)} / ${number(c.a)} / ${number(c.b)}',
+        ),
         metric('Relative redness', '${number(c.a - mean)} a*'),
         metric('Color spread', number(r.spread)),
         metric('Tone variation', '${number(r.variation)} L*'),

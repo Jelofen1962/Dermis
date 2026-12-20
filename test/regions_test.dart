@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dermis/appearance.dart';
 import 'package:dermis/regions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,24 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const size = Size(256, 256);
   const points = <double>[98, 100, 158, 100, 128, 131, 109, 157, 147, 157];
+
+  test('maps skin pixels to the same five measured regions', () {
+    final mask = Uint8List(65536)..fillRange(0, 65536, 1);
+    final rgb = Uint8List(65536 * 3)..fillRange(0, 65536 * 3, 128);
+    final map = SkinMap.extract(size, points, mask)!;
+    final result = measure((
+      rgb: rgb,
+      zones: map.zones,
+      areas: map.areas,
+      focus: 130,
+      light: 128,
+    ));
+    expect(result.keys, unorderedEquals(Zone.values));
+    for (final reading in result.values) {
+      expect(reading.coverage, 1);
+      expect(reading.color.l, closeTo(53.59, .01));
+    }
+  });
 
   test('extracts five zones only where skin is present', () {
     final mask = Uint8List(65536);

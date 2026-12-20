@@ -61,9 +61,8 @@ typedef Photo = ({
 
 double _square(double v) => v * v;
 
-double distance(Sample a, Sample b) => math.sqrt(
-  _square(a.l - b.l) + _square(a.a - b.a) + _square(a.b - b.b),
-);
+double distance(Sample a, Sample b) =>
+    math.sqrt(_square(a.l - b.l) + _square(a.a - b.a) + _square(a.b - b.b));
 
 Map<Zone, Reading> measure(Photo photo) {
   const count = 256 * 256;
@@ -143,7 +142,8 @@ Map<Zone, Reading> measure(Photo photo) {
         }
       }
       final delta = s.l - sum / neighbors;
-      spread += _square(delta) + _square(s.a - color.a) + _square(s.b - color.b);
+      spread +=
+          _square(delta) + _square(s.a - color.a) + _square(s.b - color.b);
       residual += _square(delta);
       if (delta < -6) dark++;
       if (x == 0 || x == 255 || y == 0 || y == 255) continue;
@@ -181,7 +181,8 @@ Map<Zone, Reading> measure(Photo photo) {
       shadow: shadow / pixels.length,
       dark: dark / n,
       coverage: coverage,
-      strong: coverage >= .8 &&
+      strong:
+          coverage >= .8 &&
           photo.focus >= 100 &&
           photo.light >= 65 &&
           photo.light <= 195 &&
