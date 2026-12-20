@@ -72,12 +72,11 @@ jobs:
       - run: flutter analyze
       - run: flutter test --reporter expanded
       - run: flutter build apk --release --split-per-abi
-      - run: flutter build appbundle --release
       - name: Verify architecture, signatures and bundled weights
         run: |
           for abi in arm64-v8a armeabi-v7a x86_64; do
             apk="dermis-release-$abi.apk"
-            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "$apk"
+            mv "build/app/outputs/flutter-apk/app-$abi-release.apk" "$apk"
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > signer.txt
             grep -i 'CN=Android Debug' signer.txt
             unzip -Z1 "$apk" > contents.txt
@@ -86,21 +85,7 @@ jobs:
               grep -Fx "lib/$abi/lib$lib.so" contents.txt
             done
           done
-          cp build/app/outputs/bundle/release/app-release.aab dermis-release.aab
-          jarsigner -verify dermis-release.aab | grep 'jar verified'
-          keytool -printcert -jarfile dermis-release.aab | grep -i 'CN=Android Debug'
-          for path in dermis-release-*.apk dermis-release.aab; do
-            for file in yunet.onnx selfie_multiclass_256x256.tflite LICENSE-MediaPipe.txt acne.onnx wrinkles.onnx LICENSE-Skintelligent.txt; do
-              unzip -p "$path" "*assets/flutter_assets/assets/$file" | cmp - "assets/$file"
-            done
-            echo "$path $(stat -c%s "$path") $(sha256sum "$path" | cut -d' ' -f1)" | tee -a packages.txt
-          done
-          jq -Rn --arg run "$RUN_ID" --arg commit "$(git rev-parse HEAD)" \
-            --slurpfile model assets/manifest.json \
-            '{commit:$commit,export_run:$run,model:$model[0],
-              packages:[inputs | split(" ") | {file:.[0],bytes:(.[1]|tonumber),sha256:.[2]}],
-              signing:"Android debug key, release mode",device_tested:false,flutter:"3.32.8",
-              formatting:"passed",analysis:"passed",flutter_tests:"passed"}' < packages.txt > build-report.json
+          bash ci/verify-packages.sh dermis-release-*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: dermis-arm64-v8a
@@ -116,6 +101,26 @@ jobs:
           name: dermis-x86_64
           if-no-files-found: error
           path: dermis-release-x86_64.apk
+      - name: Build app bundle with clean intermediates
+        shell: bash
+        run: |
+          (cd android && bash gradlew --stop)
+          flutter clean
+          flutter pub get
+          df -h .
+          flutter build appbundle --release 2>&1 | tee "$RUNNER_TEMP/bundle.log"
+      - name: Verify app bundle and summarize all packages
+        run: |
+          mv build/app/outputs/bundle/release/app-release.aab dermis-release.aab
+          jarsigner -verify dermis-release.aab | grep 'jar verified'
+          keytool -printcert -jarfile dermis-release.aab | grep -i 'CN=Android Debug'
+          bash ci/verify-packages.sh dermis-release.aab
+          jq -Rn --arg run "$RUN_ID" --arg commit "$(git rev-parse HEAD)" \
+            --slurpfile model assets/manifest.json \
+            '{commit:$commit,export_run:$run,model:$model[0],
+              packages:[inputs | split(" ") | {file:.[0],bytes:(.[1]|tonumber),sha256:.[2]}],
+              signing:"Android debug key, release mode",device_tested:false,flutter:"3.32.8",
+              formatting:"passed",analysis:"passed",flutter_tests:"passed"}' < packages.txt > build-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: dermis-bundle-and-report
@@ -123,3 +128,9 @@ jobs:
           path: |
             dermis-release.aab
             build-report.json
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: bundle-build-log
+          path: ${{ runner.temp }}/bundle.log
+          if-no-files-found: ignore
