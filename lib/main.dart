@@ -136,9 +136,9 @@ class _PhotoPageState extends State<PhotoPage> {
       final store = await HistoryStore.open();
       if (!mounted) return;
       setState(() => stage = null);
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => HistoryPage(store)),
-      );
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => HistoryPage(store)));
       final current = report;
       if (!mounted || !saved || current == null) return;
       final exists = await store.contains(current.time);

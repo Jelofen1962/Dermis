@@ -27,9 +27,8 @@ List<String> areasFor(Iterable<Analysis> items) => [
     if (items.any((a) => a.values.containsKey(zone.label))) zone.label,
 ];
 
-List<String> metricsFor(Iterable<Analysis> items, String area) => {
-  for (final analysis in items) ...?analysis.values[area]?.keys,
-}.toList();
+List<String> metricsFor(Iterable<Analysis> items, String area) =>
+    {for (final analysis in items) ...?analysis.values[area]?.keys}.toList();
 
 class _Areas extends StatelessWidget {
   const _Areas(this.areas, this.selected, this.onSelect);
