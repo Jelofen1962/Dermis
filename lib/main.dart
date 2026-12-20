@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'advice_page.dart';
 import 'appearance.dart';
 import 'appearance_panel.dart';
 import 'classifiers.dart';
@@ -129,6 +130,11 @@ class _PhotoPageState extends State<PhotoPage> {
     }
   }
 
+  void recommendations() {
+    final page = AdvicePage(report: report, skin: skin, preview: preview);
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+  }
+
   Future<void> history() async {
     if (busy) return;
     setState(() => stage = 'Opening history…');
@@ -237,6 +243,11 @@ class _PhotoPageState extends State<PhotoPage> {
       title: const Text('Dermis'),
       actions: [
         TextButton.icon(
+          onPressed: busy ? null : recommendations,
+          icon: const Icon(Icons.auto_awesome_outlined),
+          label: const Text('AI'),
+        ),
+        TextButton.icon(
           onPressed: busy ? null : history,
           icon: const Icon(Icons.history),
           label: const Text('History'),
@@ -306,6 +317,12 @@ class _PhotoPageState extends State<PhotoPage> {
                     },
               icon: const Icon(Icons.assessment_outlined),
               label: const Text('View report and save PDF'),
+            ),
+          if (report != null)
+            OutlinedButton.icon(
+              onPressed: busy ? null : recommendations,
+              icon: const Icon(Icons.auto_awesome_outlined),
+              label: const Text('AI recommendations'),
             ),
           if (readings.isNotEmpty)
             FilledButton.tonalIcon(
@@ -418,7 +435,9 @@ class _PhotoPageState extends State<PhotoPage> {
           if (skin != null)
             AppearancePanel(readings, original ? null : selected),
           const SizedBox(height: 12),
-          const Text('Processed on this device. Dermis never uploads photos.'),
+          const Text(
+            'Photo analysis runs on this device. Optional AI requests send only the data you select and confirm.',
+          ),
         ],
       ),
     ),

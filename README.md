@@ -247,16 +247,47 @@ Uninstalling or clearing app data removes history. The research builds
 use temporary signing keys. If installing a newer APK requires uninstalling,
 save any needed PDF reports first. PDFs cannot restore history.
 
-## Phase 11 plan for AI-assisted recommendations
+## Phase 11 recommendations
 
-Offer both routes from the same user-reviewed selection of results.
+Tap **AI** from the home screen or **AI recommendations** after analysis.
+Choose the current analysis or a saved entry. The default contains only
+that analysis. Earlier measurements, your optional skincare profile, current
+skin maps and the selected portrait preview are separate opt-ins. Earlier
+entries contribute no images. History does not retain maps.
 
-- **Use API** will let a general-purpose language model search for information
-  and assess the evidence. Wait for the API documentation before choosing
-  authentication, request formats, search capabilities and response handling.
-- **Get files and prompt** will let the user export the selected analysis
-  files and a ready-to-copy prompt to use with their preferred AI.
+### Get files and prompt
 
-Keep portraits excluded by default. Show what will leave the device and
-request explicit consent before any API submission. Phase 10 makes no AI
-service requests.
+This is the default route and works offline. Review the content, then use
+**Download all files** to save a ZIP with analysis.json, report.pdf and
+prompt.txt. Optional selections add history.json, profile.json, PNG maps
+and a JPEG portrait. The current report uses the standard PDF. Archived
+entries use a summary of the saved measurements. **Share files** saves
+the ZIP first, then opens the Android share sheet. A cloud storage provider
+may sync it. Extract the files if your AI does not accept ZIP archives.
+Attach the chosen inputs and use **Copy prompt** for the instructions.
+Only share data you are comfortable disclosing to that service.
+
+### Use GapGPT API
+
+The API screen asks for a key each time. **Load models** makes an authenticated
+GET request to https://api.gapgpt.ir/v1/models with no analysis attached.
+If discovery is unavailable, enter the exact chat model ID manually. Choose
+a vision-capable model for any images. Review the prompt, JSON and images.
+**Send request** confirms a potentially billable POST to /v1/chat/completions.
+There is no automatic retry. The key stays out of stored data and exports.
+Dermis does not send files to a different host on redirects. Web search is
+requested in the prompt when available. Model capabilities vary and Dermis
+cannot verify whether a search took place or guarantee citation accuracy.
+The service and upstream model provider may retain submitted information.
+
+### Review and manage responses
+
+Use **Import AI response** to paste or open UTF-8 plain text up to 60,000
+characters. Responses are linked to the selected analysis time. Save
+explicitly to retain one or export a PDF. Use **Recommendation history**
+to review, compare two responses or delete individual entries. Saved
+recommendations may quote profile or analysis details. Deleting a profile
+or an analysis does not delete responses or files already exported.
+Profiles and recommendations are stored separately in the app-private
+no-backup directory. Uninstalling or clearing app data removes local copies.
+All responses are unverified suggestions for research, not diagnoses.

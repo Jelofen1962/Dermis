@@ -4,7 +4,12 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import java.nio.FloatBuffer
+import android.content.ClipData
 import android.content.Intent
+import android.graphics.pdf.PdfDocument
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -27,7 +32,9 @@ import kotlin.concurrent.thread
 import kotlin.math.max
 
 class MainActivity : FlutterActivity() {
-    private var pendingPdf: ByteArray? = null
+    private var document: ByteArray? = null
+    private var share = false
+    private var picker = 0
     private var pending: MethodChannel.Result? = null
     private val detector by lazy {
         check(OpenCVLoader.initLocal())
@@ -47,24 +54,34 @@ class MainActivity : FlutterActivity() {
                     call.method == "historyPath" -> {
                         result.success(File(noBackupFilesDir, "history").path)
                     }
-                    call.method == "saveReport" -> {
+                    call.method == "saveReport" || call.method == "saveFiles" ||
+                        call.method == "shareFiles" -> {
                         val bytes = call.arguments as? ByteArray
                         if (bytes == null || bytes.isEmpty()) {
                             result.error("input", null, null)
                         } else {
+                            val pdf = call.method == "saveReport"
+                            document = bytes
+                            share = call.method == "shareFiles"
+                            pick(result, 72, Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                type = if (pdf) "application/pdf" else "application/zip"
+                                putExtra(Intent.EXTRA_TITLE,
+                                    if (pdf) "Dermis-report.pdf" else "Dermis-analysis.zip")
+                            })
+                        }
+                    }
+                    call.method == "importAdvice" -> {
+                        pick(result, 73, Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            type = "text/plain"
+                        })
+                    }
+                    call.method == "advicePdf" -> {
+                        val text = call.arguments as? String
+                        if (text == null || text.length !in 1..62000) {
+                            result.error("input", null, null)
+                        } else {
                             pending = result
-                            pendingPdf = bytes
-                            try {
-                                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                                    addCategory(Intent.CATEGORY_OPENABLE)
-                                    type = "application/pdf"
-                                    putExtra(Intent.EXTRA_TITLE, "Dermis-report.pdf")
-                                }, 72)
-                            } catch (e: Exception) {
-                                pendingPdf = null
-                                pending = null
-                                result.error("save", null, null)
-                            }
+                            background(result) { advicePdf(text) }
                         }
                     }
                     call.method == "classify" -> {
@@ -76,43 +93,107 @@ class MainActivity : FlutterActivity() {
                             background(result) { classify(rgb) }
                         }
                     }
-                    call.method != "choose" -> result.notImplemented()
-                    else -> {
-                        pending = result
-                        try {
-                            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                                type = "image/*"
-                                addCategory(Intent.CATEGORY_OPENABLE)
-                            }, 71)
-                        } catch (e: Exception) {
-                            pending = null
-                            result.error("picker", null, null)
-                        }
+                    call.method == "choose" -> {
+                        pick(result, 71, Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            type = "image/*"
+                        })
                     }
+                    else -> result.notImplemented()
                 }
             }
     }
 
+    private fun pick(reply: MethodChannel.Result, code: Int, intent: Intent) {
+        pending = reply
+        picker = code
+        try {
+            startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE), code)
+        } catch (e: Exception) {
+            pending = null
+            document = null
+            share = false
+            picker = 0
+            reply.error("picker", null, null)
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        val pdf = pendingPdf
-        if (requestCode != (if (pdf == null) 71 else 72)) return
-        pendingPdf = null
+        if (picker == 0 || requestCode != picker) return
         val reply = pending ?: return
+        val bytes = document
+        val send = share
+        document = null
+        share = false
+        picker = 0
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) {
             pending = null
             reply.success(null)
             return
         }
-        if (pdf == null) {
-            background(reply) { analyze(uri) }
-        } else {
-            background(reply) {
-                val stream = checkNotNull(contentResolver.openOutputStream(uri, "w"))
-                stream.use { it.write(pdf) }
+        when (requestCode) {
+            71 -> background(reply) { analyze(uri) }
+            73 -> background(reply) {
+                val input = checkNotNull(contentResolver.openInputStream(uri))
+                input.use {
+                    val out = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val n = it.read(buffer)
+                        if (n < 0) break
+                        require(out.size() + n <= 240000)
+                        out.write(buffer, 0, n)
+                    }
+                    out.toByteArray()
+                }
+            }
+            72 -> background(reply) {
+                val stream = checkNotNull(contentResolver.openOutputStream(uri, "wt"))
+                stream.use { it.write(checkNotNull(bytes)) }
+                if (send) runOnUiThread {
+                    if (!isDestroyed) {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/zip"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            clipData = ClipData.newRawUri("Dermis", uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        try {
+                            startActivity(Intent.createChooser(intent, "Share analysis"))
+                        } catch (e: Exception) {
+                            android.widget.Toast.makeText(this, "ZIP saved. Could not open sharing.",
+                                android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
                 true
             }
+        }
+    }
+
+    // Android text layout provides system font fallback and bidirectional
+    // shaping for responses such as Persian. Split only between lines.
+    private fun advicePdf(text: String): ByteArray {
+        val paint = TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f }
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, 515)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(3f, 1f).build()
+        return PdfDocument().use { pdf ->
+            var first = 0
+            var pageNumber = 1
+            while (first < layout.lineCount) {
+                val top = layout.getLineTop(first)
+                var end = first + 1
+                while (end < layout.lineCount && layout.getLineBottom(end) - top <= 762) end++
+                val info = PdfDocument.PageInfo.Builder(595, 842, pageNumber++).create()
+                val page = pdf.startPage(info)
+                page.canvas.translate(40f, 40f - top)
+                page.canvas.clipRect(0, top, 515, layout.getLineBottom(end - 1))
+                layout.draw(page.canvas)
+                pdf.finishPage(page)
+                first = end
+            }
+            ByteArrayOutputStream().also { pdf.writeTo(it) }.toByteArray()
         }
     }
 
