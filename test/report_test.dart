@@ -10,13 +10,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<Zone, Reading> portrait({double focus = 130}) {
-  final rgb = Uint8List(65536 * 3)..fillRange(0, 65536 * 3, 128);
-  final zones = Uint8List(65536);
+  final rgb = Uint8List(262144 * 3)..fillRange(0, 262144 * 3, 128);
+  final zones = Uint8List(262144);
   for (final zone in Zone.values) {
     final start = 10 + zone.index * 40;
     for (var y = 10; y < 42; y++) {
       for (var x = start; x < start + 32; x++) {
-        final i = y * 256 + x;
+        final i = y * 512 + x;
         zones[i] = zone.index + 1;
         if (zone == Zone.left && (x + y).isEven) {
           rgb.fillRange(i * 3, i * 3 + 3, 90);

@@ -27,7 +27,13 @@ build signed by another runner can fail.
 ## Appearance measurements
 
 Select a region or expand its row below the photo. The app measures the
-same 256 × 256 sRGB image used for segmentation, in a Dart worker isolate.
+512 × 512 sRGB image sampled directly from the decoded photo, in a Dart
+worker isolate. MediaPipe runs twice at its native 256 × 256 input size.
+The second view is a mirrored crop centered on the detected face. Each
+view contributes its face-skin score minus the strongest competing score.
+The app restores these margins to the measurement grid, undoes the mirror
+and keeps pixels with a positive combined margin. The 640-pixel detector
+view stays separate. Zoom uses a preview up to 1536 pixels on the long side.
 Color is mean CIELAB under D65. Relative redness subtracts the mean a*
 of eligible regions. Cheek difference is CIE76 on the two mean colors.
 An 11 × 11 within-region moving average removes broad lighting changes
@@ -48,8 +54,11 @@ processing affect results. Do not infer melanin, oil production or disease.
 ## Experimental photo patterns
 
 After quality checks, at least three measured regions enable the whole-photo
-classifiers. They take the same sRGB thumbnail as the mask, resized bilinearly
-to 224 × 224 and scaled to [-1, 1]. Both run sequentially offline. Only
+classifiers. They take a bilinear 384 × 384 view of the measurement image scaled
+to [-1, 1]. Each ViT averages logits from a 224 × 224 view and a 384 × 384
+view with interpolated positional embeddings. Both use the same trained
+weights. The larger view is experimental and may change predictions.
+The classifiers run sequentially offline. Only
 temporary model weights pass through private cache. A runtime failure leaves
 measurements available and labels the classifier outputs unavailable.
 
@@ -78,7 +87,7 @@ Unavailable means the sample did not qualify. Zero means no matches in
 eligible samples. These measurements do not affect the consistency index.
 
 - Pore-like dots and pitted texture use a temporary grayscale image capped
-  at 1920 pixels on its longest side, without enlargement. The face needs
+  at 3072 pixels on its longest side, without enlargement. The face needs
   at least 200 pixels between eyes. The app searches for local minima with
   two surrounding rings scaled to eye spacing. Small contrasting dots and
   broader depressions with asymmetric rim brightness are separate patterns.
@@ -92,9 +101,12 @@ eligible samples. These measurements do not affect the consistency index.
   difference. Dark area includes all samples at least 6 L* below the cheek
   median. Dark circle markers require groups of at least 12 such pixels.
 
+Higher resolution changes the image area covered by local neighborhoods.
+Measurements and counts are not directly comparable to earlier builds.
+
 All detail patterns require good regional quality and 100 usable non-eye
 samples. Fine detail requires 400 eligible centers. The skin mask and
-color measurements remain on the 256 grid. Hair, shadows, makeup, noise
+color measurements remain on the 512 grid. Hair, shadows, makeup, noise
 and compression can imitate these patterns. Thresholds are experimental.
 Synthetic tests exercise detection logic only. No representative labeled
 portrait validation has been performed. No extra models are downloaded.
@@ -106,7 +118,7 @@ region or select a region in the menu. The image button toggles the original
 at the same zoom. The Original slider moves a split comparison across the
 image. Reset zoom returns the portrait to fit.
 
-The viewer uses the 256 × 256 segmentation grid. Redness is a* minus the
+The viewer uses the 512 × 512 measurement grid. Redness is a* minus the
 local mean. Tone is absolute deviation from local mean L*. Both require
 at least 20 usable samples in an 11 × 11 neighborhood. Texture averages
 absolute L* differences with eight neighbors. Shine shows positive lightness

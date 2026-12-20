@@ -12,7 +12,7 @@ MODELS = {
                  "b779f987998b90193cd855eed27243fd5ebf8aa8fce7e178d7570372b50dae1c",
                  ["non-wrinkle", "wrinkle"]),
 }
-SHAPE = [1, 3, 224, 224]
+SHAPE = [1, 3, 384, 384]
 NOTICE = "LICENSE-Skintelligent.txt"
 
 
@@ -21,7 +21,7 @@ def contract(name):
     return dict(repository="imfarzanansari/skintelligent-" + name, revision=rev,
                 weights_sha256=sha, labels=labels, license="mit", input=SHAPE,
                 output=[1, len(labels)], format="onnx-opset17-dynamic-uint8",
-                preprocessing="sRGB bilinear 224x224 NCHW float32 /127.5 -1")
+                preprocessing="sRGB bilinear 384x384 NCHW float32 /127.5 -1; mean logits at 224 and 384")
 
 
 def digest(data):
@@ -66,6 +66,21 @@ def export(name):
         root, local_files_only=True, use_safetensors=True,
         attn_implementation="eager", return_dict=False).eval()
     assert model.config.id2label == dict(enumerate(spec["labels"]))
+    # Preserve the trained 224 view alongside the larger patch grid. Both
+    # branches share the checkpoint, including the classification head.
+    class TwoScale(torch.nn.Module):
+        def __init__(self, backbone):
+            super().__init__()
+            self.backbone = backbone
+
+        def forward(self, pixels):
+            small = torch.nn.functional.interpolate(
+                pixels, size=(224, 224), mode="bilinear", align_corners=False)
+            base = self.backbone(small)[0]
+            large = self.backbone(pixels, interpolate_pos_encoding=True)[0]
+            return (base + large) * .5
+
+    model = TwoScale(model).eval()
     original = str(root / "fp32.onnx")
     path = name + ".onnx"
     dummy = torch.zeros(SHAPE)
@@ -85,7 +100,7 @@ def export(name):
     for image in (np.zeros(SHAPE, np.float32), rng.uniform(-1, 1, SHAPE).astype("float32"),
                   np.linspace(-1, 1, np.prod(SHAPE), dtype="float32").reshape(SHAPE)):
         with torch.inference_mode():
-            ref = model(torch.from_numpy(image))[0].softmax(-1).numpy()
+            ref = model(torch.from_numpy(image)).softmax(-1).numpy()
         logits, = session.run(None, {"pixels": image})
         prob = torch.from_numpy(logits).softmax(-1).numpy()
         assert np.isfinite(prob).all() and np.isfinite(ref).all()

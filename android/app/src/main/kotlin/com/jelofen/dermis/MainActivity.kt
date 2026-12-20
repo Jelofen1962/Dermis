@@ -69,7 +69,7 @@ class MainActivity : FlutterActivity() {
                     }
                     call.method == "classify" -> {
                         val rgb = call.arguments as? ByteArray
-                        if (rgb == null || rgb.size != 256 * 256 * 3) {
+                        if (rgb == null || rgb.size != 512 * 512 * 3) {
                             result.error("input", null, null)
                         } else {
                             pending = result
@@ -130,13 +130,13 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun classify(rgb: ByteArray): Map<String, List<Double>> {
-        val source = Mat(256, 256, CvType.CV_8UC3)
+        val source = Mat(512, 512, CvType.CV_8UC3)
         val resized = Mat()
-        val count = 224 * 224
+        val count = 384 * 384
         val input = FloatArray(3 * count)
         try {
             source.put(0, 0, rgb)
-            Imgproc.resize(source, resized, Size(224.0, 224.0), 0.0, 0.0, Imgproc.INTER_LINEAR)
+            Imgproc.resize(source, resized, Size(384.0, 384.0), 0.0, 0.0, Imgproc.INTER_LINEAR)
             val bytes = ByteArray(input.size)
             check(resized.get(0, 0, bytes) == bytes.size)
             for (p in 0 until count) {
@@ -149,7 +149,7 @@ class MainActivity : FlutterActivity() {
             resized.release()
         }
         val env = OrtEnvironment.getEnvironment()
-        val shape = longArrayOf(1, 3, 224, 224)
+        val shape = longArrayOf(1, 3, 384, 384)
         val scores = mutableMapOf<String, List<Double>>()
         OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape).use { tensor ->
             OrtSession.SessionOptions().use { options ->
@@ -209,21 +209,9 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun skinMask(rgba: Mat, bytes: ByteArray): ByteArray {
+    private fun skinMask(rgb: Mat, face: List<Double>): ByteArray {
         val count = 256 * 256
         val input = ByteBuffer.allocateDirect(count * 3 * 4).order(ByteOrder.nativeOrder())
-        val small = Mat()
-        val rgb = Mat()
-        try {
-            Imgproc.resize(rgba, small, Size(256.0, 256.0), 0.0, 0.0, Imgproc.INTER_LINEAR)
-            Imgproc.cvtColor(small, rgb, Imgproc.COLOR_RGBA2RGB)
-            check(rgb.get(0, 0, bytes) == bytes.size)
-            for (value in bytes) input.putFloat((value.toInt() and 255) / 127.5f - 1f)
-            input.rewind()
-        } finally {
-            rgb.release()
-            small.release()
-        }
         val model = assets.open("flutter_assets/assets/selfie_multiclass_256x256.tflite").use {
             val buffer = ByteBuffer.allocateDirect(16371837).order(ByteOrder.nativeOrder())
             val chunk = ByteArray(65536)
@@ -240,21 +228,75 @@ class MainActivity : FlutterActivity() {
         Interpreter(model, Interpreter.Options().setNumThreads(2)).use { engine ->
             check(engine.getInputTensor(0).shape().contentEquals(intArrayOf(1, 256, 256, 3)))
             check(engine.getOutputTensor(0).shape().contentEquals(intArrayOf(1, 256, 256, 6)))
-            engine.run(input, scores)
-        }
-        scores.rewind()
-        // The pinned labels file assigns face-skin to class 3, body-skin to 2.
-        return ByteArray(count) {
-            var best = Float.NEGATIVE_INFINITY
-            var category = -1
-            for (c in 0 until 6) {
-                val score = scores.getFloat()
-                if (score > best) {
-                    best = score
-                    category = c
+            // Combine signed face-skin margins from the whole photo and a
+            // mirrored close-up. Restore each view before adding its evidence.
+            fun margin(view: Mat, mirror: Boolean): FloatArray {
+                val small = Mat()
+                val plane = Mat(256, 256, CvType.CV_32F)
+                val restored = Mat()
+                try {
+                    Imgproc.resize(view, small, Size(256.0, 256.0), 0.0, 0.0, Imgproc.INTER_AREA)
+                    if (mirror) Core.flip(small, small, 1)
+                    val bytes = ByteArray(count * 3)
+                    check(small.get(0, 0, bytes) == bytes.size)
+                    input.clear()
+                    for (value in bytes) input.putFloat((value.toInt() and 255) / 127.5f - 1f)
+                    input.rewind()
+                    scores.clear()
+                    engine.run(input, scores)
+                    scores.rewind()
+                    val values = FloatArray(count) {
+                        var skin = 0f
+                        var other = Float.NEGATIVE_INFINITY
+                        for (c in 0 until 6) {
+                            val score = scores.getFloat()
+                            check(score.isFinite())
+                            if (c == 3) skin = score else other = max(other, score)
+                        }
+                        skin - other
+                    }
+                    plane.put(0, 0, values)
+                    Imgproc.resize(plane, restored, view.size())
+                    if (mirror) Core.flip(restored, restored, 1)
+                    return FloatArray(view.rows() * view.cols()).also { restored.get(0, 0, it) }
+                } finally {
+                    restored.release()
+                    plane.release()
+                    small.release()
                 }
             }
-            if (category == 3) 1.toByte() else 0.toByte()
+
+            val full = margin(rgb, false)
+            val side = (1.35 * 512 * max(face[2], face[3])).toInt().coerceIn(256, 512)
+            fun start(axis: Int) = ((face[axis] + face[axis + 2] / 2) * 512 - side / 2.0)
+                .toInt().coerceIn(0, 512 - side)
+            val left = start(0)
+            val top = start(1)
+            val crop = rgb.submat(Rect(left, top, side, side))
+            try {
+                val close = margin(crop, true)
+                for (y in 0 until side) {
+                    for (x in 0 until side) {
+                        full[(top + y) * 512 + left + x] += close[y * side + x]
+                    }
+                }
+            } finally {
+                crop.release()
+            }
+            return ByteArray(full.size) { if (full[it] > 0) 1 else 0 }
+        }
+    }
+
+    private fun preview(source: Bitmap): ByteArray {
+        val scale = (1536.0 / max(source.width, source.height)).coerceAtMost(1.0)
+        val image = Bitmap.createScaledBitmap(source, max(1, (source.width * scale).toInt()),
+            max(1, (source.height * scale).toInt()), true)
+        try {
+            val stream = ByteArrayOutputStream()
+            check(image.compress(Bitmap.CompressFormat.JPEG, 95, stream))
+            return stream.toByteArray()
+        } finally {
+            if (image !== source) image.recycle()
         }
     }
 
@@ -264,7 +306,7 @@ class MainActivity : FlutterActivity() {
             decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
-            val scale = (1920.0 / max(info.size.width, info.size.height)).coerceAtMost(1.0)
+            val scale = (3072.0 / max(info.size.width, info.size.height)).coerceAtMost(1.0)
             decoder.setTargetSize(max(1, (info.size.width * scale).toInt()),
                 max(1, (info.size.height * scale).toInt()))
         }
@@ -289,28 +331,37 @@ class MainActivity : FlutterActivity() {
             val points = if (faces.rows() == 1) {
                 (4..13).map { faces.get(0, it)[0] }
             } else emptyList()
-            val pixels = if (points.isEmpty()) ByteArray(0) else ByteArray(256 * 256 * 3)
-            val mask = if (points.isEmpty()) ByteArray(0) else skinMask(rgba, pixels)
-            // Keep fine detail at source resolution, separate from the model inputs.
-            val gray = if (points.isNotEmpty() && max(source.width, source.height) > 640) {
+            val pixels = if (points.isEmpty()) ByteArray(0) else ByteArray(512 * 512 * 3)
+            var gray = ByteArray(0)
+            val mask = if (points.isEmpty()) ByteArray(0) else {
+                val rgb = Mat()
+                val small = Mat()
                 val detail = Mat()
                 try {
-                    Utils.bitmapToMat(source, detail)
-                    Imgproc.cvtColor(detail, detail, Imgproc.COLOR_RGBA2GRAY)
-                    ByteArray(source.width * source.height).also {
-                        check(detail.get(0, 0, it) == it.size)
+                    // Start from the decoded source, never the detector thumbnail.
+                    Utils.bitmapToMat(source, rgba)
+                    Imgproc.resize(rgba, small, Size(512.0, 512.0), 0.0, 0.0, Imgproc.INTER_AREA)
+                    Imgproc.cvtColor(small, rgb, Imgproc.COLOR_RGBA2RGB)
+                    check(rgb.get(0, 0, pixels) == pixels.size)
+                    if (max(source.width, source.height) > 640) {
+                        Imgproc.cvtColor(rgba, detail, Imgproc.COLOR_RGBA2GRAY)
+                        gray = ByteArray(source.width * source.height)
+                        check(detail.get(0, 0, gray) == gray.size)
                     }
+                    rgba.release()
+                    detail.release()
+                    skinMask(rgb, bounds)
                 } finally {
                     detail.release()
+                    small.release()
+                    rgb.release()
                 }
-            } else ByteArray(0)
-            val stream = ByteArrayOutputStream()
-            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream))
+            }
             return mapOf(
                 "gray" to gray,
                 "detailWidth" to source.width,
                 "detailHeight" to source.height,
-                "preview" to stream.toByteArray(),
+                "preview" to preview(source),
                 "width" to bitmap.width,
                 "height" to bitmap.height,
                 "points" to points,

@@ -12,15 +12,15 @@ void main() {
   const points = <double>[98, 100, 158, 100, 128, 131, 109, 157, 147, 157];
   late SkinMap skin;
   late Map<Zone, Reading> readings;
-  const hole = 60 * 256 + 128;
-  const glare = 60 * 256 + 115;
-  const spot = 60 * 256 + 140;
+  const hole = 121 * 512 + 257;
+  const glare = 121 * 512 + 231;
+  const spot = 121 * 512 + 281;
 
   setUp(() {
-    final mask = Uint8List(65536)..fillRange(0, 65536, 1);
+    final mask = Uint8List(262144)..fillRange(0, 262144, 1);
     mask[hole] = 0;
     skin = SkinMap.extract(size, points, mask)!;
-    final rgb = Uint8List(65536 * 3)..fillRange(0, 65536 * 3, 128);
+    final rgb = Uint8List(262144 * 3)..fillRange(0, 262144 * 3, 128);
     rgb.fillRange(glare * 3, glare * 3 + 3, 255);
     rgb[spot * 3] = 170;
     readings = measure((

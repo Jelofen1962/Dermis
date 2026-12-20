@@ -46,7 +46,7 @@ with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
 with zipfile.ZipFile(ZIP) as z:
     error = skin.compare(weights, z.read(skin.NAME))
 classifiers = {key: review.export(key) for key in review.MODELS}
-report = dict(version=3, classifiers=classifiers, segmentation=skin.CONTRACT, segmentation_max_error=error,
+report = dict(version=4, classifiers=classifiers, segmentation=skin.CONTRACT, segmentation_max_error=error,
               segmentation_license_sha256=hashlib.sha256(terms).hexdigest(), revision=REV, sha256=digest, license="MIT", input=shape,
               outputs=outputs, max_abs_error=errors, validated=True, format="ONNX")
 Path("manifest.json").write_text(json.dumps(report, indent=2))

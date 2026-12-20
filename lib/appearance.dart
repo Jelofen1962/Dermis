@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
+import 'grid.dart';
 import 'patterns.dart';
 import 'regions.dart';
 
@@ -84,7 +85,7 @@ double distance(Sample a, Sample b) =>
     math.sqrt(_square(a.l - b.l) + _square(a.a - b.a) + _square(a.b - b.b));
 
 Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
-  const count = 256 * 256;
+  const count = gridCells;
   if (photo.rgb.length != count * 3 ||
       photo.zones.length != count ||
       photo.areas.length != Zone.values.length ||
@@ -162,11 +163,13 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
       var sum = 0.0;
       var redness = 0.0;
       var neighbors = 0;
-      final x = i % 256;
-      final y = i ~/ 256;
-      for (var row = math.max(0, y - 5); row <= math.min(255, y + 5); row++) {
-        for (var col = math.max(0, x - 5); col <= math.min(255, x + 5); col++) {
-          final j = row * 256 + col;
+      final x = i % grid;
+      final y = i ~/ grid;
+      final bottom = math.min(grid - 1, y + 5);
+      final right = math.min(grid - 1, x + 5);
+      for (var row = math.max(0, y - 5); row <= bottom; row++) {
+        for (var col = math.max(0, x - 5); col <= right; col++) {
+          final j = row * grid + col;
           if (photo.zones[j] != zone.index + 1 || samples[j] == null) continue;
           sum += samples[j]!.l;
           redness += samples[j]!.a;
@@ -179,9 +182,18 @@ Map<Zone, Reading> measure(Photo photo, {DetailInput? detail}) {
       residual += _square(delta);
       if (delta < -6) dark++;
       final chroma = s.a - redness / neighbors;
-      final interior = x > 0 && x < 255 && y > 0 && y < 255;
+      final interior = x > 0 && x < grid - 1 && y > 0 && y < grid - 1;
       // Count non-uniform local binary patterns, with a noise floor of 2 L*.
-      const ring = [-257, -256, -255, 1, 257, 256, 255, -1];
+      const ring = [
+        -grid - 1,
+        -grid,
+        -grid + 1,
+        1,
+        grid + 1,
+        grid,
+        grid - 1,
+        -1,
+      ];
       var bits = 0;
       var gradient = 0.0;
       var complete = interior;

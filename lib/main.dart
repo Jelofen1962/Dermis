@@ -108,10 +108,11 @@ class _PhotoPageState extends State<PhotoPage> {
 
   bool singleFace = false;
   String message = 'Check framing, light and focus.';
-  bool busy = false;
+  String? stage;
+  bool get busy => stage != null;
 
   Future<void> choose() async {
-    setState(() => busy = true);
+    setState(() => stage = 'Checking the portrait and mapping skin…');
     try {
       final result = await channel.invokeMapMethod<String, dynamic>('choose');
       if (!mounted || result == null) return;
@@ -125,6 +126,9 @@ class _PhotoPageState extends State<PhotoPage> {
               result['mask'] as Uint8List,
             )
           : null;
+      if (map != null && issue == null) {
+        setState(() => stage = 'Measuring color, texture and fine detail…');
+      }
       final measured = map != null && issue == null
           ? await compute(analyzePhoto, (
               photo: (
@@ -147,6 +151,9 @@ class _PhotoPageState extends State<PhotoPage> {
             ))
           : <Zone, Reading>{};
       if (!mounted) return;
+      if (measured.length >= 3) {
+        setState(() => stage = 'Comparing patterns at two resolutions…');
+      }
       final scores = measured.length >= 3
           ? await classify(result['rgb'] as Uint8List)
           : <String, List<double>>{};
@@ -173,13 +180,27 @@ class _PhotoPageState extends State<PhotoPage> {
       singleFace = false;
       message = 'Could not check this photo. Try another image.';
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) setState(() => stage = null);
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Dermis')),
+    bottomNavigationBar: stage == null
+        ? null
+        : SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const LinearProgressIndicator(),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Semantics(liveRegion: true, child: Text(stage!)),
+                ),
+              ],
+            ),
+          ),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(24),

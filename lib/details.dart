@@ -33,7 +33,7 @@ Details _details(
   List<Sample?> samples,
   List<Mark> marks,
 ) {
-  if (input.parts.length != 65536) return const Details();
+  if (input.parts.length != gridCells) return const Details();
   final skin = <int>[];
   final band = <int>[];
   for (final i in valid) {
@@ -78,7 +78,7 @@ Details _details(
       final l = samples[i]!.l;
       sum += l;
       if (light - l >= 6) dark[i] = PatternKind.circle;
-      for (final j in [if (i % 256 < 255) i + 1, i + 256]) {
+      for (final j in [if (i % grid < grid - 1) i + 1, i + grid]) {
         if (!indices.contains(j)) continue;
         difference += (l - samples[j]!.l).abs();
         pairs++;
@@ -106,46 +106,46 @@ bool _finePatterns(DetailInput input, List<int> skin, List<Mark> marks) {
   final w = input.width;
   final h = input.height;
   final gray = input.gray;
-  if (w < 256 ||
-      h < 256 ||
-      w > 1920 ||
-      h > 1920 ||
+  if (w < grid ||
+      h < grid ||
+      w > 3072 ||
+      h > 3072 ||
       gray.length != w * h ||
       !input.eyeSpan.isFinite ||
       input.eyeSpan < 200 ||
       input.eyeSpan > w) {
     return false;
   }
-  final mask = Uint8List(65536);
+  final mask = Uint8List(gridCells);
   for (final i in skin) {
     mask[i] = 1;
   }
   final small = math.max(2, (input.eyeSpan / 110).round());
   final large = small * 3;
-  final dx = (large * 256 / w).ceil();
-  final dy = (large * 256 / h).ceil();
+  final dx = (large * grid / w).ceil();
+  final dy = (large * grid / h).ceil();
   final found = <Mark>[];
   var tested = 0;
   for (final cell in skin) {
-    final col = cell % 256;
-    final row = cell ~/ 256;
-    if (col < dx || row < dy || col + dx >= 256 || row + dy >= 256) {
+    final col = cell % grid;
+    final row = cell ~/ grid;
+    if (col < dx || row < dy || col + dx >= grid || row + dy >= grid) {
       continue;
     }
     var inside = true;
     for (var y = row - dy; y <= row + dy && inside; y++) {
       for (var x = col - dx; x <= col + dx; x++) {
-        if (mask[y * 256 + x] == 0) {
+        if (mask[y * grid + x] == 0) {
           inside = false;
           break;
         }
       }
     }
     if (!inside) continue;
-    final endX = (col + 1) * w ~/ 256;
-    final endY = (row + 1) * h ~/ 256;
-    for (var y = row * h ~/ 256; y < endY; y++) {
-      for (var x = col * w ~/ 256; x < endX; x++) {
+    final endX = (col + 1) * w ~/ grid;
+    final endY = (row + 1) * h ~/ grid;
+    for (var y = row * h ~/ grid; y < endY; y++) {
+      for (var x = col * w ~/ grid; x < endX; x++) {
         final i = y * w + x;
         final center = gray[i];
         tested++;

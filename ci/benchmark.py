@@ -185,6 +185,25 @@ def public_crop(image, faces, row):
     return image.crop((left, top, left + side, top + side))
 
 
+def skin_mask(skin, rgb, bounds):
+    def margin(view):
+        thumb = cv2.resize(view, (256, 256), interpolation=cv2.INTER_AREA)
+        skin.set_tensor(skin.get_input_details()[0]["index"], thumb[None].astype(np.float32)/127.5-1)
+        skin.invoke()
+        scores = skin.get_tensor(skin.get_output_details()[0]["index"])[0]
+        other = np.delete(scores, 3, axis=2).max(axis=2)
+        return cv2.resize(scores[:, :, 3] - other, (view.shape[1], view.shape[0]))
+
+    x, y, w, h = bounds
+    side = max(256, min(512, int(1.35 * 512 * max(w, h))))
+    left = max(0, min(512 - side, int((x + w/2)*512 - side/2)))
+    top = max(0, min(512 - side, int((y + h/2)*512 - side/2)))
+    roi = np.s_[top:top+side, left:left+side]
+    full = margin(rgb)
+    full[roi] += margin(rgb[roi][:, ::-1])[:, ::-1]
+    return full > 0
+
+
 def prepare(root, records):
     faces = cv2.FaceDetectorYN.create("yunet.onnx", "", (640, 640), .8)
     with zipfile.ZipFile(ZIP) as bundle:
@@ -203,7 +222,7 @@ def prepare(root, records):
                 image = public_crop(image, faces, r)
                 if image is None:
                     continue
-            image.thumbnail((1920, 1920))
+            image.thumbnail((3072, 3072))
             rgb = np.asarray(image)
         digest = hashlib.sha256(rgb.tobytes()).hexdigest()
         if digest in seen and "source" not in r:
@@ -223,10 +242,9 @@ def prepare(root, records):
             continue
         gray = cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY)
         gray = cv2.resize(gray, (160, 160), interpolation=cv2.INTER_AREA)
-        thumb = cv2.resize(preview, (256, 256))
-        skin.set_tensor(skin.get_input_details()[0]["index"], thumb[None].astype(np.float32)/127.5-1)
-        skin.invoke()
-        mask = skin.get_tensor(skin.get_output_details()[0]["index"])[0].argmax(axis=-1) == 3
+        thumb = cv2.resize(rgb, (512, 512), interpolation=cv2.INTER_AREA)
+        bounds = [x/size[0], y/size[1], a/size[0], b/size[1]]
+        mask = skin_mask(skin, thumb, bounds)
         folder = root / str(index)
         folder.mkdir()
         thumb.tofile(folder / "rgb")
@@ -234,7 +252,7 @@ def prepare(root, records):
         detail = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY) if max(w, h) > 640 else np.empty(0)
         detail.tofile(folder / "gray")
         meta = dict(size=size, source=[w, h], points=boxes[0, 4:14].tolist(),
-                    bounds=[x/size[0], y/size[1], a/size[0], b/size[1]],
+                    bounds=bounds,
                     quality=[float(gray.mean()), float(cv2.Laplacian(gray, cv2.CV_32F).var())])
         (folder / "input").write_text(json.dumps(meta))
     subprocess.run(["flutter", "test", "--no-pub", "ci/portrait_test.dart"], check=True,
@@ -247,8 +265,8 @@ def prepare(root, records):
         row["accepted"] = result["regions"] > 0
         row["outputs"] = result["patterns"]
         if result["regions"] >= 3:
-            thumb = np.fromfile(folder / "rgb", np.uint8).reshape(256, 256, 3)
-            x = cv2.resize(thumb, (224, 224)).transpose(2, 0, 1)[None].astype(np.float32)/127.5-1
+            thumb = np.fromfile(folder / "rgb", np.uint8).reshape(512, 512, 3)
+            x = cv2.resize(thumb, (384, 384)).transpose(2, 0, 1)[None].astype(np.float32)/127.5-1
             for key, model in models.items():
                 logits = model.run(None, {"pixels": x})[0][0]
                 if not np.isfinite(logits).all():

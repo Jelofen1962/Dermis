@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import 'grid.dart';
 import 'patterns.dart';
 
 enum Zone {
@@ -136,24 +137,24 @@ class SkinMap {
 
   static SkinMap? extract(Size size, List<double> points, Uint8List mask) {
     final frame = FaceFrame.fromPoints(points);
-    if (frame == null || mask.length != 256 * 256) return null;
+    if (frame == null || mask.length != gridCells) return null;
     final parts = Uint8List(mask.length);
     final zones = Uint8List(mask.length);
     final areas = List.filled(Zone.values.length, 0);
     final paths = <Zone, Path>{};
-    final dx = size.width / 256;
-    final dy = size.height / 256;
-    for (var y = 0; y < 256; y++) {
+    final dx = size.width / grid;
+    final dy = size.height / grid;
+    for (var y = 0; y < grid; y++) {
       Zone? previous;
       var start = 0;
-      for (var x = 0; x <= 256; x++) {
+      for (var x = 0; x <= grid; x++) {
         Zone? next;
-        if (x < 256) {
+        if (x < grid) {
           final part = frame.area((x + .5) * dx, (y + .5) * dy);
           if (part != null) {
             final zone = part.zone;
             areas[zone.index]++;
-            final i = y * 256 + x;
+            final i = y * grid + x;
             if (mask[i] != 0) {
               parts[i] = part.index + 1;
               zones[i] = zone.index + 1;

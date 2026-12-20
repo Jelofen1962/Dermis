@@ -36,7 +36,7 @@ if __name__ == "__main__":
         review.verify(z, manifest)
         skin.check(z.read(skin.NAME))
         terms = z.read(skin.LICENSE)
-        if (manifest["version"] != 3 or manifest["segmentation"] != skin.CONTRACT
+        if (manifest["version"] != 4 or manifest["segmentation"] != skin.CONTRACT
                 or hashlib.sha256(terms).hexdigest() != manifest["segmentation_license_sha256"]
                 or b"Version 2.0, January 2004" not in terms or manifest["revision"] != REV
                 or manifest["sha256"] != digest or hashlib.sha256(data).hexdigest() != digest

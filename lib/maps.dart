@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'appearance.dart';
+import 'grid.dart';
 import 'regions.dart';
 
 enum HeatLayer {
@@ -91,13 +92,13 @@ class HeatField {
     final canvas = Canvas(recorder);
     final paint = Paint()..isAntiAlias = false;
     for (final entry in values.entries) {
-      final x = (entry.key % 256).toDouble();
-      final y = (entry.key ~/ 256).toDouble();
+      final x = (entry.key % grid).toDouble();
+      final y = (entry.key ~/ grid).toDouble();
       paint.color = layer.color(entry.value);
       canvas.drawRect(Rect.fromLTWH(x, y, 1, 1), paint);
     }
     final picture = recorder.endRecording();
-    final image = picture.toImageSync(256, 256);
+    final image = picture.toImageSync(grid, grid);
     picture.dispose();
     return image;
   }
@@ -165,10 +166,10 @@ class _MapViewerState extends State<MapViewer> {
           builder: (context, box) => GestureDetector(
             onTapUp: (details) {
               final offset = details.localPosition;
-              final x = (256 * offset.dx / box.maxWidth).floor();
-              final y = (256 * offset.dy / box.maxHeight).floor();
-              if (x < 0 || y < 0 || x >= 256 || y >= 256) return;
-              final area = widget.map.partAt(y * 256 + x);
+              final x = (grid * offset.dx / box.maxWidth).floor();
+              final y = (grid * offset.dy / box.maxHeight).floor();
+              if (x < 0 || y < 0 || x >= grid || y >= grid) return;
+              final area = widget.map.partAt(y * grid + x);
               if (area != null) select(area == region ? Group.all : area);
             },
             child: Stack(

@@ -9,33 +9,53 @@ import 'package:flutter_test/flutter_test.dart';
 import 'appearance_test.dart' show sample;
 
 DetailInput detail({double span = 220}) {
-  final parts = Uint8List(65536);
+  final parts = Uint8List(262144);
   for (var y = 40; y < 72; y++) {
     for (var x = 40; x < 72; x++) {
       final area = y < 44 ? Area.leftEye : Area.leftCheek;
-      parts[y * 256 + x] = area.index + 1;
+      parts[y * 512 + x] = area.index + 1;
     }
   }
   return (
     parts: parts,
-    gray: Uint8List(1024 * 768)..fillRange(0, 1024 * 768, 128),
-    width: 1024,
-    height: 768,
+    gray: Uint8List(2048 * 1536)..fillRange(0, 2048 * 1536, 128),
+    width: 2048,
+    height: 1536,
     eyeSpan: span,
   );
 }
 
 void main() {
+  test('fine detail works at the full 3072 pixel limit', () {
+    final input = detail();
+    final gray = Uint8List(3072 * 2048)..fillRange(0, 3072 * 2048, 128);
+    gray[200 * 3072 + 300] = 100;
+    final result = measure(
+      sample(),
+      detail: (
+        parts: input.parts,
+        gray: gray,
+        width: 3072,
+        height: 2048,
+        eyeSpan: 330.0,
+      ),
+    );
+    final mark = result[Zone.left]!.marks.single;
+    expect(mark.kind, PatternKind.pore);
+    expect(mark.bounds.left, 297 / 3072);
+    expect(mark.bounds.top, 197 / 2048);
+  });
+
   test('fine patterns separate dots and pits on a rectangular image', () {
     final input = detail();
     final gray = input.gray;
-    gray[150 * 1024 + 200] = 100;
-    gray[120 * 1024 + 200] = 100; // Under-eye band.
-    gray[150 * 1024 + 160] = 100; // Mask edge.
-    final pit = 180 * 1024 + 240;
+    gray[150 * 2048 + 200] = 100;
+    gray[120 * 2048 + 200] = 100; // Under-eye band.
+    gray[150 * 2048 + 160] = 100; // Mask edge.
+    final pit = 180 * 2048 + 240;
     for (var y = -2; y <= 2; y++) {
       for (var x = -2; x <= 2; x++) {
-        gray[pit + y * 1024 + x] = 105;
+        gray[pit + y * 2048 + x] = 105;
       }
     }
     gray[pit] = 100;
@@ -45,8 +65,8 @@ void main() {
     expect(r.details.fine, isTrue);
     expect(r.marks, hasLength(2));
     final dot = r.marks.singleWhere((m) => m.kind == PatternKind.pore);
-    expect(dot.bounds.left, 198 / 1024);
-    expect(dot.bounds.top, 148 / 768);
+    expect(dot.bounds.left, 198 / 2048);
+    expect(dot.bounds.top, 148 / 1536);
     expect(r.marks.last.kind, PatternKind.pit);
   });
 
@@ -54,13 +74,13 @@ void main() {
     final photo = sample();
     for (var y = 40; y < 44; y++) {
       for (var x = 40; x < 72; x++) {
-        final i = 3 * (y * 256 + x);
+        final i = 3 * (y * 512 + x);
         photo.rgb.fillRange(i, i + 3, x.isEven ? 100 : 105);
       }
     }
     for (var y = 50; y < 54; y++) {
       for (var x = 50; x < 54; x++) {
-        photo.rgb.setAll(3 * (y * 256 + x), [120, 105, 85]);
+        photo.rgb.setAll(3 * (y * 512 + x), [120, 105, 85]);
       }
     }
     final values = measure(photo, detail: detail());
