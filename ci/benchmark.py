@@ -185,16 +185,48 @@ def public_crop(image, faces, row):
 
 
 def skin_mask(skin, rgb):
-    labels, = skin.run(["labels"], {"input": inspect_model.pixels(rgb)})
-    if labels.shape != (1, 512, 512) or labels.max() >= 19:
-        raise ValueError("Invalid BiSeNet labels")
-    return np.isin(labels[0], inspect_model.CONTRACT["skin_labels"])
+    labels, = skin.run(["labels"], {"pixel_values": inspect_model.pixels(rgb)})
+    if labels.shape != (1, 1024, 1024) or labels.max() >= 19:
+        raise ValueError("Invalid SegFormer labels")
+    return np.where(np.isin(labels[0], inspect_model.CONTRACT["skin_labels"]), labels[0], 0).astype(np.uint8)
+
+
+def spot_views(session, rgb, bounds):
+    # Independent OpenCV approximation of the five Android Canvas views.
+    height, width = rgb.shape[:2]
+    x, y, w, h = bounds
+    left = max(0, int(width * (x - .08*w)))
+    top = max(0, int(height * (y - .15*h)))
+    w = min(width, int(width * (x + 1.08*w))) - left
+    h = min(height, int(height * (y + 1.06*h))) - top
+    if w <= 0 or h <= 0:
+        raise ValueError("Invalid detection window")
+    views = [(left, top, w, h)]
+    views.extend((left+u*(w//3), top+v*(h//3), w-w//3, h-h//3)
+                 for u in (0, 1) for v in (0, 1))
+    candidates = []
+    for view, (x, y, w, h) in enumerate(views):
+        scale = 640 / max(w, h)
+        dx, dy = (640-scale*w)/2, (640-scale*h)/2
+        crop = cv2.warpAffine(rgb[y:y+h, x:x+w], np.array([[scale, 0, dx], [0, scale, dy]]),
+                              (640, 640), borderValue=(114, 114, 114))
+        output, = session.run(None, {"images": crop.transpose(2, 0, 1)[None].astype(np.float32)/255})
+        if output.shape != (1, 5, 8400) or not np.isfinite(output).all():
+            raise ValueError("Unexpected detector output")
+        for cx, cy, bw, bh, score in output[0].T[output[0, 4] >= .15]:
+            a, b = (cx-dx)/scale, (cy-dy)/scale
+            if 0 <= a < w and 0 <= b < h:
+                candidates.append([(x+a)/width, (y+b)/height, bw/scale/width, bh/scale/height, score, view])
+    return np.asarray(candidates, dtype='<f4')
 
 
 def prepare(root, records):
     faces = cv2.FaceDetectorYN.create("yunet.onnx", "", (640, 640), .8)
     with zipfile.ZipFile(ZIP) as bundle:
-        skin = ort.InferenceSession(bundle.read(inspect_model.NAME), providers=["CPUExecutionProvider"])
+        options = ort.SessionOptions()
+        options.enable_cpu_mem_arena = False
+        skin = ort.InferenceSession(bundle.read(inspect_model.NAME), options, providers=["CPUExecutionProvider"])
+        spots = ort.InferenceSession(bundle.read(inspect_model.SPOTS), providers=["CPUExecutionProvider"])
     models = {k: ort.InferenceSession(k + ".onnx", providers=["CPUExecutionProvider"]) for k in MODELS}
     rows, seen = [], set()
     for index, (r, data) in enumerate(records):
@@ -228,13 +260,14 @@ def prepare(root, records):
             continue
         gray = cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY)
         gray = cv2.resize(gray, (160, 160), interpolation=cv2.INTER_AREA)
-        thumb = cv2.resize(rgb, (512, 512), interpolation=cv2.INTER_AREA)
+        thumb = cv2.resize(rgb, (1024, 1024), interpolation=cv2.INTER_AREA)
         bounds = [x/size[0], y/size[1], a/size[0], b/size[1]]
         mask = skin_mask(skin, thumb)
         folder = root / str(index)
         folder.mkdir()
         thumb.tofile(folder / "rgb")
         mask.tofile(folder / "mask")
+        spot_views(spots, rgb, bounds).tofile(folder / "boxes")
         detail = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY) if max(w, h) > 640 else np.empty(0)
         detail.tofile(folder / "gray")
         meta = dict(size=size, source=[w, h], points=boxes[0, 4:14].tolist(),
@@ -251,7 +284,7 @@ def prepare(root, records):
         row["accepted"] = result["regions"] > 0
         row["outputs"] = result["patterns"]
         if result["regions"] >= 3:
-            thumb = np.fromfile(folder / "rgb", np.uint8).reshape(512, 512, 3)
+            thumb = np.fromfile(folder / "rgb", np.uint8).reshape(1024, 1024, 3)
             x = cv2.resize(thumb, (384, 384)).transpose(2, 0, 1)[None].astype(np.float32)/127.5-1
             for key, model in models.items():
                 logits = model.run(None, {"pixels": x})[0][0]
@@ -276,7 +309,7 @@ def main():
             report[name] = dict(
                 available=len(group), single_face_correct=sum(r["single"] for r in group),
                 crop_accepted=sum(r["accepted"] for r in group),
-                eligible={k: sum(k in r["outputs"] for r in group) for k in (*MODELS, *PATTERNS)},
+                eligible={k: sum(k in r["outputs"] for r in group) for k in (*MODELS, *PATTERNS, "spot")},
                 public_sources={r["source"]: r["sha256"] for r in group})
     if url or sha:
         try:

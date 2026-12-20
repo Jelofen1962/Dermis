@@ -11,6 +11,23 @@ typedef DetailInput = ({
 Map<Zone, Reading> analyzePhoto(({Photo photo, DetailInput detail}) input) =>
     measure(input.photo, detail: input.detail);
 
+typedef Scan = ({
+  Photo photo,
+  DetailInput detail,
+  Float32List? boxes,
+  List<int> expected,
+  bool frontFacing,
+});
+
+Map<Zone, Reading> measureScan(Scan scan) => measure(
+  scan.photo,
+  detail: scan.detail,
+  detections: scan.boxes,
+  expected: scan.expected,
+  bilateral: true,
+  frontFacing: scan.frontFacing,
+);
+
 class Details {
   const Details({this.fine = false, this.pigment, this.eye});
 
@@ -32,6 +49,8 @@ Details _details(
   List<int> valid,
   List<Sample?> samples,
   List<Mark> marks,
+  Uint8List pigmentMask,
+  bool balanced,
 ) {
   if (input.parts.length != gridCells) return const Details();
   final skin = <int>[];
@@ -54,21 +73,16 @@ Details _details(
   }
 
   final light = median((s) => s.l);
-  final yellow = median((s) => s.b);
-  final red = median((s) => s.a);
-  final patches = <int, PatternKind>{};
-  for (final i in skin) {
-    final s = samples[i]!;
-    if (light - s.l >= 5 && s.b - yellow >= 2 && s.a - red <= 6) {
-      patches[i] = PatternKind.pigment;
-    }
-  }
+  final patches = <int, PatternKind>{
+    for (final i in skin)
+      if (pigmentMask[i] != 0) i: PatternKind.pigment,
+  };
   final groups = groupMarks(patches);
   marks.addAll(groups);
-  final pigment = groups.fold<int>(0, (n, m) => n + m.pixels) / skin.length;
+  final pigment = groups.fold<int>(0, (n, m) => n + m.pixels!) / skin.length;
 
   ({double darkness, double fraction, double texture})? eye;
-  if (band.length >= 20) {
+  if (balanced && band.length >= 20) {
     final dark = <int, PatternKind>{};
     var sum = 0.0;
     var difference = 0.0;
@@ -165,16 +179,18 @@ bool _finePatterns(DetailInput input, List<int> skin, List<Mark> marks) {
         if (outer == null || outer.bright < 6) continue;
         if (!dot && (outer.mean < 18 || outer.range < 12)) continue;
         final r = dot ? small : large;
-        found.add((
-          kind: dot ? PatternKind.pore : PatternKind.pit,
-          bounds: Rect.fromLTRB(
-            (x - r) / w,
-            (y - r) / h,
-            (x + r + 1) / w,
-            (y + r + 1) / h,
+        found.add(
+          Mark(
+            dot ? PatternKind.pore : PatternKind.pit,
+            Rect.fromLTRB(
+              (x - r) / w,
+              (y - r) / h,
+              (x + r + 1) / w,
+              (y + r + 1) / h,
+            ),
+            cell: cell,
           ),
-          pixels: 1,
-        ));
+        );
       }
     }
   }

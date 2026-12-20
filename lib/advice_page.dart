@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show ImageByteFormat;
 
@@ -13,6 +14,7 @@ import 'maps.dart';
 import 'regions.dart';
 import 'report.dart';
 import 'report_pdf.dart';
+import 'trace.dart';
 
 class AdvicePage extends StatefulWidget {
   const AdvicePage({super.key, this.report, this.skin, this.preview});
@@ -37,6 +39,7 @@ class _AdvicePageState extends State<AdvicePage> {
   final maps = <HeatLayer>{};
   final previews = <HistoryEntry>{};
   bool photo = false;
+  bool masks = false;
   bool includeProfile = false;
   bool loading = true;
   bool busy = false;
@@ -81,7 +84,7 @@ class _AdvicePageState extends State<AdvicePage> {
   HistoryEntry? get saved =>
       history.where((entry) => entry.analysis == selected).firstOrNull;
 
-  Future<AdviceInput> prepare() async {
+  Future<AdviceInput> prepare(bool api) async {
     final images = <String, Uint8List>{};
     if (photo) {
       images['photos/portrait.jpg'] = selected == current
@@ -89,6 +92,7 @@ class _AdvicePageState extends State<AdvicePage> {
           : await saved!.photo!.readAsBytes();
     }
     var size = images['photos/portrait.jpg']?.length ?? 0;
+    if (size > 8 * 1024 * 1024) throw const FormatException();
     for (final entry in previews) {
       if (!earlier.contains(entry.analysis)) continue;
       size += await entry.photo!.length();
@@ -112,8 +116,39 @@ class _AdvicePageState extends State<AdvicePage> {
         raster.dispose();
       }
     }
+    final live = selected == current && widget.skin != null;
+    if (live && masks) {
+      images['maps/regions.png'] = await evidenceLayer(
+        widget.skin!,
+        widget.report!,
+        false,
+      );
+      if (widget.report!.scan['detectorAvailable'] == true) {
+        images['maps/model-boxes.png'] = await evidenceLayer(
+          widget.skin!,
+          widget.report!,
+          true,
+        );
+      }
+    }
+    final trace = live
+        ? scanTrace(
+            widget.report!,
+            widget.skin!,
+            jsonDecode(await rootBundle.loadString('assets/manifest.json'))
+                as Map,
+            images.keys,
+            spatial: !api || masks,
+          )
+        : <String, Object?>{};
     final past = earlier.toList()..sort((a, b) => a.time.compareTo(b.time));
-    return AdviceInput(selected!, past, includeProfile ? profile : {}, images);
+    return AdviceInput(
+      selected!,
+      past,
+      includeProfile ? profile : {},
+      images,
+      trace: trace,
+    );
   }
 
   Future<void> proceed({bool api = false, bool paste = false}) async {
@@ -124,7 +159,7 @@ class _AdvicePageState extends State<AdvicePage> {
       if (paste) {
         result = await open<Advice>(ImportPage(selected!.time));
       } else {
-        final input = await prepare();
+        final input = await prepare(api);
         if (!mounted) return;
         if (api) {
           result = await open<Advice>(GapPage(input));
@@ -228,6 +263,7 @@ class _AdvicePageState extends State<AdvicePage> {
               onChanged: (next) => setState(() {
                 selected = next;
                 photo = false;
+                masks = false;
                 maps.clear();
                 earlier.clear();
                 previews.clear();
@@ -290,6 +326,16 @@ class _AdvicePageState extends State<AdvicePage> {
               )
             else
               const Text('Maps are available only for the current portrait.'),
+            if (selected == current && widget.skin != null)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Region mask and model boxes'),
+                subtitle: const Text(
+                  'Adds spatial detail to API requests. This can increase cost.',
+                ),
+                value: masks,
+                onChanged: (v) => setState(() => masks = v!),
+              ),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Portrait preview'),
@@ -304,6 +350,10 @@ class _AdvicePageState extends State<AdvicePage> {
             const Text(
               'Prepare files locally, then choose where to share them. No key required.',
             ),
+            if (selected == current)
+              const Text(
+                'The offline analysis includes individual detection coordinates. Portraits and overlay files are optional.',
+              ),
             FilledButton.icon(
               onPressed: () => proceed(),
               icon: const Icon(Icons.folder_zip_outlined),
@@ -404,6 +454,7 @@ class _FilesPage extends StatefulWidget {
 }
 
 class _FilesPageState extends State<_FilesPage> {
+  bool original = false;
   bool busy = false;
 
   Future<Uint8List> report() async {
@@ -431,6 +482,21 @@ class _FilesPageState extends State<_FilesPage> {
     setState(() => busy = true);
     try {
       final files = widget.input.files(await report());
+      if (original && widget.live != null) {
+        try {
+          final source = await documents.invokeMapMethod<String, dynamic>(
+            'originalPhoto',
+          );
+          files['photos/${source!['name']}'] = source['data'] as Uint8List;
+        } catch (_) {
+          if (mounted)
+            notifyUser(
+              context,
+              'Could not read the original. Check access, image type and the 20 MiB limit.',
+            );
+          return;
+        }
+      }
       final zip = await compute(zipFiles, files);
       if (!mounted) return;
       final ok = await documents.invokeMethod<bool>(
@@ -468,6 +534,15 @@ class _FilesPageState extends State<_FilesPage> {
               Text(e.key),
               Image.memory(e.value, height: 160),
             ],
+            if (widget.live != null)
+              CheckboxListTile(
+                value: original,
+                onChanged: busy ? null : (v) => setState(() => original = v!),
+                title: const Text('Include original file in ZIP'),
+                subtitle: const Text(
+                  'Up to 20 MiB. Includes private metadata such as location. Only share with trusted recipients.',
+                ),
+              ),
             FilledButton(
               onPressed: busy ? null : () => export(false),
               child: const Text('Download all files'),

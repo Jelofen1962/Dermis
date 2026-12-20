@@ -51,7 +51,7 @@ class AppearancePanel extends StatelessWidget {
               Text(
                 'L* measures lightness. Higher a* means more red and higher b* more yellow. Redness is relative to the average of measured regions. Lower color spread and smaller cheek differences mean more similar colors.\n\n'
                 'Tone variation measures local lightness differences after adjusting for lighting. Dark areas are locally darker pixels. These measures cannot identify pigmentation causes.\n\n'
-                'Texture counts irregular patterns. Roughness is the average lightness change between neighboring pixels. Shine and shadow show the share excluded for likely reflections or low light.\n\n'
+                'Texture counts irregular patterns. Roughness is the average lightness change between neighboring pixels. Highlights and very dark pixels are excluded. Moderate shadows retain lower sampling support.\n\n'
                 'Sample quality uses lighting, sharpness and usable area. It is a heuristic. These measurements do not diagnose skin conditions.',
               ),
             ],

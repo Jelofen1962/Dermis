@@ -29,6 +29,8 @@ enum Area {
   rightCheek('Right cheek', Zone.right),
   bridge('Nose bridge', Zone.nose),
   tip('Nose tip', Zone.nose),
+  noseSide('Sides of nose', Zone.nose),
+  mouth('Around mouth', Zone.chin),
   chin('Chin', Zone.chin),
   jaw('Jawline', Zone.chin);
 
@@ -78,34 +80,49 @@ class FaceFrame {
 
   Zone? zone(double px, double py) => area(px, py)?.zone;
 
-  Area? area(double px, double py) {
+  Offset local(double px, double py) {
     final dx = px - origin.dx;
     final dy = py - origin.dy;
     final x = (dx * axis.dx + dy * axis.dy) / axis.distanceSquared;
     final y = (dy * axis.dx - dx * axis.dy) / axis.distanceSquared;
+    return Offset(x, y);
+  }
+
+  Area? area(double px, double py) {
+    final point = local(px, py);
+    final x = point.dx;
+    final y = point.dy;
     final width = x.abs();
-    if (y < -.5 && y > -1.05 && width < .72) {
+    if (width > 1.28 || y < -1.55 || y > mouth.dy + .89) return null;
+    // The parser supplies the contour and feature exclusions. Guard only
+    // landmark cores where a false skin label would dominate local contrast.
+    if (y < -.35) {
+      if (width > .78) return x < 0 ? Area.leftTemple : Area.rightTemple;
       return y < -.78 ? Area.upper : Area.central;
     }
-    if (width > .82 && width < 1.02 && y > -.64 && y < -.14) {
-      return x < 0 ? Area.leftTemple : Area.rightTemple;
+    final relative = (x - nose.dx).abs();
+    if (y < .12) {
+      if (width > .8) return x < 0 ? Area.leftTemple : Area.rightTemple;
+      if (width < .22) return Area.bridge;
+      if ((width - .5).abs() < .21 && (y.abs() < .08 || (y + .27).abs() < .04))
+        return null;
+      return x < 0 ? Area.leftCheek : Area.rightCheek;
     }
-    if (y < .23 || width > .94) return null;
-    if (y > mouth.dy + .32 && y < mouth.dy + .58) {
-      if ((x - mouth.dx).abs() < .38) return Area.chin;
-    }
-    if (y > mouth.dy + .04 && y < mouth.dy + .42) {
-      final edge = .98 - (y - mouth.dy);
-      if (width > edge - .19 && width < edge) return Area.jaw;
-    }
-    if (y > mouth.dy - .27 && (x - mouth.dx).abs() < .66) return null;
-    if (y < nose.dy + .12 && (x - nose.dx).abs() < .19) {
+    if (y < nose.dy + .15 && relative < .2) {
       return y < nose.dy - .12 ? Area.bridge : Area.tip;
     }
-    if (y > mouth.dy || (x - nose.dx).abs() < .31) return null;
-    if (y < .36 && width < .76) {
+    if (y > nose.dy - .23 && y < nose.dy + .16 && relative < .34) {
+      return Area.noseSide;
+    }
+    if (y < .38 && width > .25 && width < .82) {
       return x < 0 ? Area.leftEye : Area.rightEye;
     }
+    final lip = y - mouth.dy;
+    final side = (x - mouth.dx).abs();
+    if (lip.abs() < .07 && side < .31) return null;
+    if (lip > -.34 && lip < .26 && side < .59) return Area.mouth;
+    if (lip >= .26 && side < .47) return Area.chin;
+    if (lip > -.06) return Area.jaw;
     return x < 0 ? Area.leftCheek : Area.rightCheek;
   }
 }
@@ -118,9 +135,13 @@ class SkinMap {
     this.areas,
     this.parts,
     this.eyeSpan,
+    this.expected,
+    this.frame,
   );
 
   final double eyeSpan;
+  final List<int> expected;
+  final FaceFrame frame;
 
   final Uint8List zones;
   final Uint8List parts;
@@ -141,6 +162,7 @@ class SkinMap {
     final parts = Uint8List(mask.length);
     final zones = Uint8List(mask.length);
     final areas = List.filled(Zone.values.length, 0);
+    final expected = List.filled(Zone.values.length, 0);
     final paths = <Zone, Path>{};
     final dx = size.width / grid;
     final dy = size.height / grid;
@@ -150,12 +172,16 @@ class SkinMap {
       for (var x = 0; x <= grid; x++) {
         Zone? next;
         if (x < grid) {
-          final part = frame.area((x + .5) * dx, (y + .5) * dy);
+          final i = y * grid + x;
+          var part = frame.area((x + .5) * dx, (y + .5) * dy);
+          if (mask[i] == 2 && part != null && part.zone != Zone.nose) {
+            part = Area.noseSide;
+          }
           if (part != null) {
             final zone = part.zone;
-            areas[zone.index]++;
-            final i = y * grid + x;
+            expected[zone.index]++;
             if (mask[i] != 0) {
+              areas[zone.index]++;
               parts[i] = part.index + 1;
               zones[i] = zone.index + 1;
               next = zone;
@@ -173,7 +199,16 @@ class SkinMap {
     }
     return paths.isEmpty
         ? null
-        : SkinMap(size, paths, zones, areas, parts, frame.axis.distance);
+        : SkinMap(
+            size,
+            paths,
+            zones,
+            areas,
+            parts,
+            frame.axis.distance,
+            expected,
+            frame,
+          );
   }
 }
 

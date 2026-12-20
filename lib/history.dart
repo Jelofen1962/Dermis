@@ -17,7 +17,6 @@ typedef Measurements = Map<String, num>;
 
 Measurements _scores(Consistency? score) => {
   if (score != null) ...{
-    indexMetric: score.index * 100,
     for (final item in score.components.entries)
       '${item.key} (%)': item.value * 100,
   },
@@ -31,6 +30,7 @@ Measurements _region(Reading r, Consistency? score, double meanRed) {
   return {
     ..._scores(score),
     coverageMetric: r.coverage * 100,
+    'Red and dark groups per 10k usable pixels': r.density,
     'Lightness (L*)': r.color.l,
     'Red-green (a*)': r.color.a,
     'Yellow-blue (b*)': r.color.b,
@@ -49,7 +49,7 @@ Measurements _region(Reading r, Consistency? score, double meanRed) {
       'Under-eye roughness (L*)': eye.texture,
     },
     for (final kind in PatternKind.values)
-      if (r.details.available(kind))
+      if (r.available(kind))
         '${kind.label} (count)': r.marks.where((m) => m.kind == kind).length,
   };
 }
@@ -78,7 +78,15 @@ class Analysis {
         whole: {
           ..._scores(report.overall),
           'Measured regions': readings.length,
-          'Scored regions': report.scores.length,
+          'Strong regions': report.scores.length,
+          if (report.scan['detectorAvailable'] == true)
+            'Model spot candidates': readings.values
+                .expand((r) => r.marks)
+                .where((m) => m.kind == PatternKind.spot)
+                .length,
+          if (report.scan['qualityMetrics'] is Map)
+            for (final entry in (report.scan['qualityMetrics'] as Map).entries)
+              if (entry.value is num) entry.key as String: entry.value as num,
           if (left != null && right != null)
             'Cheek difference (CIE76)': distance(left.color, right.color),
         },

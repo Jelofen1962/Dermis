@@ -13,50 +13,63 @@ preview and map. History is optional. Clearing the current photo leaves
 saved analyses and exported PDFs intact.
 
 This build is for **private, non-commercial research and evaluation**.
-The [BiSeNet ResNet34 v2 release](https://github.com/yakhyo/face-parsing/releases/tag/weights)
-uses [CelebAMask-HQ](https://github.com/switchablenorms/CelebAMask-HQ),
-a non-commercial research dataset. The bundle includes the upstream code
-license and a research notice. Recheck permissions before distribution.
+[SegFormer MiT-B5](https://huggingface.co/jonathandinu/face-parsing)
+uses CelebAMask-HQ. [Xenova](https://huggingface.co/Xenova/face-parsing)
+provides the ONNX conversion. [Glowlytics](https://huggingface.co/mufasabrownie/glowlytics-skin-models)
+provides the YOLOv8s weights. Its card says MIT and the file metadata says
+AGPL-3.0. Preserve both notices. Resolve terms before any distribution.
 
-YuNet supplies the eye, nose and mouth landmarks. BiSeNet assigns one of
-19 labels to each pixel. Dermis intersects skin (1) and nose (10) with
-five landmark-relative regions, excluding other labels such as glasses,
-hair, brows, eyes and lips. Boundaries remain approximate.
-The mask can miss skin or include hair, makeup or background, especially
-with occlusion, unusual lighting or head rotation. These are visual guides
-only. No skin health or disease classification is performed.
+YuNet supplies five landmarks. SegFormer assigns one of 19 labels per pixel.
+Dermis uses skin (1) and nose (2), and excludes glasses, brows, eyes, hair,
+lips and other labels. The contours are semantic masks with approximate
+landmark-relative subdivisions. See [scan audit and retest guide](SCAN-AUDIT.md).
 
-The Flutter workflow accepts the successful main model export run ID for
-manual builds. For most phones download the arm64-v8a artifact and extract
-the APK. Builds use temporary Android debug keys, so installing over a prior
-build signed by another runner can fail.
+GitHub Actions publishes one standalone 7z archive per ABI and another for
+the AAB and build report. Extract the arm64-v8a APK for most phones.
+Each archive uses LZMA2 at level 9 and is checked against the signed files.
+The Flutter workflow accepts a successful main model export run ID.
+Builds use temporary debug keys, so installing over a previous build may
+fail. Uninstalling erases local history and recommendations.
 
 ## Appearance measurements
 
-Select a region or expand its row below the photo. The app measures the
-512 × 512 sRGB image sampled directly from the decoded photo, in a Dart
-worker isolate. BiSeNet takes the same 512 × 512 RGB image, normalized
-by channel using the upstream means and standard deviations. The export
-verifies the source SHA-256, adds a per-pixel argmax and byte cast, and
-checks the compact labels against the original ONNX predictions.
-The 640-pixel detector
-view stays separate. Zoom uses a preview up to 1536 pixels on the long side.
+Android decodes upright sRGB up to 3072 pixels on the long side. A separate
+640-pixel thumbnail locates the face. The display and optional portrait JPEG
+retain the decoded dimensions. Color, mask and maps share a 1024 × 1024
+grid in normalized image coordinates. SegFormer normally takes 1024 × 1024
+RGB. A 32-bit process, low-memory flag or less than 3200 MiB available selects
+512 × 512 parsing. In both paths the graph bilinearly interpolates all
+19 logits to 1024 before selecting labels. CI compares these labels against
+the source model and a separate OpenCV resize. Small inputs cannot gain
+detail by enlargement. Read the recorded dimensions before interpreting a scan.
+
 Color is mean CIELAB under D65. Relative redness subtracts the mean a*
 of eligible regions. Cheek difference is CIE76 on the two mean colors.
-An 11 × 11 within-region moving average removes broad lighting changes
+Three within-region rings at radii 3, 7 and 13 estimate local background.
+Lightness differences reduce the weight of samples across sharp edges
+when subtracting broad illumination changes
 from local L* residuals. Tone variation is their RMS. Color spread adds
 squared a* and b* deviations before averaging and taking the square root.
-Dark area counts residuals below −6 L*. Texture is the fraction of
+Dark area counts residuals below −4.5 L*. Texture is the fraction of
 nonuniform 8-neighbor binary patterns with a 2 L* noise threshold.
-Roughness averages absolute neighbor differences on that same grid.
+Roughness averages absolute neighbor differences at offsets of one and three cells.
 
 The app rejects poor framing, exposure and focus. It excludes likely
-shadows and reflections, requires 256 mapped pixels across the face,
+reflections and very dark samples, halves support in moderate shadow, and requires 256 mapped pixels across the face,
 100 usable pixels and 40 complete neighborhoods per reported region,
-and at least 55% usable area. Sample quality is a heuristic based on
+and at least 55% usable parsed skin. Sample quality is a heuristic based on
 exposure, focus, neighborhood count and usable coverage. These thresholds
 are uncalibrated. White balance, light, makeup, resolution and device image
 processing affect results. Do not infer melanin, oil production or disease.
+
+## Spatial spot detection
+
+A dedicated YOLOv8s detector scans the face and four overlapping crops of
+the decoded image. It uses five 640 × 640 inputs with aspect-preserving
+padding. A center must land on usable measured skin. Scores below 0.20
+are dropped and non-maximum suppression merges boxes at IoU 0.40.
+Open **Model spot candidates** to inspect them. These uncalibrated candidates
+can overlap local color and texture groups. Never add those counts.
 
 ## Experimental photo patterns
 
@@ -81,7 +94,7 @@ model has been validated by Dermis on a representative portrait dataset.
 Use Local patterns to circle nearby groups of similar pixels in the five
 regions. The circles are independent of classifier output. They use local
 CIELAB contrast, irregular texture and elongated dark group shapes. Groups
-smaller than four pixels (nine for texture) are suppressed. These estimates
+smaller than four pixels (six for texture) are suppressed. These estimates
 can reflect shadows, hair or makeup. A dark spot is not evidence of a lesion,
 scar or pore. Lines need not be wrinkles. These visual estimates cannot establish a diagnosis. No training or fine-tuning is performed.
 
@@ -91,7 +104,7 @@ Choose a sharp original photo in even light. Select a pattern under Local
 patterns to circle candidates. Filter by region and open the report for
 counts, area fractions and separate left and right under-eye measurements.
 Unavailable means the sample did not qualify. Zero means no matches in
-eligible samples. These measurements do not affect the consistency index.
+eligible samples.
 
 - Pore-like dots and pitted texture use a temporary grayscale image capped
   at 3072 pixels on its longest side, without enlargement. The face needs
@@ -100,9 +113,10 @@ eligible samples. These measurements do not affect the consistency index.
   broader depressions with asymmetric rim brightness are separate patterns.
   Neither confirms actual pores, depth, acne scars or their cause.
 - Pigmentation-like area counts darker, more yellow patches relative to the
-  regional median (at least 5 L* darker and 2 b* higher, at most 6 a* redder).
+  local background (at least 5 L* darker and 2 b* higher, at most 6 a* redder).
   It excludes the under-eye bands and groups smaller than 12 pixels.
-- Each under-eye band needs at least 20 usable samples and 16 adjacent pairs.
+- Both bands must have comparable coverage and a near-frontal pose.
+  Each band needs at least 20 usable samples and 16 adjacent pairs.
   Darkness is the same-side cheek median L* minus band mean L*. Negative
   values mean a brighter band. Roughness is mean absolute adjacent L*
   difference. Dark area includes all samples at least 6 L* below the cheek
@@ -113,7 +127,7 @@ Measurements and counts are not directly comparable to earlier builds.
 
 All detail patterns require good regional quality and 100 usable non-eye
 samples. Fine detail requires 400 eligible centers. The skin mask and
-color measurements remain on the 512 grid. Hair, shadows, makeup, noise
+color measurements remain on the 1024 grid. Hair, shadows, makeup, noise
 and compression can imitate these patterns. Thresholds are experimental.
 Synthetic tests exercise detection logic only. No representative labeled
 portrait validation has been performed. No extra models are downloaded.
@@ -125,35 +139,32 @@ region or select a region in the menu. The image button toggles the original
 at the same zoom. The Original slider moves a split comparison across the
 image. Reset zoom returns the portrait to fit.
 
-The viewer uses the 512 × 512 measurement grid. Redness is a* minus the
+The viewer uses the 1024 × 1024 measurement grid. Redness is a* minus the
 local mean. Tone is absolute deviation from local mean L*. Both require
-at least 20 usable samples in an 11 × 11 neighborhood. Texture averages
+at least eight valid ring samples. Texture averages
 absolute L* differences with eight neighbors. Shine shows positive lightness
 above the face median, including suspected reflections. Sampling support
 multiplies local usable fraction, zone coverage, exposure and focus factors.
-Glare and shadows receive zero support. Values outside each color scale are
+Glare and near-black pixels receive zero support. Values outside each color scale are
 clipped for display only. Fewer than 20 samples suppress the selected map.
 Unmeasured skin remains transparent. These are uncalibrated image statistics.
 
-The five parent regions include 12 landmark-based subdivisions. Forehead
+The five parent regions include 14 landmark-based subdivisions. Forehead
 includes temples, cheeks include below-eye bands and the chin group includes
-jawline samples. The T-zone groups upper and central forehead, bridge and
-nose tip. The U-zone is the remaining sampled skin. Boundaries are approximate.
+jawline and perioral samples. The T-zone groups upper and central forehead, bridge and
+nose tip and sides. The U-zone is the remaining sampled skin. Boundaries are approximate.
 The maps do not detect individual pores or establish pigment or oil levels.
 
 ## Experimental reports
 
 After a successful measurement, choose View report and save PDF. The report
 covers all five parent regions regardless of map filters. Limited samples
-retain descriptive measurements. Each scored region needs good sample
-quality and 100 valid local comparisons. At least three qualifying regions
-are needed for the overall index. Equal-weight components are the fractions
-within 6 L* of local lightness, at most 6 a* above local redness and uniform
-binary texture patterns. The photo index averages qualifying region indices
-on a 0-100 scale. This is an experimental description of image uniformity.
-It has no validated relationship to health, age, severity or treatment.
+retain descriptive measurements. The summary separates model candidates,
+red and dark group density, local tone variation, surface contrast,
+pigmentation-like area and usable coverage. Averages weight eligible
+regions equally. Older history entries can still show a legacy index.
 
-A report contains the local analysis time, sample quality, indices, methods,
+A report contains the local analysis time, sample quality, methods,
 regional measurements, mark counts, classifier outputs and source revisions.
 It contains no portrait, coordinates or image path. Saving uses Android's
 document picker. The chosen provider may sync files, so use a local folder
@@ -226,7 +237,7 @@ Tap **Save to history** after measuring a portrait. A name is optional.
 The entry includes the analysis time, full-precision regional measurements,
 sample quality, eligible counts and scores, and displayed classifier results.
 **Include portrait preview** is off by default. Turn it on for each photo
-you want to compare. Only the resized preview is saved, with no original
+you want to compare. Only the re-encoded preview is saved, with no original
 file path, landmark coordinates, segmentation mask or per-pixel map.
 
 Open **History** for the newest entries first. Tap one to review it or
@@ -260,7 +271,11 @@ portrait requires an additional opt-in. Combined previews are limited to
 
 This is the default route and works offline. Review the content, then use
 **Download all files** to save a ZIP with analysis.json, report.pdf and
-prompt.txt. Optional selections add history.json, profile.json, PNG maps
+prompt.txt. The current analysis adds schema version 2 provenance,
+map scales, rejection flags and individual normalized boxes. Saved
+entries retain summary data only. **Region mask and model boxes** adds
+transparent PNG overlays. For GapGPT that switch also opts into sending
+the detailed detections. Optional selections add history.json, profile.json, PNG maps
 and JPEG portraits. The current report uses the standard PDF. Archived
 entries use a summary of the saved measurements. **Share files** saves
 the ZIP first, then opens the Android share sheet. A cloud storage provider

@@ -20,7 +20,7 @@ jobs:
   android:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       RUN_ID: ${{ inputs.model_run_id || github.event.workflow_run.id }}
     steps:
@@ -83,7 +83,7 @@ jobs:
           fi
           pdfinfo dermis-sample.pdf
           pdftotext -layout dermis-sample.pdf sample.txt
-          for heading in 'Appearance report' 'Synthetic sample' 'How the index works' 'Model bundle' 'BiSeNet ResNet34 v2' 'Regional measurements' 'Forehead' 'Left cheek' 'Right cheek' 'Nose' 'Chin'; do
+          for heading in 'Appearance report' 'Synthetic sample' 'Reading the measurements' 'Model bundle' 'SegFormer MiT-B5' 'Regional measurements' 'Forehead' 'Left cheek' 'Right cheek' 'Nose' 'Chin'; do
             grep -F "$heading" sample.txt
           done
           pdfimages -list dermis-sample.pdf > images.txt
@@ -108,26 +108,29 @@ jobs:
             done
           done
           bash ci/verify-packages.sh dermis-release-*.apk
-      - uses: actions/upload-artifact@v4
+          for apk in dermis-release-*.apk; do
+            bash ci/package.sh "$apk.7z" "$apk"
+          done
+      - uses: actions/upload-artifact@v7
         with:
-          name: dermis-arm64-v8a
+          archive: false
           if-no-files-found: error
-          path: dermis-release-arm64-v8a.apk
-      - uses: actions/upload-artifact@v4
+          path: dermis-release-arm64-v8a.apk.7z
+      - uses: actions/upload-artifact@v7
         with:
-          name: dermis-armeabi-v7a
+          archive: false
           if-no-files-found: error
-          path: dermis-release-armeabi-v7a.apk
-      - uses: actions/upload-artifact@v4
+          path: dermis-release-armeabi-v7a.apk.7z
+      - uses: actions/upload-artifact@v7
         with:
-          name: dermis-x86_64
+          archive: false
           if-no-files-found: error
-          path: dermis-release-x86_64.apk
+          path: dermis-release-x86_64.apk.7z
       - name: Build app bundle with clean intermediates
         shell: bash
         run: |
           # Verified APKs are already published. Free runner space for the AAB.
-          rm dermis-release-{arm64-v8a,armeabi-v7a,x86_64}.apk
+          rm dermis-release-{arm64-v8a,armeabi-v7a,x86_64}.apk dermis-release-*.apk.7z
           (cd android && bash gradlew --stop)
           flutter clean
           flutter pub get
@@ -145,13 +148,12 @@ jobs:
               packages:[inputs | split(" ") | {file:.[0],bytes:(.[1]|tonumber),sha256:.[2]}],
               signing:"Android debug key, release mode",device_tested:false,flutter:"3.32.8",
               formatting:"passed",analysis:"passed",flutter_tests:"passed"}' < packages.txt > build-report.json
-      - uses: actions/upload-artifact@v4
+          bash ci/package.sh dermis-release.aab.7z dermis-release.aab build-report.json
+      - uses: actions/upload-artifact@v7
         with:
-          name: dermis-bundle-and-report
+          archive: false
           if-no-files-found: error
-          path: |
-            dermis-release.aab
-            build-report.json
+          path: dermis-release.aab.7z
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

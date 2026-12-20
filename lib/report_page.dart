@@ -42,7 +42,6 @@ class _ReportPageState extends State<ReportPage> {
   @override
   Widget build(BuildContext context) {
     final report = widget.report;
-    final score = report.overall;
     final theme = Theme.of(context);
     final text = theme.textTheme;
     return Scaffold(
@@ -61,29 +60,20 @@ class _ReportPageState extends State<ReportPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Experimental photo consistency',
-                      style: text.titleMedium,
-                    ),
-                    Text(report.scoreText(score), style: text.headlineLarge),
+                    Text('Appearance and sampling', style: text.titleLarge),
                     Text(report.coverage),
-                    if (score != null)
-                      for (final item in score.components.entries) ...[
-                        const SizedBox(height: 14),
-                        Text('${item.key}  ${percent(item.value)}'),
-                        const SizedBox(height: 6),
-                        LinearProgressIndicator(
-                          value: item.value,
-                          semanticsLabel: item.key,
-                        ),
-                      ],
+                    for (final item in report.summary.entries)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text('${item.key}   ${item.value}'),
+                      ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 12),
             const Text(
-              'This index describes image uniformity. It is uncalibrated and cannot grade skin health.',
+              'Averages use eligible regions equally. Counts can overlap. These measurements cannot grade skin health.',
             ),
             const SizedBox(height: 16),
             Text(report.guidance),
@@ -105,7 +95,11 @@ class _ReportPageState extends State<ReportPage> {
                 tilePadding: EdgeInsets.zero,
                 title: Text(zone.label),
                 leading: CircleAvatar(radius: 7, backgroundColor: zone.color),
-                subtitle: Text(report.scoreText(report.scores[zone])),
+                subtitle: Text(
+                  report.readings[zone]?.strong == true
+                      ? 'Good sample'
+                      : 'Limited or unavailable',
+                ),
                 children: [
                   for (final item in report.region(zone).entries)
                     ListTile(
@@ -124,11 +118,11 @@ class _ReportPageState extends State<ReportPage> {
                 subtitle: Text(item.value),
               ),
             const Text(
-              'Experimental model scores below 60% are inconclusive. The models do not contribute to the index. Pixel groups are visual markers only.',
+              'Experimental model scores below 60% are inconclusive. Pixel groups are visual markers only.',
             ),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: const Text('How the index works'),
+              title: const Text('Reading the measurements'),
               children: [
                 for (final note in methodNotes)
                   Padding(

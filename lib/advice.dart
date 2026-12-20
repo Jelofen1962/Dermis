@@ -30,7 +30,10 @@ from a portrait. Ask about missing information that would change advice.
 
 1. Explain the current photo region by region. Rank the user's concerns.
 Respect limited samples, missing values and the uncertainty of the models.
-The index measures image uniformity. Model percentages are uncalibrated.
+Compare visible patterns against boxes and map coverage if supplied. Call
+out missed marks, false matches, low source resolution and sampling gaps.
+Model scores are uncalibrated. Color groups may overlap model candidates.
+Never sum them or infer skin quality from uniformity.
 Dot, pit, pigmentation and under-eye markers are visual patterns only.
 Do not diagnose disease, grade severity or infer skin health from these.
 2. Compare only supplied history in chronological order. Consider lighting,
@@ -53,7 +56,15 @@ professional evaluation. Clearly separate observations from suggestions.
 const maxResponse = 60000;
 
 class AdviceInput {
-  AdviceInput(this.analysis, this.history, this.profile, this.images);
+  AdviceInput(
+    this.analysis,
+    this.history,
+    this.profile,
+    this.images, {
+    this.trace = const {},
+  });
+
+  final Map<String, Object?> trace;
 
   final Analysis analysis;
   final List<Analysis> history;
@@ -68,7 +79,15 @@ class AdviceInput {
     };
 
     return {
-      'analysis.json': encoder.convert(record(analysis)),
+      'analysis.json': encoder.convert({
+        ...record(analysis),
+        'schemaVersion': 2,
+        if (trace.isEmpty)
+          'limitations': [
+            'Saved summary only. Spatial evidence was not retained.',
+          ],
+        ...trace,
+      }),
       if (history.isNotEmpty)
         'history.json': encoder.convert(history.map(record).toList()),
       if (profile.isNotEmpty) 'profile.json': encoder.convert(profile),

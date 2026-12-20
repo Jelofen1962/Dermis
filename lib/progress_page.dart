@@ -7,7 +7,7 @@ import 'history.dart';
 import 'regions.dart';
 
 const _caution =
-    'Use similar lighting, distance and pose. These changes describe photos and can reflect different sample quality or regions. They cannot establish changes in skin health.';
+    'Check exposure, eye distance and pose before comparing. Older scans used different models and sampling rules. These changes describe photos and can reflect different sample quality or regions. They cannot establish changes in skin health.';
 
 String valueText(num? value) {
   if (value == null) return 'Unavailable';
@@ -69,7 +69,9 @@ class _ProgressPageState extends State<ProgressPage> {
     final entries = widget.entries.reversed.toList();
     final items = entries.map((e) => e.analysis!);
     final metrics = metricsFor(items, area);
-    final initial = metrics.contains(indexMetric) ? indexMetric : metrics.first;
+    final initial = metrics.contains('Model spot candidates')
+        ? 'Model spot candidates'
+        : metrics.first;
     final key = metric ?? initial;
     final values = [for (final a in items) a.values[area]?[key]];
     final available = values.whereType<num>().toList();

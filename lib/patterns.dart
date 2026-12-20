@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'grid.dart';
 
 enum PatternKind {
+  spot('Model spot candidates', Color(0xfffc319b)),
   red('Red areas', Color(0xffff677a)),
   dark('Dark spots', Color(0xffffbf48)),
   line('Line-like marks', Color(0xff74e3ff)),
@@ -20,13 +21,91 @@ enum PatternKind {
   final Color color;
 }
 
-typedef Mark = ({PatternKind kind, Rect bounds, int pixels});
+class Mark {
+  const Mark(
+    this.kind,
+    this.bounds, {
+    this.pixels,
+    this.confidence,
+    this.view,
+    this.cell,
+  });
+  final PatternKind kind;
+  final Rect bounds;
+  final int? pixels;
+  final double? confidence;
+  final int? view;
+  final int? cell;
+}
+
+const spotThreshold = .20;
+const overlapLimit = .4;
+
+// Detector boxes are normalized center x, y, width, height, model score and view.
+// Suppress duplicates across all views before assigning to a facial region.
+List<Mark> mergeSpots(List<double> raw, bool Function(int) usable) {
+  final candidates = <Mark>[];
+  if (raw.length % 6 != 0) throw const FormatException();
+  for (var i = 0; i < raw.length; i += 6) {
+    final x = raw[i];
+    final y = raw[i + 1];
+    final w = raw[i + 2];
+    final h = raw[i + 3];
+    final score = raw[i + 4];
+    final view = raw[i + 5];
+    if (!(x >= 0 &&
+        x < 1 &&
+        y >= 0 &&
+        y < 1 &&
+        w > 0 &&
+        w <= 1 &&
+        h > 0 &&
+        h <= 1 &&
+        score >= spotThreshold &&
+        score <= 1 &&
+        view >= 0 &&
+        view <= 4 &&
+        view == view.truncate()))
+      continue;
+    final cell = (y * grid).floor() * grid + (x * grid).floor();
+    if (!usable(cell)) continue;
+    final box = Rect.fromCenter(
+      center: Offset(x, y),
+      width: w,
+      height: h,
+    ).intersect(const Rect.fromLTWH(0, 0, 1, 1));
+    candidates.add(
+      Mark(
+        PatternKind.spot,
+        box,
+        confidence: score,
+        view: view.toInt(),
+        cell: cell,
+      ),
+    );
+  }
+  candidates.sort((a, b) => b.confidence!.compareTo(a.confidence!));
+  final kept = <Mark>[];
+  double area(Rect box) => box.width * box.height;
+  for (final m in candidates) {
+    if (kept.any((k) {
+      final overlap = m.bounds.intersect(k.bounds);
+      if (overlap.isEmpty) return false;
+      final shared = area(overlap);
+      return shared / (area(m.bounds) + area(k.bounds) - shared) >=
+          overlapLimit;
+    }))
+      continue;
+    kept.add(m);
+  }
+  return kept;
+}
 
 // Group only adjacent pixels of the same kind within one measured region.
 List<Mark> groupMarks(Map<int, PatternKind> candidates) {
   final marks = <Mark>[];
-  while (candidates.isNotEmpty) {
-    final seed = candidates.keys.first;
+  for (final seed in candidates.keys.toList()) {
+    if (!candidates.containsKey(seed)) continue;
     var kind = candidates.remove(seed)!;
     final cells = [seed];
     var left = grid - 1;
@@ -62,7 +141,7 @@ List<Mark> groupMarks(Map<int, PatternKind> candidates) {
       }
     }
     final n = cells.length;
-    if (n < (kind == PatternKind.texture ? 9 : 4)) continue;
+    if (n < (kind == PatternKind.texture ? 6 : 4)) continue;
     if ((kind == PatternKind.pigment || kind == PatternKind.circle) && n < 12) {
       continue;
     }
@@ -80,7 +159,7 @@ List<Mark> groupMarks(Map<int, PatternKind> candidates) {
       (right + 1) / grid,
       (bottom + 1) / grid,
     );
-    marks.add((kind: kind, bounds: bounds, pixels: n));
+    marks.add(Mark(kind, bounds, pixels: n, cell: cells[n ~/ 2]));
   }
   return marks;
 }

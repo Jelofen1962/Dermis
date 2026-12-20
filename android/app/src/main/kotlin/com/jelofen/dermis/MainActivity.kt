@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import java.nio.FloatBuffer
+import android.app.ActivityManager
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.pdf.PdfDocument
@@ -31,7 +32,10 @@ import java.io.File
 import kotlin.concurrent.thread
 import kotlin.math.max
 
+private const val GRID = 1024
+
 class MainActivity : FlutterActivity() {
+    private var currentPhoto: Uri? = null
     private var document: ByteArray? = null
     private var share = false
     private var picker = 0
@@ -70,6 +74,30 @@ class MainActivity : FlutterActivity() {
                             })
                         }
                     }
+                    call.method == "forgetPhoto" -> {
+                        currentPhoto = null
+                        result.success(null)
+                    }
+                    call.method == "originalPhoto" -> {
+                        val uri = currentPhoto
+                        if (uri == null) {
+                            result.error("unavailable", null, null)
+                        } else {
+                            pending = result
+                            background(result) {
+                                val ext = when (contentResolver.getType(uri)) {
+                                    "image/jpeg" -> "jpg"
+                                    "image/png" -> "png"
+                                    "image/webp" -> "webp"
+                                    "image/heic" -> "heic"
+                                    "image/heif" -> "heif"
+                                    "image/avif" -> "avif"
+                                    else -> error("unsupported")
+                                }
+                                mapOf("name" to "original.$ext", "data" to readBytes(uri, 20 * 1024 * 1024))
+                            }
+                        }
+                    }
                     call.method == "importAdvice" -> {
                         pick(result, 73, Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             type = "text/plain"
@@ -86,7 +114,7 @@ class MainActivity : FlutterActivity() {
                     }
                     call.method == "classify" -> {
                         val rgb = call.arguments as? ByteArray
-                        if (rgb == null || rgb.size != 512 * 512 * 3) {
+                        if (rgb == null || rgb.size != GRID * GRID * 3) {
                             result.error("input", null, null)
                         } else {
                             pending = result
@@ -133,21 +161,11 @@ class MainActivity : FlutterActivity() {
             return
         }
         when (requestCode) {
-            71 -> background(reply) { analyze(uri) }
-            73 -> background(reply) {
-                val input = checkNotNull(contentResolver.openInputStream(uri))
-                input.use {
-                    val out = ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val n = it.read(buffer)
-                        if (n < 0) break
-                        require(out.size() + n <= 240000)
-                        out.write(buffer, 0, n)
-                    }
-                    out.toByteArray()
-                }
+            71 -> {
+                currentPhoto = uri
+                background(reply) { analyze(uri) }
             }
+            73 -> background(reply) { readBytes(uri, 240000) }
             72 -> background(reply) {
                 val stream = checkNotNull(contentResolver.openOutputStream(uri, "wt"))
                 stream.use { it.write(checkNotNull(bytes)) }
@@ -169,6 +187,21 @@ class MainActivity : FlutterActivity() {
                 }
                 true
             }
+        }
+    }
+
+    private fun readBytes(uri: Uri, limit: Int): ByteArray {
+        return checkNotNull(contentResolver.openInputStream(uri)).use { input ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                require(out.size() + n <= limit)
+                out.write(buffer, 0, n)
+            }
+            require(out.size() > 0)
+            out.toByteArray()
         }
     }
 
@@ -217,7 +250,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun classify(rgb: ByteArray): Map<String, List<Double>> {
-        val source = Mat(512, 512, CvType.CV_8UC3)
+        val source = Mat(GRID, GRID, CvType.CV_8UC3)
         val resized = Mat()
         val count = 384 * 384
         val input = FloatArray(3 * count)
@@ -246,27 +279,96 @@ class MainActivity : FlutterActivity() {
 
     private fun <T> infer(name: String, key: String, input: FloatArray, side: Long,
                           read: (OnnxTensor) -> T): T {
+        return withModel(name) { run(it, key, input, side, read) }
+    }
+
+    private fun <T> run(session: OrtSession, key: String, input: FloatArray, side: Long,
+                        read: (OnnxTensor) -> T): T {
         val env = OrtEnvironment.getEnvironment()
         val shape = longArrayOf(1, 3, side, side)
-        // Stream one network at a time through the private cache.
+        OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape).use { tensor ->
+            session.run(mapOf(key to tensor)).use { output ->
+                return read(output[0] as OnnxTensor)
+            }
+        }
+    }
+
+    private fun <T> withModel(name: String, work: (OrtSession) -> T): T {
         val file = File.createTempFile("dermis", ".onnx", cacheDir)
         try {
             assets.open("flutter_assets/assets/$name.onnx").use { stream ->
                 file.outputStream().use { stream.copyTo(it) }
             }
-            OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape).use { tensor ->
-                OrtSession.SessionOptions().use { options ->
-                    options.setIntraOpNumThreads(2)
-                    env.createSession(file.path, options).use { session ->
-                        session.run(mapOf(key to tensor)).use { output ->
-                            return read(output[0] as OnnxTensor)
-                        }
-                    }
+            OrtSession.SessionOptions().use { options ->
+                options.setIntraOpNumThreads(2)
+                if (name == "segformer") {
+                    options.setCPUArenaAllocator(false)
+                    options.setMemoryPatternOptimization(false)
                 }
+                return OrtEnvironment.getEnvironment().createSession(file.path, options).use(work)
             }
         } finally {
             file.delete()
         }
+    }
+
+    // One session, one crop in memory at a time. Keep positions in the oriented
+    // image frame so overlapping views can be filtered together on the worker.
+    private fun spots(source: Bitmap, bounds: List<Double>): FloatArray = withModel("spots") { session ->
+        val width = source.width
+        val height = source.height
+        val x0 = ((bounds[0] - .08 * bounds[2]) * width).toInt().coerceIn(0, width - 1)
+        val y0 = ((bounds[1] - .15 * bounds[3]) * height).toInt().coerceIn(0, height - 1)
+        val w = ((bounds[0] + 1.08 * bounds[2]) * width).toInt().coerceIn(x0 + 1, width) - x0
+        val h = ((bounds[1] + 1.06 * bounds[3]) * height).toInt().coerceIn(y0 + 1, height) - y0
+        val windows = mutableListOf(Rect(x0, y0, w, h))
+        for (u in 0..1) for (v in 0..1) {
+            windows.add(Rect(x0 + u * (w / 3), y0 + v * (h / 3), w - w / 3, h - h / 3))
+        }
+        val candidates = ArrayList<Float>()
+        val tile = Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(tile)
+        val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        val n = 640 * 640
+        val rgb = IntArray(n)
+        val input = FloatArray(n * 3)
+        try {
+            for ((view, crop) in windows.withIndex()) {
+                val scale = 640f / max(crop.width, crop.height)
+                val dx = (640 - scale * crop.width) / 2
+                val dy = (640 - scale * crop.height) / 2
+                tile.eraseColor(android.graphics.Color.rgb(114, 114, 114))
+                canvas.drawBitmap(source, android.graphics.Rect(crop.x, crop.y,
+                    crop.x + crop.width, crop.y + crop.height),
+                    android.graphics.RectF(dx, dy, 640 - dx, 640 - dy), paint)
+                tile.getPixels(rgb, 0, 640, 0, 0, 640, 640)
+                for (i in rgb.indices) {
+                    input[i] = ((rgb[i] shr 16) and 255) / 255f
+                    input[i+n] = ((rgb[i] shr 8) and 255) / 255f
+                    input[i+2*n] = (rgb[i] and 255) / 255f
+                }
+                run(session, "images", input, 640) { output ->
+                    check(output.info.shape.contentEquals(longArrayOf(1, 5, 8400)))
+                    val data = output.floatBuffer
+                    for (i in 0 until 8400) {
+                        val score = data.get(33600 + i)
+                        if (score < .15f) continue
+                        val x = (data.get(i) - dx) / scale
+                        val y = (data.get(8400+i) - dy) / scale
+                        if (x < 0 || y < 0 || x >= crop.width || y >= crop.height) continue
+                        candidates.add((x + crop.x) / width)
+                        candidates.add((y + crop.y) / height)
+                        candidates.add(data.get(16800+i) / scale / width)
+                        candidates.add(data.get(25200+i) / scale / height)
+                        candidates.add(score)
+                        candidates.add(view.toFloat())
+                    }
+                }
+            }
+        } finally {
+            tile.recycle()
+        }
+        candidates.toFloatArray()
     }
 
     private fun quality(bgr: Mat, faces: Mat): List<Double> {
@@ -301,8 +403,8 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun skinMask(rgb: ByteArray): ByteArray {
-        val count = 512 * 512
+    private fun skinMask(rgb: ByteArray, side: Int): ByteArray {
+        val count = side * side
         val mean = floatArrayOf(.485f, .456f, .406f)
         val std = floatArrayOf(.229f, .224f, .225f)
         val input = FloatArray(3 * count)
@@ -312,42 +414,44 @@ class MainActivity : FlutterActivity() {
                 input[c * count + p] = (value - mean[c]) / std[c]
             }
         }
-        return infer("bisenet", "input", input, 512) { output ->
-            check(output.info.shape.contentEquals(longArrayOf(1, 512, 512)))
+        return infer("segformer", "pixel_values", input, side.toLong()) { output ->
+            check(output.info.shape.contentEquals(longArrayOf(1, 1024, 1024)))
             val labels = output.byteBuffer
-            check(labels.remaining() == count)
-            ByteArray(count) {
+            check(labels.remaining() == GRID * GRID)
+            ByteArray(GRID * GRID) {
                 val label = labels.get().toInt()
                 check(label in 0..18)
-                // BiSeNet separates nose (10) from face skin (1).
-                if (label == 1 || label == 10) 1 else 0
+                // SegFormer separates nose (2) from face skin (1).
+                if (label == 1 || label == 2) label.toByte() else 0
             }
         }
     }
 
     private fun preview(source: Bitmap): ByteArray {
-        val scale = (1536.0 / max(source.width, source.height)).coerceAtMost(1.0)
-        val image = Bitmap.createScaledBitmap(source, max(1, (source.width * scale).toInt()),
-            max(1, (source.height * scale).toInt()), true)
-        try {
-            val stream = ByteArrayOutputStream()
-            check(image.compress(Bitmap.CompressFormat.JPEG, 95, stream))
-            return stream.toByteArray()
-        } finally {
-            if (image !== source) image.recycle()
-        }
+        val stream = ByteArrayOutputStream()
+        check(source.compress(Bitmap.CompressFormat.JPEG, 96, stream))
+        return stream.toByteArray()
     }
 
     private fun analyze(uri: Uri): Map<String, Any> {
+        val started = android.os.SystemClock.elapsedRealtime()
         val engine = detector
+        var originalWidth = 0
+        var originalHeight = 0
         val source = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) {
             decoder, info, _ ->
+            originalWidth = info.size.width
+            originalHeight = info.size.height
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
-            val scale = (3072.0 / max(info.size.width, info.size.height)).coerceAtMost(1.0)
-            decoder.setTargetSize(max(1, (info.size.width * scale).toInt()),
-                max(1, (info.size.height * scale).toInt()))
+            val scale = (3072.0 / max(originalWidth, originalHeight)).coerceAtMost(1.0)
+            decoder.setTargetSize(max(1, (originalWidth * scale).toInt()),
+                max(1, (originalHeight * scale).toInt()))
         }
+        val memory = ActivityManager.MemoryInfo()
+        getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+        val parser = if (android.os.Process.is64Bit() && !memory.lowMemory &&
+            memory.availMem >= 3200L * 1024 * 1024) GRID else 512
         val scale = 640.0 / max(source.width, source.height)
         val bitmap = Bitmap.createScaledBitmap(source, max(1, (source.width * scale).toInt()),
             max(1, (source.height * scale).toInt()), true)
@@ -369,7 +473,7 @@ class MainActivity : FlutterActivity() {
             val points = if (faces.rows() == 1) {
                 (4..13).map { faces.get(0, it)[0] }
             } else emptyList()
-            val pixels = if (points.isEmpty()) ByteArray(0) else ByteArray(512 * 512 * 3)
+            val pixels = if (points.isEmpty()) ByteArray(0) else ByteArray(GRID * GRID * 3)
             var gray = ByteArray(0)
             val mask = if (points.isEmpty()) ByteArray(0) else {
                 val rgb = Mat()
@@ -378,7 +482,7 @@ class MainActivity : FlutterActivity() {
                 try {
                     // Start from the decoded source, never the detector thumbnail.
                     Utils.bitmapToMat(source, rgba)
-                    Imgproc.resize(rgba, small, Size(512.0, 512.0), 0.0, 0.0, Imgproc.INTER_AREA)
+                    Imgproc.resize(rgba, small, Size(GRID.toDouble(), GRID.toDouble()), 0.0, 0.0, Imgproc.INTER_AREA)
                     Imgproc.cvtColor(small, rgb, Imgproc.COLOR_RGBA2RGB)
                     check(rgb.get(0, 0, pixels) == pixels.size)
                     if (max(source.width, source.height) > 640) {
@@ -388,18 +492,35 @@ class MainActivity : FlutterActivity() {
                     }
                     rgba.release()
                     detail.release()
-                    skinMask(pixels)
+                    if (parser == GRID) skinMask(pixels, parser) else {
+                        Imgproc.resize(rgb, small, Size(512.0, 512.0), 0.0, 0.0, Imgproc.INTER_AREA)
+                        val compact = ByteArray(parser * parser * 3)
+                        check(small.get(0, 0, compact) == compact.size)
+                        skinMask(compact, parser)
+                    }
                 } finally {
                     detail.release()
                     small.release()
                     rgb.release()
                 }
             }
+            val detections = if (points.isEmpty()) null else try {
+                spots(source, bounds)
+            } catch (e: Exception) {
+                null // An unavailable detector must not appear as a negative result.
+            }
+            val portrait = preview(source)
             return mapOf(
+                "originalWidth" to originalWidth,
+                "originalHeight" to originalHeight,
+                "parserSide" to parser,
+                "spots" to (detections ?: FloatArray(0)),
+                "detectorAvailable" to (detections != null),
+                "nativeMs" to (android.os.SystemClock.elapsedRealtime() - started),
                 "gray" to gray,
                 "detailWidth" to source.width,
                 "detailHeight" to source.height,
-                "preview" to preview(source),
+                "preview" to portrait,
                 "width" to bitmap.width,
                 "height" to bitmap.height,
                 "points" to points,

@@ -22,17 +22,17 @@ def example(i):
 
 
 class Benchmark(unittest.TestCase):
-    def test_bisenet_skin_and_nose_only(self):
+    def test_segformer_skin_and_nose_only(self):
         engine = Mock()
-        labels = np.zeros((1, 512, 512), np.uint8)
+        labels = np.zeros((1, 1024, 1024), np.uint8)
         labels[0, 0, :19] = np.arange(19)
         engine.run.return_value = [labels]
-        image = np.zeros((512, 512, 3), np.uint8)
+        image = np.zeros((1024, 1024, 3), np.uint8)
         image[0, 0] = [255, 0, 128]
         mask = skin_mask(engine, image)
-        self.assertEqual(np.flatnonzero(mask).tolist(), [1, 10])
-        tensor = engine.run.call_args.args[1]["input"]
-        self.assertEqual(tensor.shape, (1, 3, 512, 512))
+        self.assertEqual(np.flatnonzero(mask).tolist(), [1, 2])
+        tensor = engine.run.call_args.args[1]["pixel_values"]
+        self.assertEqual(tensor.shape, (1, 3, 1024, 1024))
         np.testing.assert_allclose(tensor[0, :, 0, 0],
                                    [(1-.485)/.229, -.456/.224, (128/255-.406)/.225], atol=1e-6)
         labels[0, 0, 0] = 19

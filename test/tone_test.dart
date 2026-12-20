@@ -27,8 +27,8 @@ void main() {
           photo.rgb.setAll(i * 3, color.map((v) => v - 21));
         }
       }
-      input.gray[150 * 2048 + 200] = base - 25;
-      final pit = 180 * 2048 + 240;
+      input.gray[75 * 2048 + 100] = base - 25;
+      final pit = 90 * 2048 + 120;
       for (var y = -2; y <= 2; y++) {
         for (var x = -2; x <= 2; x++) {
           input.gray[pit + y * 2048 + x] = base - 20;

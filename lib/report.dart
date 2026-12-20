@@ -9,8 +9,8 @@ const detailNote =
 const methodNotes = [
   detailNote,
   'Tone consistency is the share of samples within 6 L* of nearby skin. Low red contrast counts samples at most 6 a* above nearby skin. Texture regularity counts uniform local binary patterns.',
-  'Each region index is the average of these three percentages. The photo index weights qualifying regions equally and requires at least three. A high value describes a more uniform image, not healthier skin.',
-  'Good samples need at least 80% usable skin, 100 complete neighborhoods and local comparisons, focus of 100 or more and brightness from 65 to 195. Sample quality is a heuristic, not a probability.',
+  'Review local contrast, texture, pigmentation and sample quality separately. Model candidates may overlap color groups. Never add the counts or interpret them as a skin grade.',
+  'Good samples need 35% region coverage, under 35% shadow, at least 80% usable parsed skin, 100 complete neighborhoods and local comparisons, focus of 100 or more and brightness from 65 to 195. Sample quality is a heuristic, not a probability.',
   'Lighting, focus, makeup, compression and camera processing affect these uncalibrated results. Compare areas within this photo only. No diagnosis or pore measurement is provided.',
 ];
 
@@ -66,7 +66,13 @@ class Consistency {
 }
 
 class PhotoReport {
-  PhotoReport(this.time, this.readings, this.guidance, this.outputs) {
+  PhotoReport(
+    this.time,
+    this.readings,
+    this.guidance,
+    this.outputs, {
+    this.scan = const {},
+  }) {
     for (final entry in readings.entries) {
       final score = Consistency.forRegion(entry.value);
       if (score != null) scores[entry.key] = score;
@@ -74,6 +80,7 @@ class PhotoReport {
     overall = Consistency.overall(scores.values);
   }
 
+  final Map<String, Object?> scan;
   final DateTime time;
   final Map<Zone, Reading> readings;
   final String guidance;
@@ -84,10 +91,33 @@ class PhotoReport {
   String get date => time.toLocal().toString().substring(0, 16);
 
   String get coverage =>
-      '${readings.length} of 5 measured  /  ${scores.length} eligible for scoring';
+      '${readings.length} of 5 measured  /  ${scores.length} with strong samples';
 
-  String scoreText(Consistency? score) =>
-      score == null ? 'Withheld' : '${number(100 * score.index)} / 100';
+  Map<String, String> get summary {
+    final values = readings.values;
+    String mean(double Function(Reading) value) =>
+        number(values.map(value).reduce((a, b) => a + b) / values.length);
+    final pigment = values
+        .map((r) => r.details.pigment)
+        .whereType<double>()
+        .toList();
+    return {
+      'Model spot candidates': values.any((r) => r.detectorAvailable)
+          ? values
+                .expand((r) => r.marks)
+                .where((m) => m.kind == PatternKind.spot)
+                .length
+                .toString()
+          : 'Unavailable',
+      'Red and dark groups per 10k usable pixels': mean((r) => r.density),
+      'Local tone variation (L*)': mean((r) => r.variation),
+      'Pigmentation-like area': pigment.isEmpty
+          ? 'Withheld'
+          : percent(pigment.reduce((a, b) => a + b) / pigment.length),
+      'Surface contrast (L*)': mean((r) => r.roughness),
+      'Usable parsed skin': '${mean((r) => 100 * r.coverage)}%',
+    };
+  }
 
   Map<String, String> get predictions => readings.length < 3
       ? {'Whole-photo patterns': 'Requires three measured regions'}
@@ -97,15 +127,6 @@ class PhotoReport {
     final lines = <String>[];
     if (overall == null) {
       lines.add('Retake in even light and hold the camera steady.');
-    } else {
-      final ranked = scores.entries.toList()
-        ..sort((a, b) => a.value.index.compareTo(b.value.index));
-      if (ranked.last.value.index - ranked.first.value.index >= .01) {
-        final low = ranked.first;
-        lines.add(
-          'Lowest consistency in this photo: ${low.key.label} (${scoreText(low.value)}).',
-        );
-      }
     }
     final left = readings[Zone.left];
     final right = readings[Zone.right];
@@ -125,7 +146,7 @@ class PhotoReport {
     final pigment = r.details.pigment;
     final marks = [
       for (final kind in PatternKind.values)
-        if (r.details.available(kind))
+        if (r.available(kind))
           '${kind.label} ${r.marks.where((mark) => mark.kind == kind).length}',
     ];
     return {
@@ -134,6 +155,7 @@ class PhotoReport {
       if (score != null)
         'Tone / low red / texture':
             '${percent(score.tone)} / ${percent(score.red)} / ${percent(score.texture)}',
+      'Red and dark groups per 10k': number(r.density),
       'Color L* / a* / b*': '${number(c.l)} / ${number(c.a)} / ${number(c.b)}',
       'Spread / tone variation':
           '${number(r.spread)} / ${number(r.variation)} L*',
