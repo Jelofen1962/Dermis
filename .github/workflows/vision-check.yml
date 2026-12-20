@@ -8,21 +8,10 @@ jobs:
   contracts:
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: |
-          which 7z
-          pip install onnxruntime==1.20.1 numpy==1.26.4
-          python - <<'PY'
-          import hashlib,urllib.request as u,onnxruntime as ort,numpy as np
-          for repo,file,sha in [
-            ('mufasabrownie/glowlytics-skin-models','acne_detector.onnx','de7b25f3d1e2af69ee18f2b55cb6d93edf3c8dd29662a1c64cf8d903c3fa8526'),
-            ('Xenova/face-parsing','onnx/model.onnx','6d4e67af60ff78184745ebf74cc15163c0adc27d45cdeba31e3a03d1096fb8c3')]:
-              with u.urlopen(f'https://huggingface.co/{repo}/resolve/main/{file}',timeout=180) as r:
-                  b=r.read()
-              print(repo, len(b),hashlib.sha256(b).hexdigest())
-              assert hashlib.sha256(b).hexdigest()==sha
-              m=ort.InferenceSession(b,providers=['CPUExecutionProvider'])
-              print([(i.name,i.shape) for i in m.get_inputs()+m.get_outputs()],str(m.get_modelmeta().custom_metadata_map)[:700])
-              i,=m.get_inputs()
-              s=i.shape[2] if isinstance(i.shape[2],int) else 1024
-              print([o.shape for o in m.run(None,{i.name:np.zeros((1,3,s,s),np.float32)})])
-          PY
+          pip install onnx==1.17.0 onnxruntime==1.20.1 numpy==1.26.4 opencv-python-headless==4.11.0.86
+          cd ci
+          python -c "import inspect_model as m; m.detector(); a,b,_=m.acquire(); m.compare(a,b)"

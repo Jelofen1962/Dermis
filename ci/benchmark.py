@@ -185,9 +185,9 @@ def public_crop(image, faces, row):
 
 
 def skin_mask(skin, rgb):
-    labels, = skin.run(["labels"], {"input": inspect_model.pixels(rgb)})
-    if labels.shape != (1, 512, 512) or labels.max() >= 19:
-        raise ValueError("Invalid BiSeNet labels")
+    labels, = skin.run(["labels"], {"pixel_values": inspect_model.pixels(rgb)})
+    if labels.shape != (1, 1024, 1024) or labels.max() >= 19:
+        raise ValueError("Invalid SegFormer labels")
     return np.isin(labels[0], inspect_model.CONTRACT["skin_labels"])
 
 
@@ -228,7 +228,7 @@ def prepare(root, records):
             continue
         gray = cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY)
         gray = cv2.resize(gray, (160, 160), interpolation=cv2.INTER_AREA)
-        thumb = cv2.resize(rgb, (512, 512), interpolation=cv2.INTER_AREA)
+        thumb = cv2.resize(rgb, (1024, 1024), interpolation=cv2.INTER_AREA)
         bounds = [x/size[0], y/size[1], a/size[0], b/size[1]]
         mask = skin_mask(skin, thumb)
         folder = root / str(index)
@@ -251,7 +251,7 @@ def prepare(root, records):
         row["accepted"] = result["regions"] > 0
         row["outputs"] = result["patterns"]
         if result["regions"] >= 3:
-            thumb = np.fromfile(folder / "rgb", np.uint8).reshape(512, 512, 3)
+            thumb = np.fromfile(folder / "rgb", np.uint8).reshape(1024, 1024, 3)
             x = cv2.resize(thumb, (384, 384)).transpose(2, 0, 1)[None].astype(np.float32)/127.5-1
             for key, model in models.items():
                 logits = model.run(None, {"pixels": x})[0][0]

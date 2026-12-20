@@ -36,9 +36,10 @@ if __name__ == "__main__":
         review.verify(z, manifest)
         mask_sha = hashlib.sha256(z.read(skin.NAME)).hexdigest()
         terms = z.read(skin.LICENSE)
-        if (manifest["version"] != 5 or manifest["segmentation"] != skin.CONTRACT
+        if (manifest["version"] != 6 or manifest["detector"] != skin.DETECTOR
+                or hashlib.sha256(z.read(skin.SPOTS)).hexdigest() != skin.DETECTOR["weights_sha256"] or manifest["segmentation"] != skin.CONTRACT
                 or hashlib.sha256(terms).hexdigest() != manifest["segmentation_license_sha256"]
-                or not terms.startswith(skin.NOTICE + b"MIT License")
+                or terms != skin.NOTICE
                 or mask_sha != manifest["segmentation_sha256"] or manifest["revision"] != REV
                 or manifest["sha256"] != digest or hashlib.sha256(data).hexdigest() != digest
                 or manifest["input"] != [1, 3, 640, 640] or manifest["validated"] is not True
@@ -46,5 +47,5 @@ if __name__ == "__main__":
             raise ValueError("Incompatible model bundle")
         dest = Path("assets")
         dest.mkdir(exist_ok=True)
-        for name in ("acne.onnx", "wrinkles.onnx", review.NOTICE, skin.NAME, skin.LICENSE, "yunet.onnx", "LICENSE", "manifest.json"):
+        for name in ("acne.onnx", "wrinkles.onnx", review.NOTICE, skin.NAME, skin.SPOTS, skin.LICENSE, "yunet.onnx", "LICENSE", "manifest.json"):
             (dest / name).write_bytes(z.read(name))
