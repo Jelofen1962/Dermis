@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import 'patterns.dart';
+
 enum Zone {
   forehead('Forehead', Color(0xff139e95)),
   left('Left cheek', Color(0xffde6453)),
@@ -119,7 +121,9 @@ class SkinMap {
 }
 
 class SkinOverlay extends CustomPainter {
-  SkinOverlay(this.map, this.selected);
+  SkinOverlay(this.map, this.selected, this.marks);
+
+  final List<Mark>? marks;
 
   final SkinMap map;
   final Zone? selected;
@@ -136,6 +140,24 @@ class SkinOverlay extends CustomPainter {
       (size.height - map.size.height * scale) / 2,
     );
     canvas.scale(scale);
+    if (marks != null) {
+      final pen = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2 / scale;
+      for (final mark in marks!) {
+        final box = mark.bounds;
+        final rect = Rect.fromLTRB(
+          box.left * map.size.width,
+          box.top * map.size.height,
+          box.right * map.size.width,
+          box.bottom * map.size.height,
+        ).inflate(3 / scale);
+        canvas.drawOval(rect.inflate(1 / scale), pen..color = Colors.black87);
+        canvas.drawOval(rect, pen..color = mark.kind.color);
+      }
+      canvas.restore();
+      return;
+    }
     for (final entry in map.paths.entries) {
       if (selected != null && selected != entry.key) continue;
       final paint = Paint()..color = entry.key.color.withAlpha(145);
@@ -146,5 +168,5 @@ class SkinOverlay extends CustomPainter {
 
   @override
   bool shouldRepaint(SkinOverlay old) =>
-      map != old.map || selected != old.selected;
+      map != old.map || selected != old.selected || marks != old.marks;
 }

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'patterns.dart';
 import 'regions.dart';
 
 typedef Sample = ({double l, double a, double b});
@@ -28,6 +29,7 @@ Sample lab(int red, int green, int blue) {
 class Reading {
   const Reading({
     required this.color,
+    required this.marks,
     required this.spread,
     required this.variation,
     required this.texture,
@@ -40,6 +42,7 @@ class Reading {
   });
 
   final Sample color;
+  final List<Mark> marks;
   final double spread;
   final double variation;
   final double texture;
@@ -94,6 +97,7 @@ Map<Zone, Reading> measure(Photo photo) {
     final pixels = indices[zone.index];
     final area = photo.areas[zone.index];
     if (area <= 0 || pixels.length < 100) continue;
+    final candidates = <int, PatternKind>{};
     var shine = 0;
     var shadow = 0;
     var l = 0.0;
@@ -107,6 +111,7 @@ Map<Zone, Reading> measure(Photo photo) {
       } else if (s.l > 96 ||
           (s.l > median + 15 && s.a.abs() + s.b.abs() < 18)) {
         shine++;
+        candidates[i] = PatternKind.shine;
       } else {
         valid.add(i);
         l += s.l;
@@ -130,6 +135,7 @@ Map<Zone, Reading> measure(Photo photo) {
       final s = samples[i]!;
       // Subtract local illumination, never mixing regions or excluded pixels.
       var sum = 0.0;
+      var redness = 0.0;
       var neighbors = 0;
       final x = i % 256;
       final y = i ~/ 256;
@@ -138,6 +144,7 @@ Map<Zone, Reading> measure(Photo photo) {
           final j = row * 256 + col;
           if (photo.zones[j] != zone.index + 1 || samples[j] == null) continue;
           sum += samples[j]!.l;
+          redness += samples[j]!.a;
           neighbors++;
         }
       }
@@ -167,12 +174,20 @@ Map<Zone, Reading> measure(Photo photo) {
       changes &= changes - 1;
       changes &= changes - 1;
       if (changes != 0) texture++;
+      if (s.a - redness / neighbors > 6) {
+        candidates[i] = PatternKind.red;
+      } else if (delta < -6) {
+        candidates[i] = PatternKind.dark;
+      } else if (changes != 0 && gradient / 8 > 3) {
+        candidates[i] = PatternKind.texture;
+      }
       roughness += gradient / 8;
       centers++;
     }
     if (centers < 40) continue;
     result[zone] = Reading(
       color: color,
+      marks: groupMarks(candidates),
       spread: math.sqrt(spread / n),
       variation: math.sqrt(residual / n),
       texture: texture / centers,

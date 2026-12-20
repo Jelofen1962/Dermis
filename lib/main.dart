@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 
 import 'appearance.dart';
 import 'appearance_panel.dart';
+import 'classifiers.dart';
+import 'patterns.dart';
 import 'regions.dart';
 
 void main() => runApp(const Dermis());
@@ -58,6 +60,32 @@ class _PhotoPageState extends State<PhotoPage> {
   Map<Zone, Reading> readings = {};
   Zone? selected;
   bool original = false;
+  PatternKind? pattern;
+  Map<String, List<double>> outputs = {};
+
+  List<Mark> matching(PatternKind kind) => [
+    for (final entry in readings.entries)
+      if (selected == null || selected == entry.key)
+        for (final mark in entry.value.marks)
+          if (mark.kind == kind) mark,
+  ];
+
+  Future<Map<String, List<double>>> classify(Uint8List rgb) async {
+    try {
+      final raw = await channel.invokeMapMethod<String, dynamic>(
+        'classify',
+        rgb,
+      );
+      if (raw == null) return {};
+      return {
+        for (final entry in raw.entries)
+          entry.key: (entry.value as List).cast<double>(),
+      };
+    } on PlatformException {
+      return {};
+    }
+  }
+
   bool singleFace = false;
   String message = 'Check framing, light and focus.';
   bool busy = false;
@@ -87,6 +115,12 @@ class _PhotoPageState extends State<PhotoPage> {
             ))
           : <Zone, Reading>{};
       if (!mounted) return;
+      final scores = measured.length >= 3
+          ? await classify(result['rgb'] as Uint8List)
+          : <String, List<double>>{};
+      if (!mounted) return;
+      outputs = scores;
+      pattern = null;
       readings = measured;
       skin = map;
       preview = result['preview'] as Uint8List;
@@ -98,6 +132,8 @@ class _PhotoPageState extends State<PhotoPage> {
       preview = null;
       skin = null;
       readings = {};
+      outputs = {};
+      pattern = null;
       singleFace = false;
       message = 'Could not check this photo. Try another image.';
     } finally {
@@ -128,7 +164,11 @@ class _PhotoPageState extends State<PhotoPage> {
                     : CustomPaint(
                         foregroundPainter: skin == null || original
                             ? null
-                            : SkinOverlay(skin!, selected),
+                            : SkinOverlay(
+                                skin!,
+                                selected,
+                                pattern == null ? null : matching(pattern!),
+                              ),
                         child: Image.memory(preview!, fit: BoxFit.contain),
                       ),
               ),
@@ -137,7 +177,7 @@ class _PhotoPageState extends State<PhotoPage> {
           if (skin != null) ...[
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Show skin regions'),
+              title: const Text('Show overlay'),
               value: !original,
               onChanged: (value) => setState(() => original = !value),
             ),
@@ -163,6 +203,34 @@ class _PhotoPageState extends State<PhotoPage> {
                 ],
               ),
               const Text('Estimates only. Left and right follow the photo.'),
+              if (readings.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Local patterns',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Region colors'),
+                      selected: pattern == null,
+                      onSelected: (_) => setState(() => pattern = null),
+                    ),
+                    for (final kind in PatternKind.values)
+                      ChoiceChip(
+                        label: Text('${kind.label} (${matching(kind).length})'),
+                        selected: pattern == kind,
+                        onSelected: (active) => setState(() {
+                          pattern = active ? kind : null;
+                        }),
+                      ),
+                  ],
+                ),
+                const Text(
+                  'Circles mark groups of similar pixels in measured skin. Counts depend on lighting and image detail. A zero means no matching groups were found.',
+                ),
+              ],
             ],
           ] else if (singleFace)
             const Text('Try a clear front-facing photo for the skin map.'),
@@ -185,11 +253,17 @@ class _PhotoPageState extends State<PhotoPage> {
                       preview = null;
                       skin = null;
                       readings = {};
+                      outputs = {};
+                      pattern = null;
                       singleFace = false;
                       message = 'Check framing, light and focus.';
                     }),
               child: const Text('Clear photo'),
             ),
+          if (readings.length >= 3)
+            ClassifierPanel(outputs)
+          else if (readings.isNotEmpty)
+            const Text('Whole-photo results need three usable regions.'),
           if (skin != null)
             AppearancePanel(readings, original ? null : selected),
           const SizedBox(height: 12),

@@ -44,3 +44,28 @@ and at least 55% usable area. Sample quality is a heuristic based on
 exposure, focus, neighborhood count and usable coverage. These thresholds
 are uncalibrated. White balance, light, makeup, resolution and device image
 processing affect results. Do not infer melanin, oil production or disease.
+
+## Experimental photo patterns
+
+After quality checks, at least three measured regions enable the whole-photo
+classifiers. They take the same sRGB thumbnail as the mask, resized bilinearly
+to 224 × 224 and scaled to [-1, 1]. Both run sequentially offline. Only
+temporary model weights pass through private cache. A runtime failure leaves
+measurements available and labels the classifier outputs unavailable.
+
+The MIT-licensed imfarzanansari Skintelligent checkpoints are pinned in
+ci/review.py. Both are converted on GitHub Actions to dynamically quantized
+ONNX. The five blemish outputs correspond in order to checkpoint labels
+level -1 through level 3. No sixth class exists in these weights. The two
+wrinkle outputs correspond to non-wrinkle and wrinkle. The top softmax score
+is displayed from 60% upward. This cutoff is heuristic and scores are
+uncalibrated. Synthetic parity checks verify export fidelity only. Neither
+model has been validated by Dermis on a representative portrait dataset.
+
+Use Local patterns to circle nearby groups of similar pixels in the five
+regions. The circles are independent of classifier output. They use local
+CIELAB contrast, irregular texture and elongated dark group shapes. Groups
+smaller than four pixels (nine for texture) are suppressed. These estimates
+can reflect shadows, hair or makeup. A dark spot is not evidence of a lesion,
+scar or pore. Lines need not be wrinkles. No under-eye, pore, scar or disease
+classification is provided. No training or fine-tuning is performed.

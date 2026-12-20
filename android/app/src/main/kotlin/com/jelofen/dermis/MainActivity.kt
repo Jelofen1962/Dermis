@@ -1,5 +1,9 @@
 package com.jelofen.dermis
 
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import java.nio.FloatBuffer
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -41,8 +45,17 @@ class MainActivity : FlutterActivity() {
         MethodChannel(engine.dartExecutor.binaryMessenger, "dermis/photo")
             .setMethodCallHandler { call, result ->
                 when {
-                    call.method != "choose" -> result.notImplemented()
                     pending != null -> result.error("busy", null, null)
+                    call.method == "classify" -> {
+                        val rgb = call.arguments as? ByteArray
+                        if (rgb == null || rgb.size != 256 * 256 * 3) {
+                            result.error("input", null, null)
+                        } else {
+                            pending = result
+                            background(result) { classify(rgb) }
+                        }
+                    }
+                    call.method != "choose" -> result.notImplemented()
                     else -> {
                         pending = result
                         try {
@@ -69,8 +82,12 @@ class MainActivity : FlutterActivity() {
             reply.success(null)
             return
         }
+        background(reply) { analyze(uri) }
+    }
+
+    private fun background(reply: MethodChannel.Result, work: () -> Any) {
         thread {
-            val outcome = runCatching { analyze(uri) }
+            val outcome = runCatching(work)
             runOnUiThread {
                 pending = null
                 if (!isDestroyed) outcome.fold(
@@ -79,6 +96,54 @@ class MainActivity : FlutterActivity() {
                 )
             }
         }
+    }
+
+    private fun classify(rgb: ByteArray): Map<String, List<Double>> {
+        val source = Mat(256, 256, CvType.CV_8UC3)
+        val resized = Mat()
+        val count = 224 * 224
+        val input = FloatArray(3 * count)
+        try {
+            source.put(0, 0, rgb)
+            Imgproc.resize(source, resized, Size(224.0, 224.0), 0.0, 0.0, Imgproc.INTER_LINEAR)
+            val bytes = ByteArray(input.size)
+            check(resized.get(0, 0, bytes) == bytes.size)
+            for (p in 0 until count) {
+                for (c in 0..2) {
+                    input[c * count + p] = (bytes[p * 3 + c].toInt() and 255) / 127.5f - 1f
+                }
+            }
+        } finally {
+            source.release()
+            resized.release()
+        }
+        val env = OrtEnvironment.getEnvironment()
+        val shape = longArrayOf(1, 3, 224, 224)
+        val scores = mutableMapOf<String, List<Double>>()
+        OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape).use { tensor ->
+            OrtSession.SessionOptions().use { options ->
+                options.setIntraOpNumThreads(2)
+                for ((name, classes) in mapOf("acne" to 5, "wrinkles" to 2)) {
+                    // Stream through private cache to avoid a second full Java heap copy.
+                    val file = File.createTempFile("dermis", ".onnx", cacheDir)
+                    try {
+                        assets.open("flutter_assets/assets/$name.onnx").use { stream ->
+                            file.outputStream().use { stream.copyTo(it) }
+                        }
+                        env.createSession(file.path, options).use { session ->
+                            session.run(mapOf("pixels" to tensor)).use { output ->
+                                val values = (output[0].value as Array<*>).single() as FloatArray
+                                check(values.size == classes && values.all { it.isFinite() })
+                                scores[name] = values.map { it.toDouble() }
+                            }
+                        }
+                    } finally {
+                        file.delete()
+                    }
+                }
+            }
+        }
+        return scores
     }
 
     private fun quality(bgr: Mat, faces: Mat): List<Double> {
