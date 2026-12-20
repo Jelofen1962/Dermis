@@ -33,6 +33,33 @@ def read(url):
         return response.read()
 
 
+def share_weights(path):
+    # The exporter aliases reused transposed weights through Identity nodes.
+    # ORT quantizes only direct initializer inputs. Resolve these aliases first
+    # so both resolutions use the same quantized matrices.
+    import onnx
+
+    model = onnx.load(path)
+    graph = model.graph
+    weights = {v.name for v in graph.initializer}
+    outputs = {v.name for v in graph.output}
+    aliases = {}
+    keep = []
+    for node in graph.node:
+        for i, key in enumerate(node.input):
+            if key in aliases:
+                node.input[i] = aliases[key]
+        if (node.op_type == "Identity" and node.input[0] in weights
+                and node.output[0] not in outputs):
+            aliases[node.output[0]] = node.input[0]
+        else:
+            keep.append(node)
+    print("Shared weight aliases", len(aliases), flush=True)
+    del graph.node[:]
+    graph.node.extend(keep)
+    onnx.save(model, path)
+
+
 def export(name):
     import numpy as np
     import torch
@@ -89,8 +116,12 @@ def export(name):
     with torch.inference_mode():
         torch.onnx.export(model, (dummy,), original, opset_version=17,
                           input_names=["pixels"], output_names=["logits"])
+    share_weights(original)
     quantize_dynamic(original, path, op_types_to_quantize=["MatMul", "Gemm"],
                      weight_type=QuantType.QUInt8)
+    print("Classifier bytes", name, Path(path).stat().st_size, flush=True)
+    if Path(path).stat().st_size > 110_000_000:
+        raise ValueError("Unexpected duplicate or unquantized classifier weights")
     session = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
     inp, = session.get_inputs()
     out, = session.get_outputs()
@@ -122,7 +153,8 @@ def export(name):
 def verify(z, manifest):
     for name in MODELS:
         entry = manifest["classifiers"][name]
-        if (any(entry[k] != v for k, v in contract(name).items())
+        if (z.getinfo(name + ".onnx").file_size > 110_000_000
+                or any(entry[k] != v for k, v in contract(name).items())
                 or entry["sha256"] != digest(z.read(name + ".onnx"))
                 or not 0 <= entry["max_probability_error"] <= .05):
             raise ValueError("Unverified classifier")
