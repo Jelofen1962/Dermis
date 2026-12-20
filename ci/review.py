@@ -36,6 +36,7 @@ def read(url):
 def export(name):
     import numpy as np
     import torch
+    from onnx import TensorProto
     import onnxruntime as ort
     from onnxruntime.quantization import quantize_dynamic, QuantType
     from transformers import ViTForImageClassification
@@ -88,7 +89,10 @@ def export(name):
         torch.onnx.export(model, (dummy,), original, opset_version=17,
                           input_names=["pixels"], output_names=["logits"])
     quantize_dynamic(original, path, op_types_to_quantize=["MatMul", "Gemm"],
-                     weight_type=QuantType.QUInt8)
+                     weight_type=QuantType.QUInt8,
+                     # ORT splits the FP32 classifier heads into MatMul and Add
+                     # after shape inference, leaving their intermediate untyped.
+                     extra_options={"DefaultTensorType": TensorProto.FLOAT})
     session = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
     inp, = session.get_inputs()
     out, = session.get_outputs()
