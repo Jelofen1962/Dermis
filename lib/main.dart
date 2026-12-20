@@ -209,6 +209,7 @@ class _PhotoPageState extends State<PhotoPage> {
             'Portrait check',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
+          const Text('Private research and evaluation only.'),
           const SizedBox(height: 20),
           ClipRRect(
             borderRadius: BorderRadius.circular(24),

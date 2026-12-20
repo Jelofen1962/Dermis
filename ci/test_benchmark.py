@@ -1,6 +1,9 @@
 import unittest
+from unittest.mock import Mock
 
-from benchmark import check_records, metrics, summarize
+import numpy as np
+
+from benchmark import check_records, metrics, skin_mask, summarize
 
 
 def reference(i):
@@ -19,6 +22,23 @@ def example(i):
 
 
 class Benchmark(unittest.TestCase):
+    def test_bisenet_skin_and_nose_only(self):
+        engine = Mock()
+        labels = np.zeros((1, 512, 512), np.uint8)
+        labels[0, 0, :19] = np.arange(19)
+        engine.run.return_value = [labels]
+        image = np.zeros((512, 512, 3), np.uint8)
+        image[0, 0] = [255, 0, 128]
+        mask = skin_mask(engine, image)
+        self.assertEqual(np.flatnonzero(mask).tolist(), [1, 10])
+        tensor = engine.run.call_args.args[1]["input"]
+        self.assertEqual(tensor.shape, (1, 3, 512, 512))
+        np.testing.assert_allclose(tensor[0, :, 0, 0],
+                                   [(1-.485)/.229, -.456/.224, (128/255-.406)/.225], atol=1e-6)
+        labels[0, 0, 0] = 19
+        with self.assertRaises(ValueError):
+            skin_mask(engine, image)
+
     def test_isolation_and_coverage(self):
         rows = [example(i) for i in range(400)]
         check_records([reference(i) for i in range(400)])

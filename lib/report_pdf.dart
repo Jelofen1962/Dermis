@@ -12,7 +12,7 @@ Future<Uint8List> createPdf(PhotoReport report, String manifest) async {
   final classifiers = meta['classifiers'];
   final versions = {
     'YuNet': meta['revision'],
-    'MediaPipe Selfie Multiclass': meta['segmentation']['revision'],
+    'BiSeNet ResNet34 v2': meta['segmentation']['revision'],
     'Skintelligent Acne': classifiers['acne']['revision'],
     'Skintelligent Wrinkles': classifiers['wrinkles']['revision'],
   };

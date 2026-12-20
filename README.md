@@ -11,10 +11,16 @@ All to restore the map, or switch off the overlay to view the original.
 Left and right refer to the displayed image. Clear photo removes the current
 preview and map. No photos or region measurements are saved by Dermis.
 
-YuNet supplies the eye, nose and mouth landmarks. Google MediaPipe Selfie Multiclass v1
-(Apache 2.0) provides the face-skin class. Dermis intersects its mask with
-five landmark-relative regions. The model stays in its original TFLite format.
-The bundle carries both licenses and the model card revision. Eye, brow and lip margins are approximate.
+This build is for **private, non-commercial research and evaluation**.
+The [BiSeNet ResNet34 v2 release](https://github.com/yakhyo/face-parsing/releases/tag/weights)
+uses [CelebAMask-HQ](https://github.com/switchablenorms/CelebAMask-HQ),
+a non-commercial research dataset. The bundle includes the upstream code
+license and a research notice. Recheck permissions before distribution.
+
+YuNet supplies the eye, nose and mouth landmarks. BiSeNet assigns one of
+19 labels to each pixel. Dermis intersects skin (1) and nose (10) with
+five landmark-relative regions, excluding other labels such as glasses,
+hair, brows, eyes and lips. Boundaries remain approximate.
 The mask can miss skin or include hair, makeup or background, especially
 with occlusion, unusual lighting or head rotation. These are visual guides
 only. No skin health or disease classification is performed.
@@ -28,11 +34,11 @@ build signed by another runner can fail.
 
 Select a region or expand its row below the photo. The app measures the
 512 × 512 sRGB image sampled directly from the decoded photo, in a Dart
-worker isolate. MediaPipe runs twice at its native 256 × 256 input size.
-The second view is a mirrored crop centered on the detected face. Each
-view contributes its face-skin score minus the strongest competing score.
-The app restores these margins to the measurement grid, undoes the mirror
-and keeps pixels with a positive combined margin. The 640-pixel detector
+worker isolate. BiSeNet takes the same 512 × 512 RGB image, normalized
+by channel using the upstream means and standard deviations. The export
+verifies the source SHA-256, adds a per-pixel argmax and byte cast, and
+checks the compact labels against the original ONNX predictions.
+The 640-pixel detector
 view stays separate. Zoom uses a preview up to 1536 pixels on the long side.
 Color is mean CIELAB under D65. Relative redness subtracts the mean a*
 of eligible regions. Cheek difference is CIE76 on the two mean colors.

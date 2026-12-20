@@ -34,11 +34,12 @@ if __name__ == "__main__":
         manifest = json.loads(z.read("manifest.json"))
         data = z.read("yunet.onnx")
         review.verify(z, manifest)
-        skin.check(z.read(skin.NAME))
+        mask_sha = hashlib.sha256(z.read(skin.NAME)).hexdigest()
         terms = z.read(skin.LICENSE)
-        if (manifest["version"] != 4 or manifest["segmentation"] != skin.CONTRACT
+        if (manifest["version"] != 5 or manifest["segmentation"] != skin.CONTRACT
                 or hashlib.sha256(terms).hexdigest() != manifest["segmentation_license_sha256"]
-                or b"Version 2.0, January 2004" not in terms or manifest["revision"] != REV
+                or not terms.startswith(skin.NOTICE + b"MIT License")
+                or mask_sha != manifest["segmentation_sha256"] or manifest["revision"] != REV
                 or manifest["sha256"] != digest or hashlib.sha256(data).hexdigest() != digest
                 or manifest["input"] != [1, 3, 640, 640] or manifest["validated"] is not True
                 or z.read("LICENSE") != license_text):

@@ -13,7 +13,6 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 from PIL import Image, ImageOps
-from tflite_runtime.interpreter import Interpreter
 
 import inspect_model
 from review import MODELS
@@ -185,30 +184,17 @@ def public_crop(image, faces, row):
     return image.crop((left, top, left + side, top + side))
 
 
-def skin_mask(skin, rgb, bounds):
-    def margin(view):
-        thumb = cv2.resize(view, (256, 256), interpolation=cv2.INTER_AREA)
-        skin.set_tensor(skin.get_input_details()[0]["index"], thumb[None].astype(np.float32)/127.5-1)
-        skin.invoke()
-        scores = skin.get_tensor(skin.get_output_details()[0]["index"])[0]
-        other = np.delete(scores, 3, axis=2).max(axis=2)
-        return cv2.resize(scores[:, :, 3] - other, (view.shape[1], view.shape[0]))
-
-    x, y, w, h = bounds
-    side = max(256, min(512, int(1.35 * 512 * max(w, h))))
-    left = max(0, min(512 - side, int((x + w/2)*512 - side/2)))
-    top = max(0, min(512 - side, int((y + h/2)*512 - side/2)))
-    roi = np.s_[top:top+side, left:left+side]
-    full = margin(rgb)
-    full[roi] += margin(rgb[roi][:, ::-1])[:, ::-1]
-    return full > 0
+def skin_mask(skin, rgb):
+    labels, = skin.run(["labels"], {"input": inspect_model.pixels(rgb)})
+    if labels.shape != (1, 512, 512) or labels.max() >= 19:
+        raise ValueError("Invalid BiSeNet labels")
+    return np.isin(labels[0], inspect_model.CONTRACT["skin_labels"])
 
 
 def prepare(root, records):
     faces = cv2.FaceDetectorYN.create("yunet.onnx", "", (640, 640), .8)
     with zipfile.ZipFile(ZIP) as bundle:
-        skin = Interpreter(model_content=bundle.read(inspect_model.NAME), num_threads=2)
-    skin.allocate_tensors()
+        skin = ort.InferenceSession(bundle.read(inspect_model.NAME), providers=["CPUExecutionProvider"])
     models = {k: ort.InferenceSession(k + ".onnx", providers=["CPUExecutionProvider"]) for k in MODELS}
     rows, seen = [], set()
     for index, (r, data) in enumerate(records):
@@ -244,7 +230,7 @@ def prepare(root, records):
         gray = cv2.resize(gray, (160, 160), interpolation=cv2.INTER_AREA)
         thumb = cv2.resize(rgb, (512, 512), interpolation=cv2.INTER_AREA)
         bounds = [x/size[0], y/size[1], a/size[0], b/size[1]]
-        mask = skin_mask(skin, thumb, bounds)
+        mask = skin_mask(skin, thumb)
         folder = root / str(index)
         folder.mkdir()
         thumb.tofile(folder / "rgb")

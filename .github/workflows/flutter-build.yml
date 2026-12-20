@@ -59,7 +59,7 @@ jobs:
           flutter create --no-pub --platforms android --org com.jelofen "$host"
           gradle="$host/android/app/build.gradle.kts"
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 28/' "$gradle"
-          echo 'dependencies { implementation("org.opencv:opencv:4.11.0"); implementation("org.tensorflow:tensorflow-lite:2.14.0"); implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0") }' >> "$gradle"
+          echo 'dependencies { implementation("org.opencv:opencv:4.11.0"); implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0") }' >> "$gradle"
           sed -i 's/android:label="dermis"/android:label="Dermis"/' "$host/android/app/src/main/AndroidManifest.xml"
           echo '-keep class ai.onnxruntime.** { *; }' >> "$host/android/app/proguard-rules.pro"
           sed -i '/signingConfig = signingConfigs.getByName("debug")/a\            proguardFiles("proguard-rules.pro")' "$gradle"
@@ -79,7 +79,7 @@ jobs:
           fi
           pdfinfo dermis-sample.pdf
           pdftotext -layout dermis-sample.pdf sample.txt
-          for heading in 'Appearance report' 'Synthetic sample' 'How the index works' 'Model bundle' 'Regional measurements' 'Forehead' 'Left cheek' 'Right cheek' 'Nose' 'Chin'; do
+          for heading in 'Appearance report' 'Synthetic sample' 'How the index works' 'Model bundle' 'BiSeNet ResNet34 v2' 'Regional measurements' 'Forehead' 'Left cheek' 'Right cheek' 'Nose' 'Chin'; do
             grep -F "$heading" sample.txt
           done
           pdfimages -list dermis-sample.pdf > images.txt
@@ -99,7 +99,7 @@ jobs:
             grep -i 'CN=Android Debug' signer.txt
             unzip -Z1 "$apk" > contents.txt
             test "$(awk -F/ '/^lib\// {print $2}' contents.txt | sort -u)" = "$abi"
-            for lib in flutter app opencv_java4 tensorflowlite_jni onnxruntime onnxruntime4j_jni; do
+            for lib in flutter app opencv_java4 onnxruntime onnxruntime4j_jni; do
               grep -Fx "lib/$abi/lib$lib.so" contents.txt
             done
           done

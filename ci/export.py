@@ -39,14 +39,16 @@ for img in (np.zeros((640, 640, 3), np.uint8),
         np.testing.assert_allclose(a, b, atol=0.001, rtol=0.001)
         errors[name] = max(errors.get(name, 0), float(np.max(np.abs(a-b))))
     assert detector.detect(img)[1] is None
-weights, terms = skin.acquire()
+original, weights, terms = skin.acquire()
 with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr(skin.NAME, weights)
     z.writestr(skin.LICENSE, terms)
 with zipfile.ZipFile(ZIP) as z:
-    error = skin.compare(weights, z.read(skin.NAME))
+    skin.compare(original, z.read(skin.NAME))
+mask_sha = hashlib.sha256(weights).hexdigest()
+del original, weights
 classifiers = {key: review.export(key) for key in review.MODELS}
-report = dict(version=4, classifiers=classifiers, segmentation=skin.CONTRACT, segmentation_max_error=error,
+report = dict(version=5, classifiers=classifiers, segmentation=skin.CONTRACT, segmentation_sha256=mask_sha,
               segmentation_license_sha256=hashlib.sha256(terms).hexdigest(), revision=REV, sha256=digest, license="MIT", input=shape,
               outputs=outputs, max_abs_error=errors, validated=True, format="ONNX")
 Path("manifest.json").write_text(json.dumps(report, indent=2))

@@ -1,70 +1,79 @@
+"""BiSeNet ResNet34 v2 for private, non-commercial research evaluation."""
 import hashlib
-import json
-import urllib.request
-import io
-import zipfile
+from urllib.request import urlopen
 
-URL = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite"
-SHA = "c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0"
-REPO = "litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass"
+REV = "1d65ad3ed5df47e2b5ae1b5cc2ffe9cabe6a4855"
+URL = "https://github.com/yakhyo/face-parsing/releases/download/weights/resnet34_v2.onnx"
+SHA = "7db1099d5ef1a76ae9a43d123c7f1e1c41532df386e1e222220274245751ea4e"
+NAME = "bisenet.onnx"
+LICENSE = "NOTICE-BiSeNet.txt"
+MEAN = [.485, .456, .406]
+STD = [.229, .224, .225]
+CONTRACT = dict(model="BiSeNet ResNet34 v2", revision=REV, url=URL, weights_sha256=SHA,
+                input=[1, 3, 512, 512], output=[1, 512, 512], classes=19,
+                mean=MEAN, std=STD, skin_labels=[1, 10], use="private non-commercial research")
+NOTICE = b"""BiSeNet ResNet34 v2 by Yakhyokhuja Valikhujaev
+https://github.com/yakhyo/face-parsing/releases/tag/weights
+Dermis uses these weights for private non-commercial research and evaluation.
+Training dataset: https://github.com/switchablenorms/CelebAMask-HQ
+The dataset is restricted to non-commercial research. No dataset images are bundled.
+Dermis adds argmax and a byte cast to the output. The upstream code license follows.
 
-REV = "c7b7e9e0f1e73c10a12114379077b5257e60c25c"
-NAME = "selfie_multiclass_256x256.tflite"
-LICENSE = "LICENSE-MediaPipe.txt"
-LABELS = ["background", "hair", "body-skin", "face-skin", "clothes", "others"]
-CONTRACT = dict(sha256=SHA, url=URL, revision=REV, license="apache-2.0",
-                card=f"https://huggingface.co/{REPO}/tree/{REV}",
-                input=[1, 256, 256, 3], output=[1, 256, 256, 6],
-                dtype="float32", normalization=[127.5, 127.5], labels=LABELS)
+"""
 
 
 def download(url):
-    with urllib.request.urlopen(url, timeout=60) as response:
+    with urlopen(url, timeout=180) as response:
         return response.read()
 
 
-def check(data):
-    if hashlib.sha256(data).hexdigest() != SHA:
-        raise ValueError("Invalid MediaPipe weights")
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        if archive.read("labels.txt").decode().splitlines() != LABELS:
-            raise ValueError("Unexpected classes")
-
-
 def acquire():
-    card = json.loads(download(f"https://huggingface.co/api/models/{REPO}/revision/{REV}?blobs=true"))
-    item, = [s for s in card["siblings"] if s["rfilename"] == NAME]
-    if (card["sha"] != REV or card["cardData"]["license"] != CONTRACT["license"]
-            or item["lfs"]["sha256"] != SHA):
-        raise ValueError("MediaPipe license or revision mismatch")
-    license_text = download("https://www.apache.org/licenses/LICENSE-2.0.txt")
-    if b"Apache License" not in license_text or b"Version 2.0, January 2004" not in license_text:
-        raise ValueError("Invalid license text")
-    data = download(URL)
-    check(data)
-    return data, license_text
+    import onnx
+    from onnx import TensorProto, helper
+
+    source = download(URL)
+    if hashlib.sha256(source).hexdigest() != SHA:
+        raise ValueError("Unexpected BiSeNet ResNet34 v2 weights")
+    terms = download(f"https://raw.githubusercontent.com/yakhyo/face-parsing/{REV}/LICENSE")
+    if not terms.startswith(b"MIT License") or b"Yakhyokhuja Valikhujaev" not in terms:
+        raise ValueError("Unexpected face-parsing license")
+    model = onnx.load_from_string(source)
+    graph = model.graph
+    if graph.input[0].name != "input" or graph.output[0].name != "output":
+        raise ValueError("Unexpected face-parsing interface")
+    # Keep the 19 score planes in native memory. Only the winning label
+    # crosses into Android for each pixel, reducing the result to 256 KiB.
+    graph.node.extend([
+        helper.make_node("ArgMax", ["output"], ["winning_class"], axis=1, keepdims=0),
+        helper.make_node("Cast", ["winning_class"], ["labels"], to=TensorProto.UINT8),
+    ])
+    del graph.output[:]
+    graph.output.append(helper.make_tensor_value_info("labels", TensorProto.UINT8, CONTRACT["output"]))
+    onnx.checker.check_model(model)
+    return source, model.SerializeToString(), NOTICE + terms
 
 
-def compare(original, packaged):
+def pixels(rgb):
     import numpy as np
-    from tflite_runtime.interpreter import Interpreter, OpResolverType
+    x = rgb.astype(np.float32) / 255
+    x = (x - np.array(MEAN, np.float32)) / np.array(STD, np.float32)
+    return x.transpose(2, 0, 1)[None]
 
-    def run(data, resolver):
-        engine = Interpreter(model_content=data, num_threads=1,
-                             experimental_op_resolver_type=resolver)
-        engine.allocate_tensors()
-        inp, = engine.get_input_details()
-        out, = engine.get_output_details()
-        for tensor, key in [(inp, "input"), (out, "output")]:
-            assert list(tensor["shape"]) == CONTRACT[key] and tensor["dtype"] == np.float32
-        pixels = np.random.default_rng(42).integers(0, 256, CONTRACT["input"], dtype=np.uint8)
-        engine.set_tensor(inp["index"], pixels.astype(np.float32) / 127.5 - 1)
-        engine.invoke()
-        result = engine.get_tensor(out["index"])
-        assert np.isfinite(result).all() and np.ptp(result) > 0
-        return result
 
-    reference = run(original, OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES)
-    result = run(packaged, OpResolverType.AUTO)
-    np.testing.assert_allclose(reference, result, atol=.003, rtol=.003)
-    return float(np.max(np.abs(reference - result)))
+def compare(source, packaged):
+    import numpy as np
+    import onnxruntime as ort
+
+    original = ort.InferenceSession(source, providers=["CPUExecutionProvider"])
+    engine = ort.InferenceSession(packaged, providers=["CPUExecutionProvider"])
+    inp, = engine.get_inputs()
+    out, = engine.get_outputs()
+    assert inp.type == "tensor(float)" and inp.shape[1:] == CONTRACT["input"][1:]
+    assert out.type == "tensor(uint8)" and out.shape == CONTRACT["output"]
+    rng = np.random.default_rng(42)
+    for image in (np.zeros((512, 512, 3), np.uint8), rng.integers(0, 256, (512, 512, 3), np.uint8)):
+        feed = {"input": pixels(image)}
+        logits, = original.run(["output"], feed)
+        assert logits.shape == (1, 19, 512, 512) and np.isfinite(logits).all()
+        labels, = engine.run(["labels"], feed)
+        np.testing.assert_array_equal(labels, logits.argmax(axis=1))

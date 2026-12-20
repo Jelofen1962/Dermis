@@ -23,9 +23,6 @@ import org.opencv.imgproc.Imgproc
 import org.opencv.objdetect.FaceDetectorYN
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import org.tensorflow.lite.Interpreter
 import kotlin.concurrent.thread
 import kotlin.math.max
 
@@ -148,33 +145,38 @@ class MainActivity : FlutterActivity() {
             source.release()
             resized.release()
         }
+        return mapOf("acne" to 5, "wrinkles" to 2).mapValues { (name, classes) ->
+            infer(name, "pixels", input, 384) { output ->
+                val values = (output.value as Array<*>).single() as FloatArray
+                check(values.size == classes && values.all { it.isFinite() })
+                values.map { it.toDouble() }
+            }
+        }
+    }
+
+    private fun <T> infer(name: String, key: String, input: FloatArray, side: Long,
+                          read: (OnnxTensor) -> T): T {
         val env = OrtEnvironment.getEnvironment()
-        val shape = longArrayOf(1, 3, 384, 384)
-        val scores = mutableMapOf<String, List<Double>>()
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape).use { tensor ->
-            OrtSession.SessionOptions().use { options ->
-                options.setIntraOpNumThreads(2)
-                for ((name, classes) in mapOf("acne" to 5, "wrinkles" to 2)) {
-                    // Stream through private cache to avoid a second full Java heap copy.
-                    val file = File.createTempFile("dermis", ".onnx", cacheDir)
-                    try {
-                        assets.open("flutter_assets/assets/$name.onnx").use { stream ->
-                            file.outputStream().use { stream.copyTo(it) }
+        val shape = longArrayOf(1, 3, side, side)
+        // Stream one network at a time through the private cache.
+        val file = File.createTempFile("dermis", ".onnx", cacheDir)
+        try {
+            assets.open("flutter_assets/assets/$name.onnx").use { stream ->
+                file.outputStream().use { stream.copyTo(it) }
+            }
+            OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape).use { tensor ->
+                OrtSession.SessionOptions().use { options ->
+                    options.setIntraOpNumThreads(2)
+                    env.createSession(file.path, options).use { session ->
+                        session.run(mapOf(key to tensor)).use { output ->
+                            return read(output[0] as OnnxTensor)
                         }
-                        env.createSession(file.path, options).use { session ->
-                            session.run(mapOf("pixels" to tensor)).use { output ->
-                                val values = (output[0].value as Array<*>).single() as FloatArray
-                                check(values.size == classes && values.all { it.isFinite() })
-                                scores[name] = values.map { it.toDouble() }
-                            }
-                        }
-                    } finally {
-                        file.delete()
                     }
                 }
             }
+        } finally {
+            file.delete()
         }
-        return scores
     }
 
     private fun quality(bgr: Mat, faces: Mat): List<Double> {
@@ -209,81 +211,27 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun skinMask(rgb: Mat, face: List<Double>): ByteArray {
-        val count = 256 * 256
-        val input = ByteBuffer.allocateDirect(count * 3 * 4).order(ByteOrder.nativeOrder())
-        val model = assets.open("flutter_assets/assets/selfie_multiclass_256x256.tflite").use {
-            val buffer = ByteBuffer.allocateDirect(16371837).order(ByteOrder.nativeOrder())
-            val chunk = ByteArray(65536)
-            while (true) {
-                val n = it.read(chunk)
-                if (n < 0) break
-                buffer.put(chunk, 0, n)
+    private fun skinMask(rgb: ByteArray): ByteArray {
+        val count = 512 * 512
+        val mean = floatArrayOf(.485f, .456f, .406f)
+        val std = floatArrayOf(.229f, .224f, .225f)
+        val input = FloatArray(3 * count)
+        for (c in 0..2) {
+            for (p in 0 until count) {
+                val value = (rgb[3 * p + c].toInt() and 255) / 255f
+                input[c * count + p] = (value - mean[c]) / std[c]
             }
-            check(!buffer.hasRemaining())
-            buffer.rewind()
-            buffer
         }
-        val scores = ByteBuffer.allocateDirect(count * 6 * 4).order(ByteOrder.nativeOrder())
-        Interpreter(model, Interpreter.Options().setNumThreads(2)).use { engine ->
-            check(engine.getInputTensor(0).shape().contentEquals(intArrayOf(1, 256, 256, 3)))
-            check(engine.getOutputTensor(0).shape().contentEquals(intArrayOf(1, 256, 256, 6)))
-            // Combine signed face-skin margins from the whole photo and a
-            // mirrored close-up. Restore each view before adding its evidence.
-            fun margin(view: Mat, mirror: Boolean): FloatArray {
-                val small = Mat()
-                val plane = Mat(256, 256, CvType.CV_32F)
-                val restored = Mat()
-                try {
-                    Imgproc.resize(view, small, Size(256.0, 256.0), 0.0, 0.0, Imgproc.INTER_AREA)
-                    if (mirror) Core.flip(small, small, 1)
-                    val bytes = ByteArray(count * 3)
-                    check(small.get(0, 0, bytes) == bytes.size)
-                    input.clear()
-                    for (value in bytes) input.putFloat((value.toInt() and 255) / 127.5f - 1f)
-                    input.rewind()
-                    scores.clear()
-                    engine.run(input, scores)
-                    scores.rewind()
-                    val values = FloatArray(count) {
-                        var skin = 0f
-                        var other = Float.NEGATIVE_INFINITY
-                        for (c in 0 until 6) {
-                            val score = scores.getFloat()
-                            check(score.isFinite())
-                            if (c == 3) skin = score else other = max(other, score)
-                        }
-                        skin - other
-                    }
-                    plane.put(0, 0, values)
-                    Imgproc.resize(plane, restored, view.size())
-                    if (mirror) Core.flip(restored, restored, 1)
-                    return FloatArray(view.rows() * view.cols()).also { restored.get(0, 0, it) }
-                } finally {
-                    restored.release()
-                    plane.release()
-                    small.release()
-                }
+        return infer("bisenet", "input", input, 512) { output ->
+            check(output.info.shape.contentEquals(longArrayOf(1, 512, 512)))
+            val labels = output.byteBuffer
+            check(labels.remaining() == count)
+            ByteArray(count) {
+                val label = labels.get().toInt()
+                check(label in 0..18)
+                // BiSeNet separates nose (10) from face skin (1).
+                if (label == 1 || label == 10) 1 else 0
             }
-
-            val full = margin(rgb, false)
-            val side = (1.35 * 512 * max(face[2], face[3])).toInt().coerceIn(256, 512)
-            fun start(axis: Int) = ((face[axis] + face[axis + 2] / 2) * 512 - side / 2.0)
-                .toInt().coerceIn(0, 512 - side)
-            val left = start(0)
-            val top = start(1)
-            val crop = rgb.submat(Rect(left, top, side, side))
-            try {
-                val close = margin(crop, true)
-                for (y in 0 until side) {
-                    for (x in 0 until side) {
-                        full[(top + y) * 512 + left + x] += close[y * side + x]
-                    }
-                }
-            } finally {
-                crop.release()
-            }
-            return ByteArray(full.size) { if (full[it] > 0) 1 else 0 }
         }
     }
 
@@ -350,7 +298,7 @@ class MainActivity : FlutterActivity() {
                     }
                     rgba.release()
                     detail.release()
-                    skinMask(rgb, bounds)
+                    skinMask(pixels)
                 } finally {
                     detail.release()
                     small.release()
