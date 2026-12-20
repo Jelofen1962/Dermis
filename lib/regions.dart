@@ -73,7 +73,10 @@ class FaceFrame {
 }
 
 class SkinMap {
-  SkinMap(this.size, this.paths);
+  SkinMap(this.size, this.paths, this.zones, this.areas);
+
+  final Uint8List zones;
+  final List<int> areas;
 
   final Size size;
   final Map<Zone, Path> paths;
@@ -81,6 +84,8 @@ class SkinMap {
   static SkinMap? extract(Size size, List<double> points, Uint8List mask) {
     final frame = FaceFrame.fromPoints(points);
     if (frame == null || mask.length != 256 * 256) return null;
+    final zones = Uint8List(mask.length);
+    final areas = List.filled(Zone.values.length, 0);
     final paths = <Zone, Path>{};
     final dx = size.width / 256;
     final dy = size.height / 256;
@@ -88,9 +93,18 @@ class SkinMap {
       Zone? previous;
       var start = 0;
       for (var x = 0; x <= 256; x++) {
-        final next = x < 256 && mask[y * 256 + x] != 0
-            ? frame.zone((x + .5) * dx, (y + .5) * dy)
-            : null;
+        Zone? next;
+        if (x < 256) {
+          final zone = frame.zone((x + .5) * dx, (y + .5) * dy);
+          if (zone != null) {
+            areas[zone.index]++;
+            final i = y * 256 + x;
+            if (mask[i] != 0) {
+              zones[i] = zone.index + 1;
+              next = zone;
+            }
+          }
+        }
         if (next == previous) continue;
         if (previous != null) {
           final path = paths.putIfAbsent(previous, Path.new);
@@ -100,7 +114,7 @@ class SkinMap {
         previous = next;
       }
     }
-    return paths.isEmpty ? null : SkinMap(size, paths);
+    return paths.isEmpty ? null : SkinMap(size, paths, zones, areas);
   }
 }
 

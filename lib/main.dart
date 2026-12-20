@@ -1,11 +1,17 @@
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'appearance.dart';
+import 'appearance_panel.dart';
 import 'regions.dart';
 
 void main() => runApp(const Dermis());
 
-String guidance(List<double> face, [List<double> quality = const []]) {
+String guidance(List<double> face, [List<double> quality = const []]) =>
+    retake(face, quality) ?? 'Well framed. Lighting and focus look good.';
+
+String? retake(List<double> face, List<double> quality) {
   if (face.isEmpty) return 'No face found. Try a brighter photo.';
   if (face.length > 4) return 'Choose a photo with just one person.';
   final [x, y, w, h] = face;
@@ -24,7 +30,7 @@ String guidance(List<double> face, [List<double> quality = const []]) {
   if (light < 45) return 'Too dark. Face a window and try again.';
   if (light > 215) return 'Too bright. Move away from direct light.';
   if (sharpness < 60) return 'Looks soft. Hold steady and tap to focus.';
-  return 'Well framed. Lighting and focus look good.';
+  return null;
 }
 
 class Dermis extends StatelessWidget {
@@ -49,6 +55,7 @@ class _PhotoPageState extends State<PhotoPage> {
   static const channel = MethodChannel('dermis/photo');
   Uint8List? preview;
   SkinMap? skin;
+  Map<Zone, Reading> readings = {};
   Zone? selected;
   bool original = false;
   bool singleFace = false;
@@ -60,22 +67,37 @@ class _PhotoPageState extends State<PhotoPage> {
     try {
       final result = await channel.invokeMapMethod<String, dynamic>('choose');
       if (!mounted || result == null) return;
-      preview = result['preview'] as Uint8List;
       final faces = (result['faces'] as List).cast<double>();
-      message = guidance(faces, (result['quality'] as List).cast<double>());
-      singleFace = faces.length == 4;
-      selected = null;
-      original = false;
-      skin = singleFace
+      final quality = (result['quality'] as List).cast<double>();
+      final issue = retake(faces, quality);
+      final map = faces.length == 4
           ? SkinMap.extract(
               Size(result['width'].toDouble(), result['height'].toDouble()),
               (result['points'] as List).cast<double>(),
               result['mask'] as Uint8List,
             )
           : null;
+      final measured = map != null && issue == null
+          ? await compute(measure, (
+              rgb: result['rgb'] as Uint8List,
+              zones: map.zones,
+              areas: map.areas,
+              focus: quality[1],
+              light: quality[0],
+            ))
+          : <Zone, Reading>{};
+      if (!mounted) return;
+      readings = measured;
+      skin = map;
+      preview = result['preview'] as Uint8List;
+      message = guidance(faces, quality);
+      singleFace = faces.length == 4;
+      selected = null;
+      original = false;
     } on PlatformException {
       preview = null;
       skin = null;
+      readings = {};
       singleFace = false;
       message = 'Could not check this photo. Try another image.';
     } finally {
@@ -162,11 +184,14 @@ class _PhotoPageState extends State<PhotoPage> {
                   : () => setState(() {
                       preview = null;
                       skin = null;
+      readings = {};
                       singleFace = false;
                       message = 'Check framing, light and focus.';
                     }),
               child: const Text('Clear photo'),
             ),
+          if (skin != null)
+            AppearancePanel(readings, original ? null : selected),
           const SizedBox(height: 12),
           const Text('Processed on this device. Dermis never uploads photos.'),
         ],

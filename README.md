@@ -23,3 +23,24 @@ The Flutter workflow accepts the successful main model export run ID for
 manual builds. For most phones download the arm64-v8a artifact and extract
 the APK. Builds use temporary Android debug keys, so installing over a prior
 build signed by another runner can fail.
+
+## Appearance measurements
+
+Select a region or expand its row below the photo. The app measures the
+same 256 × 256 sRGB image used for segmentation, in a Dart worker isolate.
+Color is mean CIELAB under D65. Relative redness subtracts the mean a*
+of eligible regions. Cheek difference is CIE76 on the two mean colors.
+An 11 × 11 within-region moving average removes broad lighting changes
+from local L* residuals. Tone variation is their RMS. Color spread adds
+squared a* and b* deviations before averaging and taking the square root.
+Dark area counts residuals below −6 L*. Texture is the fraction of
+nonuniform 8-neighbor binary patterns with a 2 L* noise threshold.
+Roughness averages absolute neighbor differences on that same grid.
+
+The app rejects poor framing, exposure and focus. It excludes likely
+shadows and reflections, requires 256 mapped pixels across the face,
+100 usable pixels and 40 complete neighborhoods per reported region,
+and at least 55% usable area. Sample quality is a heuristic based on
+exposure, focus, neighborhood count and usable coverage. These thresholds
+are uncalibrated. White balance, light, makeup, resolution and device image
+processing affect results. Do not infer melanin, oil production or disease.

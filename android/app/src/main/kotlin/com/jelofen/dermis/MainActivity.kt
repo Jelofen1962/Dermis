@@ -113,7 +113,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun skinMask(rgba: Mat): ByteArray {
+    private fun skinMask(rgba: Mat, bytes: ByteArray): ByteArray {
         val count = 256 * 256
         val input = ByteBuffer.allocateDirect(count * 3 * 4).order(ByteOrder.nativeOrder())
         val small = Mat()
@@ -121,7 +121,6 @@ class MainActivity : FlutterActivity() {
         try {
             Imgproc.resize(rgba, small, Size(256.0, 256.0), 0.0, 0.0, Imgproc.INTER_LINEAR)
             Imgproc.cvtColor(small, rgb, Imgproc.COLOR_RGBA2RGB)
-            val bytes = ByteArray(count * 3)
             check(rgb.get(0, 0, bytes) == bytes.size)
             for (value in bytes) input.putFloat((value.toInt() and 255) / 127.5f - 1f)
             input.rewind()
@@ -168,6 +167,7 @@ class MainActivity : FlutterActivity() {
         val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) {
             decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
             val scale = 640.0 / max(info.size.width, info.size.height)
             decoder.setTargetSize(max(1, (info.size.width * scale).toInt()),
                 max(1, (info.size.height * scale).toInt()))
@@ -190,6 +190,8 @@ class MainActivity : FlutterActivity() {
             val points = if (faces.rows() == 1) {
                 (4..13).map { faces.get(0, it)[0] }
             } else emptyList()
+            val pixels = if (points.isEmpty()) ByteArray(0) else ByteArray(256 * 256 * 3)
+            val mask = if (points.isEmpty()) ByteArray(0) else skinMask(rgba, pixels)
             val stream = ByteArrayOutputStream()
             check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream))
             return mapOf(
@@ -197,7 +199,8 @@ class MainActivity : FlutterActivity() {
                 "width" to bitmap.width,
                 "height" to bitmap.height,
                 "points" to points,
-                "mask" to if (points.isEmpty()) ByteArray(0) else skinMask(rgba),
+                "mask" to mask,
+                "rgb" to pixels,
                 "faces" to bounds,
                 "quality" to quality(bgr, faces)
             )
