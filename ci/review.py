@@ -1,20 +1,25 @@
 import json
-from urllib.parse import quote
 from urllib.request import urlopen
 
-seen = set()
-for term in ("acne", "skin concern", "skin analysis", "blemish", "wrinkle", "dark spot", "facial skin", "skin pore"):
-    url = "https://huggingface.co/api/models?full=true&limit=100&sort=downloads&direction=-1&search=" + quote(term)
-    with urlopen(url, timeout=40) as response:
-        models = json.load(response)
-    print("SEARCH", term, len(models))
-    for model in models:
-        name = model["id"]
-        if name in seen:
-            continue
-        seen.add(name)
-        licenses = [x[8:] for x in model.get("tags", []) if x.startswith("license:")]
-        files = [s["rfilename"] for s in model.get("siblings", [])]
-        weights = [x for x in files if x.lower().endswith((".onnx", ".tflite", ".safetensors", ".pt", ".h5"))]
-        if weights and (licenses or any(x.endswith((".onnx", ".tflite")) for x in weights)):
-            print("CANDIDATE", name, licenses, weights[:3])
+
+def read(url):
+    with urlopen(url, timeout=30) as r:
+        return r.read().decode()
+
+
+names = [m["id"] for m in json.loads(read("https://huggingface.co/api/models?author=imfarzanansari&search=skintelligent"))]
+print("SERIES", names)
+for repo in dict.fromkeys(names + ["ardaygc/skin-analysis-routine", "drpauloreis/dermapro-acne-yolov8m", "Hemg/Acne-classification"]):
+    try:
+        m = json.loads(read("https://huggingface.co/api/models/" + repo + "?blobs=true"))
+        root = f"https://huggingface.co/{repo}/raw/{m['sha']}/"
+        print("ENTRY",repo, m["sha"], m.get("cardData",{}).get("license"), [(x["rfilename"], x.get("size"), x.get("lfs",{}).get("sha256")) for x in m["siblings"] if x["rfilename"] in ("model.safetensors","skin_model_fp16.onnx","acne-yolov8m.onnx","LICENSE")])
+        for file in ("README.md","config.json","preprocessor_config.json"):
+            if not any(x["rfilename"] == file for x in m["siblings"]):
+                continue
+            doc = read(root + file)
+            if file == "config.json":
+                doc = str({k:v for k,v in json.loads(doc).items() if k in ["architectures","id2label","image_size"]})
+            print("INFO",repo,file,repr(doc[:4500]))
+    except Exception as e:
+        print("LOOKUP",repo,str(e))
