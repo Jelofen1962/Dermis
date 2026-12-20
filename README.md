@@ -252,15 +252,16 @@ save any needed PDF reports first. PDFs cannot restore history.
 Tap **AI** from the home screen or **AI recommendations** after analysis.
 Choose the current analysis or a saved entry. The default contains only
 that analysis. Earlier measurements, your optional skincare profile, current
-skin maps and the selected portrait preview are separate opt-ins. Earlier
-entries contribute no images. History does not retain maps.
+skin maps and the selected portrait preview are separate opt-ins. Each earlier
+portrait requires an additional opt-in. Combined previews are limited to
+8 MiB. History does not retain maps.
 
 ### Get files and prompt
 
 This is the default route and works offline. Review the content, then use
 **Download all files** to save a ZIP with analysis.json, report.pdf and
 prompt.txt. Optional selections add history.json, profile.json, PNG maps
-and a JPEG portrait. The current report uses the standard PDF. Archived
+and JPEG portraits. The current report uses the standard PDF. Archived
 entries use a summary of the saved measurements. **Share files** saves
 the ZIP first, then opens the Android share sheet. A cloud storage provider
 may sync it. Extract the files if your AI does not accept ZIP archives.

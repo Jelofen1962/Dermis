@@ -22,6 +22,7 @@ class _GapPageState extends State<GapPage> {
   http.Client? client;
   String? error;
   bool busy = false;
+  bool lookup = false;
 
   @override
   void dispose() {
@@ -34,6 +35,7 @@ class _GapPageState extends State<GapPage> {
 
   Future<void> run(bool send) async {
     if (busy) return;
+    lookup = !send;
     final key = token.text.trim();
     final id = model.text.trim();
     if (key.isEmpty || (send && (!validModel(id) || id.contains(key)))) {
@@ -130,6 +132,9 @@ class _GapPageState extends State<GapPage> {
             onPressed: busy ? null : () => run(false),
             child: const Text('Load models'),
           ),
+          if (lookup && error != null)
+            Semantics(liveRegion: true, child: Text(error!)),
+          if (busy && lookup) const LinearProgressIndicator(),
           if (models.isNotEmpty)
             DropdownButton<String>(
               isExpanded: true,
@@ -152,15 +157,18 @@ class _GapPageState extends State<GapPage> {
             'Choose a chat model. Images require vision support. Web search depends on the provider and model. Verify any cited sources.',
           ),
           const Divider(height: 32),
-          Text('Request preview', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            'Request preview',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           SelectableText(widget.input.message),
           for (final e in widget.input.images.entries) ...[
             Text(e.key),
             Image.memory(e.value, height: 200),
           ],
-          if (error != null)
+          if (!lookup && error != null)
             Semantics(liveRegion: true, child: Text(error!)),
-          if (busy) const LinearProgressIndicator(),
+          if (busy && !lookup) const LinearProgressIndicator(),
           FilledButton(
             onPressed: busy ? null : () => run(true),
             child: const Text('Review costs and confirm'),

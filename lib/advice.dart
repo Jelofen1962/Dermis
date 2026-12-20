@@ -35,6 +35,7 @@ Dot, pit, pigmentation and under-eye markers are visual patterns only.
 Do not diagnose disease, grade severity or infer skin health from these.
 2. Compare only supplied history in chronological order. Consider lighting,
 pose, sampling, products and camera differences. Do not claim causation.
+Earlier portraits are named by the time ID in history.json.
 Map colors run from blue (lower) to yellow (higher), with transparent gaps.
 3. If web search is available, search using generic terms without private
 details. Prefer independent guidance and peer-reviewed evidence. Assess
@@ -62,9 +63,15 @@ class AdviceInput {
 
   Map<String, String> get documents {
     const encoder = JsonEncoder.withIndent('  ');
+    Map<String, Object> record(Analysis a) => {
+      ...a.toJson(),
+      'analyzedUtc': a.time.toUtc().toIso8601String(),
+    };
+
     return {
-      'analysis.json': encoder.convert(analysis),
-      if (history.isNotEmpty) 'history.json': encoder.convert(history),
+      'analysis.json': encoder.convert(record(analysis)),
+      if (history.isNotEmpty)
+        'history.json': encoder.convert(history.map(record).toList()),
       if (profile.isNotEmpty) 'profile.json': encoder.convert(profile),
     };
   }
@@ -94,7 +101,8 @@ class AdviceInput {
         {
           'type': 'image_url',
           'image_url': {
-            'url': 'data:${image.key.endsWith(".png") ? "image/png" : "image/jpeg"};base64,${base64Encode(image.value)}',
+            'url':
+                'data:${image.key.endsWith(".png") ? "image/png" : "image/jpeg"};base64,${base64Encode(image.value)}',
           },
         },
       ],
@@ -184,9 +192,8 @@ class AdviceStore {
     }
   }
 
-  File _file(Advice a) => File(
-    '${root.path}/advice-${a.time.microsecondsSinceEpoch}.json',
-  );
+  File _file(Advice a) =>
+      File('${root.path}/advice-${a.time.microsecondsSinceEpoch}.json');
 
   Future<void> save(Advice a) => _write(_file(a), a);
 

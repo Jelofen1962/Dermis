@@ -42,13 +42,18 @@ class _ImportPageState extends State<ImportPage> {
       final data = await documents.invokeMethod<Uint8List>('importAdvice');
       if (!mounted || data == null) return;
       final value = utf8.decode(data).trim();
-      if (value.isEmpty || value.length > maxResponse || value.contains('\x00')) {
+      if (value.isEmpty ||
+          value.length > maxResponse ||
+          value.contains('\x00')) {
         throw const FormatException();
       }
       text.text = value;
     } catch (_) {
       if (mounted) {
-        notifyUser(context, 'Choose a UTF-8 text file up to 60,000 characters.');
+        notifyUser(
+          context,
+          'Choose a UTF-8 text file up to 60,000 characters.',
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -72,7 +77,9 @@ class _ImportPageState extends State<ImportPage> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text('Paste a response or load plain text. Remove private keys.'),
+          const Text(
+            'Paste a response or load plain text. Remove private keys.',
+          ),
           OutlinedButton(
             onPressed: busy ? null : read,
             child: const Text('Open text file'),
@@ -121,7 +128,9 @@ class _AdviceViewState extends State<AdviceView> {
       } else {
         await widget.store.save(widget.item);
         saved = true;
-        if (mounted) notifyUser(context, 'Recommendation saved on this device.');
+        if (mounted) {
+          notifyUser(context, 'Recommendation saved on this device.');
+        }
       }
     } catch (_) {
       if (mounted) notifyUser(context, 'Could not save. Please try again.');
@@ -221,7 +230,12 @@ class _AdviceHistoryState extends State<AdviceHistory> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Compare recommendations'),
-          bottom: const TabBar(tabs: [Tab(text: 'Earlier'), Tab(text: 'Later')]),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Earlier'),
+              Tab(text: 'Later'),
+            ],
+          ),
         ),
         body: SafeArea(
           child: TabBarView(

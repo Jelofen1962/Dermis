@@ -35,6 +35,7 @@ class _AdvicePageState extends State<AdvicePage> {
   Analysis? selected;
   final earlier = <Analysis>{};
   final maps = <HeatLayer>{};
+  final previews = <HistoryEntry>{};
   bool photo = false;
   bool includeProfile = false;
   bool loading = true;
@@ -64,10 +65,8 @@ class _AdvicePageState extends State<AdvicePage> {
     }
   }
 
-  Future<T?> open<T>(Widget page) => Navigator.push<T>(
-    context,
-    MaterialPageRoute<T>(builder: (_) => page),
-  );
+  Future<T?> open<T>(Widget page) =>
+      Navigator.push<T>(context, MaterialPageRoute<T>(builder: (_) => page));
 
   Future<void> editProfile() async {
     final updated = await open<Map<String, String>>(_Profile(store, profile));
@@ -88,6 +87,14 @@ class _AdvicePageState extends State<AdvicePage> {
       images['photos/portrait.jpg'] = selected == current
           ? widget.preview!
           : await saved!.photo!.readAsBytes();
+    }
+    var size = images['photos/portrait.jpg']?.length ?? 0;
+    for (final entry in previews) {
+      if (!earlier.contains(entry.analysis)) continue;
+      size += await entry.photo!.length();
+      if (size > 8 * 1024 * 1024) throw const FormatException();
+      final path = 'photos/${entry.analysis!.id}.jpg';
+      images[path] = await entry.photo!.readAsBytes();
     }
     for (final layer in maps) {
       final field = HeatField(
@@ -131,7 +138,10 @@ class _AdvicePageState extends State<AdvicePage> {
       }
     } catch (_) {
       if (mounted) {
-        notifyUser(context, 'Could not prepare the selection. Check the files.');
+        notifyUser(
+          context,
+          'Check the files and keep portraits below 8 MB total.',
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -208,7 +218,9 @@ class _AdvicePageState extends State<AdvicePage> {
                   DropdownMenuItem(
                     value: e.analysis,
                     child: Text(
-                      e.name.isEmpty ? e.title : '${e.name} · ${e.analysis!.date}',
+                      e.name.isEmpty
+                          ? e.title
+                          : '${e.name} · ${e.analysis!.date}',
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -218,6 +230,7 @@ class _AdvicePageState extends State<AdvicePage> {
                 photo = false;
                 maps.clear();
                 earlier.clear();
+                previews.clear();
                 includeProfile = false;
               }),
             ),
@@ -236,15 +249,28 @@ class _AdvicePageState extends State<AdvicePage> {
                 tilePadding: EdgeInsets.zero,
                 title: Text('Earlier measurements (${earlier.length})'),
                 children: [
-                  for (final e in past)
+                  for (final e in past) ...[
                     CheckboxListTile(
                       value: earlier.contains(e.analysis),
                       title: Text(e.title),
                       subtitle: e.name.isEmpty ? null : Text(e.analysis!.date),
                       onChanged: (_) => setState(() {
-                        if (!earlier.remove(e.analysis)) earlier.add(e.analysis!);
+                        if (earlier.remove(e.analysis)) {
+                          previews.remove(e);
+                        } else {
+                          earlier.add(e.analysis!);
+                        }
                       }),
                     ),
+                    if (earlier.contains(e.analysis) && e.photo != null)
+                      CheckboxListTile(
+                        value: previews.contains(e),
+                        title: const Text('Include this portrait too'),
+                        onChanged: (_) => setState(() {
+                          if (!previews.remove(e)) previews.add(e);
+                        }),
+                      ),
+                  ],
                 ],
               ),
             if (selected == current && widget.skin != null)
@@ -271,9 +297,7 @@ class _AdvicePageState extends State<AdvicePage> {
                 canInclude ? 'May identify you' : 'No preview available',
               ),
               value: photo,
-              onChanged: canInclude
-                  ? (v) => setState(() => photo = v!)
-                  : null,
+              onChanged: canInclude ? (v) => setState(() => photo = v!) : null,
             ),
             const Divider(height: 24),
             Text('Use your preferred AI', style: text.titleLarge),
@@ -389,16 +413,18 @@ class _FilesPageState extends State<_FilesPage> {
       return createPdf(live, manifest);
     }
     final a = widget.input.analysis;
-    return textPdf([
-      'Dermis | Saved analysis | ${a.date}',
-      'Private research only. Experimental image measurements.',
-      ...a.predictions.entries.map((e) => '${e.key}   ${e.value}'),
-      for (final region in a.values.entries) ...[
-        '\n${region.key}   ${a.quality[region.key]}',
-        for (final e in region.value.entries)
-          '${e.key}   ${e.value.toStringAsFixed(2)}',
-      ],
-    ].join('\n'));
+    return textPdf(
+      [
+        'Dermis | Saved analysis | ${a.date}',
+        'Private research only. Experimental image measurements.',
+        ...a.predictions.entries.map((e) => '${e.key}   ${e.value}'),
+        for (final region in a.values.entries) ...[
+          '\n${region.key}   ${a.quality[region.key]}',
+          for (final e in region.value.entries)
+            '${e.key}   ${e.value.toStringAsFixed(2)}',
+        ],
+      ].join('\n'),
+    );
   }
 
   Future<void> export(bool share) async {
@@ -432,7 +458,11 @@ class _FilesPageState extends State<_FilesPage> {
               'Save the ZIP in a private location. Extract it and attach the selected files to your preferred AI. Paste the prompt, then import the response into Dermis. Sharing opens the Android share sheet after saving.',
             ),
             const SizedBox(height: 12),
-            for (final name in [...input.documents.keys, 'report.pdf', 'prompt.txt'])
+            for (final name in [
+              ...input.documents.keys,
+              'report.pdf',
+              'prompt.txt',
+            ])
               Text(name),
             for (final e in input.images.entries) ...[
               Text(e.key),

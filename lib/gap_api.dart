@@ -43,7 +43,9 @@ class GapApi {
         401 || 403 => 'Check the API key and model permissions.',
         402 => 'Check your GapGPT credit.',
         429 => 'Request limit reached. Try later.',
-        400 || 413 || 422 => 'Check the model and try fewer files or text only.',
+        400 ||
+        413 ||
+        422 => 'Check the model and try fewer files or text only.',
         _ => 'GapGPT could not complete the request.',
       });
     }
@@ -58,9 +60,10 @@ class GapApi {
   }
 
   Future<List<String>> models(String key) async {
-    final json = await _request(key, 'models').timeout(
-      const Duration(seconds: 25),
-    );
+    final json = await _request(
+      key,
+      'models',
+    ).timeout(const Duration(seconds: 25));
     final ids = <String>{};
     for (final row in json['data'] as List) {
       final id = row is Map ? row['id'] : null;
@@ -80,7 +83,9 @@ class GapApi {
       input.request(model),
     ).timeout(const Duration(minutes: 2));
     final value = json['choices'][0]['message']['content'];
-    if (value is! String || value.trim().isEmpty || value.length > maxResponse) {
+    if (value is! String ||
+        value.trim().isEmpty ||
+        value.length > maxResponse) {
       throw const GapError('No usable response. Check the selected model.');
     }
     return value.trim().replaceAll(key, '[redacted]');

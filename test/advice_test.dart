@@ -76,7 +76,10 @@ void main() {
         if (req.method == 'GET') {
           expect(req.url.path, '/v1/models');
           expect(req.body, isEmpty);
-          return http.Response('{"data":[{"id":"z"},{"id":"a"},{"id":"a"}]}', 200);
+          return http.Response(
+            '{"data":[{"id":"z"},{"id":"a"},{"id":"a"}]}',
+            200,
+          );
         }
         expect(req.url.path, '/v1/chat/completions');
         expect(jsonDecode(req.body)['model'], 'a');
@@ -93,25 +96,32 @@ void main() {
     expect(calls, 2);
   });
 
-  test('credentials and provider errors are never returned as advice', () async {
-    final input = AdviceInput(sample(2), [], {}, {});
-    var count = 0;
-    final api = GapApi(
-      MockClient((req) async {
-        count++;
-        return http.Response('sensitive error', 401);
-      }),
-    );
-    await expectLater(api.models('bad\nkey'), throwsA(isA<GapError>()));
-    expect(count, 0);
-    await expectLater(
-      api.recommend('secret', 'a', input),
-      throwsA(
-        isA<GapError>().having((e) => e.message, 'error', contains('API key')),
-      ),
-    );
-    expect(count, 1);
-  });
+  test(
+    'credentials and provider errors are never returned as advice',
+    () async {
+      final input = AdviceInput(sample(2), [], {}, {});
+      var count = 0;
+      final api = GapApi(
+        MockClient((req) async {
+          count++;
+          return http.Response('sensitive error', 401);
+        }),
+      );
+      await expectLater(api.models('bad\nkey'), throwsA(isA<GapError>()));
+      expect(count, 0);
+      await expectLater(
+        api.recommend('secret', 'a', input),
+        throwsA(
+          isA<GapError>().having(
+            (e) => e.message,
+            'error',
+            contains('API key'),
+          ),
+        ),
+      );
+      expect(count, 1);
+    },
+  );
 
   test('profile and advice persist separately and can be deleted', () async {
     final dir = await Directory.systemTemp.createTemp('advice-');
@@ -139,7 +149,11 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'synthetic-key');
     await tester.enterText(find.byType(TextField).last, 'chosen-model');
     final button = find.text('Review costs and confirm');
-    await tester.scrollUntilVisible(button, 400, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      button,
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.textContaining('chosen-model via'), findsOneWidget);
