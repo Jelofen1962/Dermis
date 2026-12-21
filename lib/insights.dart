@@ -126,7 +126,8 @@ class BloomPhoto extends StatelessWidget {
                           final above =
                               pos != null &&
                               pos.dy * size.height > size.height - 92;
-                          final caption = math.min(150.0, size.width);
+                          final availableWidth=size.width-(controls==null?0:58);
+                          final caption = math.min(132.0, availableWidth);
                           return Stack(
                             children: [
                               for (final e in points.entries)
@@ -174,7 +175,7 @@ class BloomPhoto extends StatelessWidget {
                                   ),
                                 ),
                                 Positioned(
-                                  left: (pos.dx * size.width - caption / 2)
+                                  left: (pos.dx * availableWidth - caption / 2)
                                       .clamp(0.0, size.width - caption),
                                   width: caption,
                                   top: above ? null : pos.dy * size.height + 30,
@@ -213,7 +214,7 @@ class BloomPhoto extends StatelessWidget {
                         },
                       ),
                     ),
-                  if(!original&&controls!=null)PositionedDirectional(start:8,top:narrow?72:92,bottom:34,width:84,child:controls!),
+                  if(!original&&controls!=null)PositionedDirectional(start:4,top:narrow?70:92,bottom:30,width:100,child:controls!),
                   Align(
                     alignment: Alignment.topCenter,
                     child: Padding(
@@ -244,7 +245,7 @@ class BloomPhoto extends StatelessWidget {
                                       ),
                                     ),
                                     Text(
-                                      'پوست شما از نزدیک',
+                                      'پوست از نزدیک',
                                       style: titleStyle.copyWith(
                                         color: Colors.white,
                                         fontSize: narrow ? 19 : 21,
@@ -395,33 +396,38 @@ class LayerPicker extends StatefulWidget{
  @override State<LayerPicker> createState()=>_LayerPickerState();
 }
 class _LayerPickerState extends State<LayerPicker>{
- bool details=false;
+ late bool details=widget.pattern!=null;
+
  @override Widget build(BuildContext context){
-  Widget item(String label,Color color,bool active,VoidCallback? tap)=>Press(onTap:tap,selected:active,
-   child:AnimatedContainer(duration:motion(context,160),constraints:const BoxConstraints(minHeight:44),
-    padding:const EdgeInsets.symmetric(horizontal:4),alignment:Alignment.center,
-    decoration:BoxDecoration(color:active?Colors.white:Colors.transparent,borderRadius:BorderRadius.circular(18)),
-    child:Row(children:[
-     Container(width:9,height:9,decoration:BoxDecoration(shape:BoxShape.circle,color:color)),
-     const SizedBox(width:3),Expanded(child:Text(label,textAlign:TextAlign.center,style:type(11,600,active?ink:tap==null?Colors.white60:Colors.white))),
-    ])));
-  return Align(alignment:AlignmentDirectional.topStart,child:Container(padding:const EdgeInsets.all(3),
-    decoration:BoxDecoration(color:const Color(0xd824202a),borderRadius:BorderRadius.circular(22)),
-    child:Column(mainAxisSize:MainAxisSize.min,children:[
-     if(widget.counts.isNotEmpty)Press(onTap:()=>setState(()=>details=!details),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-      Icon(details?CupertinoIcons.chevron_right:CupertinoIcons.square_stack_3d_up,size:15,color:Colors.white),
-      const SizedBox(width:4),Text(details?'ناحیه‌ها':'لایه‌ها',style:type(12,600,Colors.white)),
-     ])),
-     Flexible(child:AnimatedSwitcher(duration:motion(context,190),child:ListView(
-      key:ValueKey(details),primary:false,padding:EdgeInsets.zero,shrinkWrap:true,
-      children:details?[
-       item('رنگ ناحیه‌ها',violet,widget.pattern==null,()=>widget.selectPattern(null)),
-       for(final e in widget.counts.entries)item('${patternNames[e.key.index]} ‌${e.value==null?'—':fa(e.value!)}',e.key.color,widget.pattern==e.key,e.value==null?null:()=>widget.selectPattern(e.key)),
-      ]:[
-       item('همه',violet,widget.selected==null,()=>widget.selectZone(null)),
-       for(final z in widget.zones)item(zonesFa[z.index],z.color,z==widget.selected,()=>widget.selectZone(z==widget.selected?null:z)),
-      ],
-     ))),
-    ])));
+  final scaled=MediaQuery.textScalerOf(context).scale(11);
+  final width=details?96.0:math.min(100.0,50.0+math.max(0.0,scaled-11)*3);
+  Widget item(String label,Color color,bool active,VoidCallback? tap){
+   final dot=Container(width:8,height:8,decoration:BoxDecoration(shape:BoxShape.circle,color:color));
+   final short=label.replaceFirst('گونه‌ی ','');
+   final title=Text(short,semanticsLabel:label,textAlign:TextAlign.center,style:type(11,600,active?ink:tap==null?Colors.white70:Colors.white));
+   return Press(onTap:tap,selected:active,
+    child:AnimatedContainer(duration:motion(context,160),constraints:const BoxConstraints(minHeight:44),
+     alignment:Alignment.center,
+     decoration:BoxDecoration(color:active?Colors.white:Colors.transparent,borderRadius:BorderRadius.circular(18)),
+     child:details?Row(children:[const SizedBox(width:4),dot,Expanded(child:title)]):Column(mainAxisSize:MainAxisSize.min,children:[dot,const SizedBox(height:2),title])));
+  }
+  return Align(alignment:AlignmentDirectional.topStart,child:AnimatedSize(
+    duration:motion(context,190),alignment:AlignmentDirectional.topStart,curve:Curves.easeOutCubic,
+    child:Container(width:width,padding:const EdgeInsets.all(3),
+     decoration:BoxDecoration(color:const Color(0xd824202a),borderRadius:BorderRadius.circular(24)),
+     child:Column(mainAxisSize:MainAxisSize.min,children:[
+      if(widget.counts.isNotEmpty)Press(label:details?'ناحیه‌ها':'لایه‌ها',onTap:()=>setState(()=>details=!details),
+        child:Center(child:glyph(details?'back':'layers',size:20,color:Colors.white))),
+      Flexible(child:ListView(
+       key:ValueKey(details),primary:false,padding:EdgeInsets.zero,shrinkWrap:true,
+       children:details?[
+        item('رنگ ناحیه‌ها',violet,widget.pattern==null,()=>widget.selectPattern(null)),
+        for(final e in widget.counts.entries)item('${patternNames[e.key.index]} ‌${e.value==null?'—':fa(e.value!)}',e.key.color,widget.pattern==e.key,e.value==null?null:()=>widget.selectPattern(e.key)),
+       ]:[
+        item('همه',violet,widget.selected==null,()=>widget.selectZone(null)),
+        for(final z in widget.zones)item(zonesFa[z.index],z.color,z==widget.selected,()=>widget.selectZone(z==widget.selected?null:z)),
+       ],
+      )),
+     ]))));
  }
 }

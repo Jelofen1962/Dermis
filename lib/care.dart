@@ -148,7 +148,7 @@ class Care extends ChangeNotifier {
    if(entry.photo!=null){
      final image=FileImage(entry.photo!);
      await image.evict();
-     await ResizeImage.resizeIfNeeded(460,null,image).evict();
+     for(final width in [460,520]){await ResizeImage.resizeIfNeeded(width,null,image).evict();}
    }
   }
   Future<void> removeGuide(String id) async {

@@ -312,8 +312,10 @@ class _PhotoPageState extends State<PhotoPage> {
    care.resume.checkpoint();
   }
 
+  bool openingHistory=false;
   Future<void> history() async {
-    if (busy) return;
+    if (busy||openingHistory) return;
+    openingHistory=true;
     try {
       final store = await HistoryStore.open();
       if (!mounted) return;
@@ -332,16 +334,15 @@ class _PhotoPageState extends State<PhotoPage> {
         });
     } catch (_) {
       if (!mounted) return;
-      setState(() => stage = null);
       const bar = SnackBar(content: Text('تاریخچه باز نشد.'));
       ScaffoldMessenger.of(context).showSnackBar(bar);
-    }
+    }finally{openingHistory=false;}
   }
 
   String? stage;
   bool get busy => stage != null;
   Future<void> choose([bool camera = false]) async {
-    if (busy) return;
+    if (busy||openingHistory) return;
     answers.clear();
     setState(() {
       cancelled = false;
@@ -360,7 +361,7 @@ class _PhotoPageState extends State<PhotoPage> {
       final quality = (result['quality'] as List).cast<double>();
       final issue = retake(faces, quality);
       final workerTimer = Stopwatch()..start();
-      final map = faces.length == 4
+      final map = faces.length == 4 && issue==null
           ? await compute(extractSkin,(
               Size(result['width'].toDouble(), result['height'].toDouble()),
               (result['points'] as List).cast<double>(),
@@ -688,7 +689,7 @@ class _PhotoPageState extends State<PhotoPage> {
             controls:layers(analysis),
           toggle: map == null
                 ? null
-                : (){setState(()=>original=!original);rememberPhoto();},
+                : (){setState(()=>original=!original);},
             selectZone:(z)=>changeLayer(zone:selected==z?null:z),
             selectMetric:(i){setState(()=>metric=i);rememberPhoto();},
           overlay: map==null

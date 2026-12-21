@@ -26,6 +26,7 @@ class _AdvicePageState extends State<AdvicePage> {
     final id=analysis?.id;
     answers.clear();
     if(id==null)return;
+    if(care.resume.guideId!=id)care.resume.offsets.remove('guide');
     care.resume.guideId=id;
     if(analysis==widget.analysis&&!widget.rememberAnswers)answers.addAll(widget.answers??{});
     answers.addAll(care.resume.answers(id));
@@ -412,7 +413,7 @@ class _AdvicePageState extends State<AdvicePage> {
                       ),
                     ],
                   ],
-                )),
+                ),key:ValueKey((busy,analysis?.id))),
         ),
       ),
     );

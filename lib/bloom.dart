@@ -17,6 +17,7 @@ const _paths = {
   'cream': 'M3 10h18v7q0 3-3 3H6q-3 0-3-3ZM4 6h16v4H4ZM9 15h6',
   'serum': 'm5 15 11-11q3-3 5 1 1 1-1 3L9 19l-5 1ZM12 6l6 6M8 12l4 4',
   'eye': 'M2 12q10-15 20 0-10 15-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  'layers':'M2 7l10-5 10 5-10 5Z M2 12l10 5 10-5 M2 17l10 5 10-5',
   'sparkle': 'M10 4q0 8 8 8-8 0-8 9 0-9-8-9 8 0 8-8ZM19 2v6m-3-3h6',
 };
 
@@ -558,7 +559,7 @@ class Today extends StatelessWidget {
                                   style: small.copyWith(color: Colors.white),
                                 ),
                                 Text(
-                                  last == null ? 'بررسی عکس' : 'پوست شما از نزدیک',
+                                  last == null ? 'بررسی عکس' : 'پوست از نزدیک',
                                   style: titleStyle.copyWith(
                                     fontSize: 14,
                                     height: 1.6,

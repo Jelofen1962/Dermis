@@ -9,7 +9,7 @@ Retain the compositions, icon paths, weights, layering, proportions, image crops
 ## Foundations
 
 - Persian RTL throughout. Use start and end for placement. Keep physical coordinates for photos, light sources and artwork. Saturday begins the week. Display Solar Hijri dates and Persian digits including ۰ and ٪. Keep Gregorian day keys in storage. Isolate Latin runs. The back chevron points right. Do not reflect clocks, check marks, portraits or products.
-- Write brief conversational Persian with تو, Persian ی and ک and correct نیم‌فاصله. Treat observations as estimates. Keep the user in control of photos, storage, provider requests and reminders. Only the first welcome uses the supplied high-five emoji.
+- Write short, warm, professional Persian with شما. Retain the requested welcome line and the exact English creator signature. Use Persian ی and ک and correct نیم‌فاصله. Treat observations as estimates. Keep the user in control of photos, storage, provider requests and reminders. Only the first welcome uses the supplied high-five emoji.
 - Use Vazirmatn VF with explicit weight axes, zero tracking and upright text. Body 14/1.7, buttons 14 at 550, secondary labels and clocks 12 at 470, strip and metric captions 11 at 550, strong labels 15–16 at 680 and section headings 17 at 740. Alexandria VF titles use 21/1.4 at 730 and the hero percentage uses 36 at 650. Compact titles use 19. The creator quote may pair Markazi Text with Vazirmatn. Maximum two text families per screen.
 - Ink `#24202A`, muted `#635B6C`, lilac `#CDB9E8`, soft `#E8DFF4`, sand `#F3E9D8`, glass `#FFFFFFD9`. Use white highlights and one accent. No button outlines, section strokes, dividers or extra badges. Preserve accessible focus and legible photo gradients.
 - Canvas runs 160° from `#E4DCF1` to `#F7F2F3` at 84%. Layer an elliptical `#FAF7FD` light at 25% × 20% fading to transparent at 44%, with faint fixed grain. Keep shadows soft, with a white upper reflection and `#66518514` at y 10, blur 26. Cards use radius 30. Pills and circles use full rounding.
@@ -23,7 +23,7 @@ Retain the compositions, icon paths, weights, layering, proportions, image crops
 
 ## Navigation and other surfaces
 
-The floating bar has exactly three destinations in RTL order. Use a centered glass pill, 18 backdrop blur, white at 79%, 6 internal padding, 8 gaps, y 6 shadow with blur 24 and a 44-high active ink capsule. Inactive buttons are 50 wide. Active width equals label width plus 22 icon, 6 gap and 36 padding. Only the active label appears. Bottom gap 18, or 10 on phones. Keep the pill stationary above page motion. Never show it over a locked scan, onboarding or a modal.
+The floating bar has exactly three destinations in RTL order. Use a centered glass pill, white at 79% without a live backdrop blur, 6 internal padding, 8 gaps, y 6 shadow with blur 24 and a 44-high active ink capsule. Inactive buttons are 50 wide. Active width equals label width plus 22 icon, 6 gap and 36 padding. Only the active label appears. Bottom gap 18, or 10 on phones. Keep the pill stationary above page motion. Never show it over a locked scan, onboarding or a modal.
 
 Use shared canvas, panels, typography and controls for onboarding, profile, settings, AI, history, comparisons, maps and reports. Use the avatar for settings, history and guide access. Keep technical details behind explicit actions. Product drawings are local. Keep the original skin colors and map legends intact. Empty, denied, disconnected, cancelled and saving states must stay readable and actionable. Preserve the offline path, provider confirmation and the ability to delete keys without changing plans.
 
@@ -33,6 +33,7 @@ Motion conveys where the user went, what changed and what is still running. Timi
 
 | Interaction | Independent tracks and timing | Final state |
 | --- | --- | --- |
+| Opening credit | Use the supplied launcher artwork. Fade and lift it 10 px over 450 ms. Start the signature 100 ms later while private settings load concurrently. | `made with love and care by <JelofenTheDev./>` |
 | Welcome | Resolve blur 12 → 0 in 300 ms. Fade and move down into the feature sequence in 290 ms. Stagger the three feature reveals during the existing reading time. | Sharp welcome, then profile form |
 | Main destination | Begin exit and entry together. Ease out opacity and a short directional horizontal slide over 260–300 ms. Lift content 9 px over 260 ms with a 40 ms secondary offset. | One interactive page at zero offset |
 | Floating pill | Start on tap. Glide the indicator to its RTL target while morphing width over 280 ms. Independently reveal the label and interpolate icon color. | One selected destination with no residual scale |
@@ -50,6 +51,14 @@ Motion conveys where the user went, what changed and what is still running. Timi
 - Never keep a network request, storage write, camera lock or inference alive for animation. Never advance a progress indicator on a cosmetic timer. Block duplicate operations while saving. Cancel the real operation first. Ignore stale callbacks after disposal or cancellation.
 - With reduced motion, resolve movement, blur and stagger immediately. Stop decorative loops and automatic tip rotation. Keep manual tip changes, focus feedback, text, progress semantics and required onboarding reading time.
 - Isolate artwork and blur. Rebuild only moving parts. Avoid decoding full photos on animation frames. Keep scrolling independent from feedback. No flashing, bouncing page edges, idle product drift or parallax applied to measured photos.
+
+## Photo interaction and recovery
+
+Keep the face stationary. Put the vertical selector at the start edge of the portrait, below the heading and above the sheet. Provide 44 px controls with readable labels, independent scrolling, and a clear selected surface. Switch the list between areas and layers in 190 ms without moving the page. Keep the original-photo button outside the selector.
+
+Use amber for the forehead, cyan for image left, pink for image right, green for the nose and violet for the chin. These are location labels only. Show all measured regions together initially, reduce opacity outside a selected area and use a separate mark view for each pattern. Distinguish unavailable data from zero. Do not draw guessed points on an archived image.
+
+Preserve the active page, date, metric, history selections and reading positions. Never replay a request or destructive choice after restart. Within three hours offer an explicit choice between keeping both scans and replacing the earlier one. Closing the dialog keeps both.
 
 ## Verification
 

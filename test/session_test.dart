@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:dermis/advice.dart';
 import 'package:dermis/history.dart';
+import 'package:dermis/care.dart';
+import 'package:dermis/patterns.dart';
 import 'package:dermis/main.dart';
 import 'package:dermis/regions.dart';
 import 'package:dermis/resume.dart';
@@ -42,16 +44,21 @@ void main(){
   await s.load(file);
   s..day=DateTime(2026,3,4)..period=1..route='guide'..tab=2..metric=3..zone=1..photoId='a'..guideId='b';
   s.offsets['photo']=75;
+  s.comparison.addAll(['a','b']);
+  s.chartMetric='Model spot candidates';
   s.record('a',{0:questions.values.first.first});
   await s.persist();
   final t=ResumeState();
   await t.load(file);
   expect((t.day,t.period,t.route,t.tab,t.metric,t.zone),(s.day,1,'guide',2,3,1));
   expect(t.answers('a'),s.answers('a'));
+  expect(t.comparison,{'a','b'});
+  expect(t.chartMetric,s.chartMetric);
   expect(t.answers('b'),isEmpty);
   expect(t.offsets['photo'],75);
   t.forget('a');
   expect(t.answers('a'),isEmpty);
+  expect(t.comparison,{'b'});
   expect(t.guideId,'b');
   expect(t.photoId,isNull);
   expect(t.offsets,isEmpty);
@@ -88,12 +95,38 @@ void main(){
   }
  });
 
+ testWidgets('creator links are opt-in and use the two native openers',(tester)async{
+  final messenger=tester.binding.defaultBinaryMessenger;
+  final methods=<String>[];
+  messenger.setMockMethodCallHandler(bridge,(call)async{methods.add(call.method);return null;});
+  addTearDown(()=>messenger.setMockMethodCallHandler(bridge,null));
+  await tester.pumpWidget(MaterialApp(home:Builder(builder:(ctx)=>TextButton(onPressed:()=>creatorMessage(ctx),child:const Text('open')))));
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
+  expect(find.text(rights),findsOneWidget);
+  expect(methods,isEmpty);
+  for(final label in ['تماس تلفنی','تلگرام']){
+   await tester.ensureVisible(find.text(label));
+   await tester.pumpAndSettle();
+   await tester.tap(find.text(label));
+   await tester.pumpAndSettle();
+  }
+  expect(methods,['dialCreator','telegramCreator']);
+ });
+
  testWidgets('vertical picker selects an area without moving the page',(tester)async{
   Zone? zone;
-  await tester.pumpWidget(MaterialApp(home:Scaffold(body:SizedBox(width:84,height:300,child:LayerPicker(zones:Zone.values,selected:null,pattern:null,counts:const {},selectZone:(z)=>zone=z,selectPattern:(_){})))));
+  PatternKind? selected;
+  final kind=PatternKind.values.first;
+  await tester.pumpWidget(MaterialApp(home:Scaffold(body:SizedBox(width:100,height:330,child:LayerPicker(zones:Zone.values,selected:null,pattern:null,counts:{kind:2},selectZone:(z)=>zone=z,selectPattern:(k)=>selected=k)))));
   expect(tester.getCenter(find.text('بینی')).dy,greaterThan(tester.getCenter(find.text('پیشانی')).dy));
   await tester.tap(find.text('بینی'));
   await tester.pumpAndSettle();
   expect(zone,Zone.nose);
+  await tester.tap(find.bySemanticsLabel('لایه‌ها'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.textContaining(patternNames.first));
+  await tester.pumpAndSettle();
+  expect(selected,kind);
  });
 }

@@ -6,23 +6,25 @@ Only the model export and Flutter build workflows belong in this repository.
 
 [Android builds](https://github.com/Jelofen1962/Dermis/actions/workflows/flutter-build.yml) · [Model validation](https://github.com/Jelofen1962/Dermis/actions/workflows/model-export.yml) · [Scan audit](SCAN-AUDIT.md)
 
-## درمیس • نسخه‌ی ۲
+## درمیس • نسخه‌ی ۲٫۲
 
-درمیس عکس رو روی گوشی بررسی می‌کنه. برای دیدن نتیجه، نیازی به اینترنت یا کلید نداری. برنامه‌ی پیشنهادی هوش مصنوعی فقط با تأیید خودت ساخته می‌شه. این ابزار آزمایشیه و بیماری پوستی رو تشخیص نمی‌ده.
+درمیس عکس شما را روی گوشی بررسی می‌کند. برای دیدن نتیجه به اینترنت یا کلید نیاز ندارید. برآوردها به نور و کیفیت عکس وابسته‌اند و جای تشخیص پزشکی را نمی‌گیرند.
 
-۱. یک عکس روشن از روبه‌رو بگیر یا از گالری انتخاب کن. هنگام بررسی می‌تونی درباره‌ی نوع پوست، حساسیت و اولویتت جواب بدی. هر سه سؤال اختیاری‌ان.
+۱. در نور ملایم از روبه‌رو عکس بگیرید یا از گالری انتخاب کنید. هنگام بررسی، پرسش‌های اختیاری یکی‌یکی نمایش داده می‌شوند. با «پرسش بعدی» می‌توانید از هر پرسش بگذرید.
 
-۲. روی ناحیه‌های صورت بزن و لایه‌ها رو ببین. تعداد نقاط و درصد انجام روتین، نمره‌ی سلامت پوست نیستن.
+۲. با لمس نوار عمودی روی تصویر ناحیه‌ی دلخواهتان را ببینید. «لایه‌ها» نشانه‌های هر بخش را نمایش می‌دهد. برای مقایسه با عکس اصلی، نماد چشم را لمس کنید.
 
-۳. توی «فضای من» به «تنظیمات هوش مصنوعی» برو. برای بررسی آفلاین «فقط روی گوشی» رو انتخاب کن. برای راهنمای آنلاین، سرویس رو انتخاب کن و کلید شخصی‌ات رو وارد کن. آزمایش اتصال فقط یک پیام کوتاه می‌فرسته. اگه «روی این گوشی بمونه» رو روشن نکنی، با بسته شدن کامل برنامه کلید پاک می‌شه. هر وقت خواستی می‌تونی همین‌جا کلید رو عوض یا حذف کنی.
+۳. اگر از آخرین بررسی ذخیره‌شده کمتر از سه ساعت گذشته باشد، می‌توانید هر دو را نگه دارید یا قبلی را جایگزین کنید. با بستن پیام، هر دو بررسی می‌مانند. فایل اصلی در گالری تغییری نمی‌کند.
 
-توی «راهنما» بررسی دلخواهت رو انتخاب کن و جواب‌ها رو مرور کن. با تأیید تو، نتیجه‌ی بررسی و جواب‌ها برای ساخت برنامه فرستاده می‌شن. آزمایش اتصال و ساخت برنامه ممکنه هزینه داشته باشن. توضیح، محصولات و مراحل صبح و شب به‌ترتیب نمایش داده می‌شن.
+۴. در «فضای من» به «تنظیمات هوش مصنوعی» بروید. برای راهنمای آنلاین سرویس و کلید را انتخاب کنید. آزمایش اتصال تنها یک پیام کوتاه می‌فرستد. ذخیره‌ی کلید روی گوشی اختیاری است. هر زمان بخواهید می‌توانید کلید را تغییر دهید یا پاک کنید.
 
-۴. توی تقویم هر قدم رو که انجام دادی تیک بزن. یادآور هر نوبت رو جدا روشن کن و ساعت بده. فعال کردن برنامه‌ی جدید، مراحل و تیک‌های امروز رو جایگزین می‌کنه.
+۵. پیش از تأیید، پاسخ‌هایتان را در «مرور پاسخ‌ها» ببینید یا حذف کنید. با تأیید شما، نتایج و پاسخ‌ها برای تهیه‌ی توضیحات، پیشنهاد محصولات و برنامه‌ی صبح و شب ارسال می‌شوند. آزمایش اتصال و تهیه‌ی برنامه ممکن است هزینه داشته باشند.
 
-## Android 2.1 • Jelofen
+۶. در تقویم، قدم‌های انجام‌شده را علامت بزنید. یادآور صبح و شب را می‌توانید جداگانه فعال کنید. با انتخاب نام سازنده در «فضای من» پیام و راه‌های تماس را می‌بینید.
 
-The native interface follows **شکوفه**, the third design. [style.md](style.md) defines the reference layouts, product artwork, RTL behavior and motion. The floating pill opens Home, Calendar and Photo Analysis. Tap the avatar for profile editing, history, provider settings and saved plans. Scroll below the analysis sheet to start another scan, request guidance, inspect layers or export the detailed report.
+## Android 2.2 • Jelofen
+
+The native interface follows **شکوفه**, the third design. [style.md](style.md) defines the reference layouts, product artwork, RTL behavior and motion. The floating pill opens Home, Calendar and Photo Analysis. Tap the avatar for profile editing, history, provider settings and saved plans. Use the vertical selector on the photo for regions and layers. Scroll below the analysis sheet to start another scan, request guidance or export a detailed report.
 
 | Surface | Behavior |
 | --- | --- |
@@ -31,6 +33,14 @@ The native interface follows **شکوفه**, the third design. [style.md](style.
 | Guide | One authenticated, text-only streamed response. No prompt clipboard, ZIP sharing, file imports or arbitrary provider selection. |
 | Calendar | Solar Hijri display with Persian digits. The date picker and existing storage keys remain Gregorian. Tap the heading for another date and the bell for the selected period. Reminders start off. Android may defer notifications in idle mode. |
 | History | Saves previews and measurements privately when enabled. The technical PDF stays English. |
+
+### Returning to a session
+
+- Startup opens the newest valid saved preview. Full history loads on demand. The million-pixel region pass runs on a worker isolate. Flutter creates drawing paths from the worker's rectangles on demand. Model inputs, weights and thresholds are unchanged.
+- Private local checkpoints keep the current tab, scroll positions, date, period, selected region and metric, comparison pair, chart choices, guide and saved answers. A deleted scan loses its linked answers. Restarting never resumes a camera capture, unsaved scan, provider request or pending confirmation. Live overlays stay in memory.
+- Each local profile sees a shuffled set of 100 optional questions. The next question is reserved on disk before display. Skipping counts as seen. The order survives a normal restart and resets after exhaustion. Clearing app data or losing the checkpoint also resets it. Editing the profile name does not reset the order.
+- Replacement is offered only for a newer scan less than three hours after the last valid saved one. A dismissal keeps both. Replacement saves the new entry first, keeps the old title and then deletes the prior entry and its linked plan. Removing the active plan resets today's schedule. If the new save fails the old scan remains.
+- The launcher and animated credit share the supplied [icon.png](icon.png). The creator sheet opens the phone dialer or a Telegram link only on request.
 
 ### Compare the interface concepts
 
@@ -98,7 +108,7 @@ Left and right refer to the displayed image. Clear photo removes the current
 preview and map. History is optional. Clearing the current photo leaves
 saved analyses and exported PDFs intact.
 
-This build is for **private, non-commercial research and evaluation**.
+This build is for **private, non-commercial research and evaluation**. All rights reserved by JelofenTheDev. Commercial use requires the creator’s prior permission. Third-party components remain subject to their own licenses.
 [SegFormer MiT-B5](https://huggingface.co/jonathandinu/face-parsing)
 uses CelebAMask-HQ. [Xenova](https://huggingface.co/Xenova/face-parsing)
 provides the ONNX conversion. [Glowlytics](https://huggingface.co/mufasabrownie/glowlytics-skin-models)
