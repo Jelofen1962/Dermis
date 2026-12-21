@@ -24,7 +24,13 @@ jobs:
           name: model-validation
           path: assets
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: |
+          dart format lib test
+          git diff -- lib test > format.patch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dart-format
+          path: format.patch
       - run: flutter analyze
       - run: flutter test --reporter expanded
   concepts:

@@ -17,10 +17,8 @@ class CanvasPage extends StatelessWidget {
     decoration: const BoxDecoration(
       color: paper,
       gradient: LinearGradient(
-        begin: Alignment(-.42, 1),
-        end: Alignment(.42, -1),
-        stops: [0, .49, 1],
-        colors: [Color(0xfff3ecee), Color(0xfff6f4f6), Color(0xffeee9f5)],
+        begin:Alignment(-1,-1),end:Alignment(1,1),
+        stops:[0,.84],colors:[Color(0xffe4dcf1),Color(0xfff7f2f3)],
       ),
     ),
     child: Stack(
@@ -43,6 +41,10 @@ class _Grain extends CustomPainter {
   const _Grain();
   @override
   void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width,size.height);
+    canvas.drawRect(const Rect.fromLTWH(0,0,1,1),Paint()..shader=ui.Gradient.radial(const Offset(.25,.2),.34,const [Color(0xfffaf7fd),Color(0x00faf7fd)]));
+    canvas.restore();
     final rand = math.Random(42);
     final brush = Paint()
       ..strokeWidth = .8
@@ -62,74 +64,6 @@ class _Grain extends CustomPainter {
 
   @override
   bool shouldRepaint(_Grain old) => false;
-}
-
-class Ring extends StatelessWidget {
-  final double value;
-  final double size;
-  const Ring(this.value, {this.size = 94, super.key});
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: value),
-    duration: motion(context, 300),
-    curve: Curves.easeOut,
-    builder: (_, v, child) => SizedBox.square(
-      dimension: size,
-      child: CustomPaint(
-        painter: _Arc(v),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: FittedBox(
-              child: Text('${fa((v * 100).round())}٪', style: titleStyle),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _Arc extends CustomPainter {
-  final double value;
-  _Arc(this.value);
-  @override
-  void paint(Canvas c, Size s) {
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 9
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0xffeae7ee);
-    final r = (Offset.zero & s).deflate(5);
-    c.drawOval(
-      r,
-      p
-        ..color = ink.withAlpha(22)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
-    c.drawOval(
-      r,
-      p
-        ..maskFilter = null
-        ..color = const Color(0xffeae7ee),
-    );
-    if (value > 0)
-      c.drawArc(
-        r,
-        -math.pi / 2,
-        -2 * math.pi * value,
-        false,
-        p
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xffc8b7ee), Color(0xff967cbe)],
-          ).createShader(r),
-      );
-  }
-
-  @override
-  bool shouldRepaint(_Arc old) => old.value != value;
 }
 
 class Questions extends StatefulWidget {
@@ -303,64 +237,64 @@ class Bottle extends StatelessWidget {
   );
 }
 
-class _BottlePaint extends CustomPainter {
-  final String kind;
-  _BottlePaint(this.kind);
-  @override
-  void paint(Canvas c, Size s) {
-    final p = Paint();
-    void rect(double x, double y, double w, double h, double r, Color color) {
-      c.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r)),
-        p
-          ..color = color
-          ..shader = w < 6 || h < 5
-              ? null
-              : LinearGradient(
-                  colors: [
-                    Color.lerp(color, ink, .18)!,
-                    Color.lerp(color, Colors.white, .45)!,
-                    color,
-                    Color.lerp(color, ink, .32)!,
-                  ],
-                  stops: const [0, .28, .6, 1],
-                ).createShader(Rect.fromLTWH(x, y, w, h)),
-      );
-    }
-
-    final jar = kind == 'cream';
-    final tone = switch (kind) {
-      'spf' => const Color(0xffecdbbe),
-      'serum' => const Color(0xffc9b4df),
-      'cleanser' => const Color(0xffddd9df),
-      _ => const Color(0xfff3eff9),
-    };
-    c.drawOval(const Rect.fromLTWH(4, 58, 40, 6), p..color = ink.withAlpha(18));
-    if (jar) {
-      rect(3, 31, 42, 29, 9, tone);
-      rect(3, 25, 42, 10, 4, ink);
-    } else {
-      rect(17, 10, 14, 12, 3, ink);
-      if (kind == 'serum') rect(20, 2, 8, 11, 4, ink);
-      if (kind == 'cleanser') {
-        rect(21, 5, 6, 9, 1, ink);
-        rect(13, 3, 16, 4, 2, ink);
-      }
-      rect(10, 18, 28, 42, 7, tone);
-      rect(13, 22, 3, 30, 2, Colors.white60);
-    }
-    rect(16, 40, 16, 2, 1, ink);
-    rect(19, 44, 10, 1, 1, quiet);
-  }
-
-  @override
-  bool shouldRepaint(_BottlePaint old) => old.kind != kind;
+class _BottlePaint extends CustomPainter{
+ final String kind;
+ _BottlePaint(this.kind);
+ @override void paint(Canvas c,Size size){
+  drawProduct(c,size.center(const Offset(0,5)),kind,12);
+ }
+ @override bool shouldRepaint(_BottlePaint old)=>kind!=old.kind;
 }
 
-IconData careIcon(String kind) => switch (kind) {
-  'cleanser' => CupertinoIcons.drop,
-  'serum' => CupertinoIcons.eyedropper,
-  'cream' => CupertinoIcons.circle,
-  'spf' => CupertinoIcons.sun_max,
-  _ => CupertinoIcons.moon,
-};
+// Product dimensions are in em, shared by the 12 px thumbnails and the stage.
+void drawProduct(Canvas canvas,Offset center,String kind,double em,{double angle=0}){
+ final jar=kind=='cream',sun=kind=='spf',serum=kind=='serum';
+ final w=jar?3.0:2.0,h=jar?1.7:serum?2.5:3.3;
+ final (tint,shade)=switch(kind){
+  'cream'=>(const Color(0xfff6f2fa),const Color(0xffb9a9c9)),
+  'spf'=>(const Color(0xfff8e8cd),const Color(0xffc7aa8a)),
+  'cleanser'=>(const Color(0xfff6f3f1),const Color(0xffbcb2ba)),
+  _=>(const Color(0xffddd4ee),const Color(0xff9c89b4)),
+ };
+ canvas.save();
+ canvas.translate(center.dx,center.dy);
+ canvas.rotate(angle);
+ canvas.scale(em);
+ canvas.translate(-w/2,-h/2);
+ void shape(Rect rect,double top,double bottom,Gradient gradient){
+  final r=RRect.fromRectAndCorners(rect,topLeft:Radius.circular(top),topRight:Radius.circular(top),bottomLeft:Radius.circular(bottom),bottomRight:Radius.circular(bottom));
+  canvas.drawRRect(r.shift(const Offset(0,.12)),Paint()..color=const Color(0x222d1b3c)..maskFilter=const MaskFilter.blur(BlurStyle.normal,.09));
+  canvas.drawRRect(r,Paint()..shader=gradient.createShader(rect));
+ }
+ shape(Rect.fromLTWH(0,0,w,h),sun?.1:.45,sun?.4:.3,LinearGradient(colors:[shade,tint,Colors.white,tint,shade],stops:const [0,.13,.27,.52,.98]));
+ final inset=jar?0.0:sun?.1:.18;
+ final cap=jar?.62:sun?.6:serum?1.2:.96;
+ shape(Rect.fromLTWH(w*inset,sun?h*.92:h*.04-cap,w*(1-2*inset),cap),serum?1:.16,.08,const LinearGradient(colors:[Color(0xff2c2633),Color(0xff726879),Color(0xff393240),Color(0xff241e2b)],stops:[0,.3,.72,1]));
+ if(!jar)canvas.drawCircle(Offset(w*.5,h*.28+w*.08),w*.08,Paint()..color=const Color(0xff65566d));
+ for(int i=0;i<2;i++)canvas.drawRect(Rect.fromLTWH(w*.25,h*.52+i*.28,w*.5,.15),Paint()..color=Color(i==0?0xff574963:0x8065566d));
+ canvas.restore();
+}
+
+class ProductStage extends CustomPainter{
+ const ProductStage(this.small);
+ final bool small;
+ @override void paint(Canvas c,Size size){
+  final sx=size.width/358,sy=size.height/(small?120:240);
+  c.save();
+  c.scale(sx,sy);
+  final bounds=Rect.fromLTWH(0,0,358,small?120:240);
+  c.drawRect(bounds,Paint()..shader=const LinearGradient(begin:Alignment(-.6,-1),end:Alignment(.6,1),colors:[Color(0xffe1d3ef),Color(0xffeee7f7),Color(0xffcfbfdf)],stops:[0,.62,1]).createShader(bounds));
+  c.drawRect(bounds,Paint()..shader=ui.Gradient.radial(Offset(86,bounds.height*.45),145,const [Color(0xfffff9f6),Color(0x00fff9f6)]));
+  if(small){c.translate(0,120);c.scale(.59);c.translate(0,-207);}
+  const base=Rect.fromLTWH(-41,160,220,60);
+  c.drawOval(base.shift(const Offset(0,25)),Paint()..maskFilter=const MaskFilter.blur(BlurStyle.normal,12)..color=const Color(0x3663516a));
+  c.drawOval(base.shift(const Offset(0,12)),Paint()..color=const Color(0xffd2c2df));
+  c.drawOval(base,Paint()..shader=const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xffcfc0de),Color(0xfffffbff)]).createShader(base));
+  c.drawOval(const Rect.fromLTWH(-42,177,220,26),Paint()..maskFilter=const MaskFilter.blur(BlurStyle.normal,8)..color=const Color(0x61715687));
+  drawProduct(c,const Offset(60,109),'spf',35,angle:-math.pi/18);
+  drawProduct(c,const Offset(118,146),'serum',32,angle:math.pi/22.5);
+  drawProduct(c,const Offset(80,182),'cream',27);
+  c.restore();
+ }
+ @override bool shouldRepaint(ProductStage old)=>small!=old.small;
+}

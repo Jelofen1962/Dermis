@@ -6,19 +6,19 @@ import 'package:flutter/services.dart';
 import 'history.dart';
 
 const bridge = MethodChannel('dermis/photo');
-const lilac = Color(0xffe9e2f4),
-    violet = Color(0xffcebee6),
+const lilac = Color(0xffe8dff4),
+    violet = Color(0xffcdb9e8),
     paper = Color(0xffeeecef),
     card = Color(0xfff7f6f8),
     sand = Color(0xfff3e9d8),
-    ink = Color(0xff282530),
-    quiet = Color(0xff615c68);
+    ink = Color(0xff24202a),
+    quiet = Color(0xff635b6c);
 const gap = SizedBox(height: 16);
 const titleStyle = TextStyle(
   fontFamily: 'Alexandria',
-  fontSize: 24,
-  height: 1.5,
-  fontVariations: [FontVariation('wght', 720)],
+  fontSize: 21,
+  height: 1.4,
+  fontVariations: [FontVariation('wght', 730)],
 );
 const sub = TextStyle(
   fontSize: 16,
@@ -50,34 +50,16 @@ String clock(int minutes) => fa(
 );
 const times = ['صبح', 'شب'];
 
-Widget panel(List<Widget> children, {Color color = card, double pad = 16}) =>
-    Container(
-      padding: EdgeInsets.all(pad),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [Color.lerp(color, Colors.white, .52)!, color],
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0d625273),
-            offset: Offset(0, 7),
-            blurRadius: 18,
-          ),
-          BoxShadow(
-            color: Color(0x65ffffff),
-            offset: Offset(-1, -2),
-            blurRadius: 5,
-          ),
-        ],
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
-      ),
-    );
+const glass=Color(0xd9ffffff);
+const lift=[BoxShadow(color:Color(0x14665185),offset:Offset(0,10),blurRadius:26)];
+BoxDecoration surface({Color color=glass,double radius=30,Gradient? gradient})=>BoxDecoration(
+  color:color,gradient:gradient,boxShadow:lift,borderRadius:BorderRadius.circular(radius),
+);
+
+Widget panel(List<Widget> children,{Color color=glass,double pad=16})=> Container(
+  padding:EdgeInsets.all(pad),decoration:surface(color:color),
+  child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:children),
+);
 
 class Care extends ChangeNotifier {
   static final shared = Care();
@@ -88,6 +70,13 @@ class Care extends ChangeNotifier {
   String? active;
   Map<String, List<StepItem>> past = {};
   List<StepItem> onDay(String date) => past[date] ?? steps;
+  void toggle(BuildContext context,DateTime day,int index){
+    if(DateUtils.dateOnly(day).isAfter(DateTime.now()))return;
+    final completed=done.putIfAbsent(dayKey(day),()=> <int>{});
+    if(!completed.remove(index))completed.add(index);
+    HapticFeedback.selectionClick();
+    save(context);
+  }
   Future<void> install(String id, Guide guide) async {
     final today = dayKey(DateTime.now());
     final old = (steps, active, guides[id], done[today], Map.of(past));

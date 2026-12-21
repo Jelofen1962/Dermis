@@ -10,6 +10,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_secure_storage: 10.0.0
   http: ^1.4.0
+  path_drawing: ^1.0.1
+  shamsi_date: ^1.0.2
   pdf: 3.11.3
   flutter:
     sdk: flutter
