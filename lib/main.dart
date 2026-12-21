@@ -1088,7 +1088,9 @@ class _PhotoPageState extends State<PhotoPage> {
                                                 onTap: () {
                                                   HapticFeedback.selectionClick();
                                                   if (i == 0 && current) {
-                                                    channel.invokeMethod('forgetPhoto');
+                                                    channel.invokeMethod(
+                                                      'forgetPhoto',
+                                                    );
                                                     setState(clear);
                                                   } else if (i == 2) {
                                                     history();

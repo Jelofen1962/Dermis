@@ -119,18 +119,21 @@ class _ProgressPageState extends State<ProgressPage> {
                   ),
                   const SizedBox(height: 16),
                   panel([
-                  Text('تغییر از اولین تا آخرین بررسی', style: text.titleSmall),
-                  Text(
-                    available.length < 2
-                        ? 'دو بررسی لازمه'
-                        : fa(changeText(available.first, available.last)),
-                    style: text.headlineMedium,
-                  ),
-                  Text(
-                    fa(
-                      '${available.length} از ${entries.length} بررسی • از قدیم به جدید',
+                    Text(
+                      'تغییر از اولین تا آخرین بررسی',
+                      style: text.titleSmall,
                     ),
-                  ),
+                    Text(
+                      available.length < 2
+                          ? 'دو بررسی لازمه'
+                          : fa(changeText(available.first, available.last)),
+                      style: text.headlineMedium,
+                    ),
+                    Text(
+                      fa(
+                        '${available.length} از ${entries.length} بررسی • از قدیم به جدید',
+                      ),
+                    ),
                   ]),
                   const SizedBox(height: 12),
                   const Text(
@@ -189,28 +192,31 @@ class _Bar extends StatelessWidget {
           final width = box.maxWidth;
           return SizedBox(
             height: 10,
-            child: ClipRRect(borderRadius:BorderRadius.circular(8),child:Stack(
-              fit: StackFit.expand,
-              children: [
-                const ColoredBox(color: Colors.white),
-                AnimatedPositionedDirectional(
-                  duration:motion(context),
-                  curve:Curves.easeOutCubic,
-                  start: math.min(zero, end) * width,
-                  width: (end - zero).abs() * width,
-                  top: 2,
-                  bottom: 2,
-                  child: const ColoredBox(color: lilac),
-                ),
-                PositionedDirectional(
-                  start: zero * (width - 1),
-                  width: 1,
-                  top: 0,
-                  bottom: 0,
-                  child: ColoredBox(color: colors.onSurface),
-                ),
-              ],
-            )),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const ColoredBox(color: Colors.white),
+                  AnimatedPositionedDirectional(
+                    duration: motion(context),
+                    curve: Curves.easeOutCubic,
+                    start: math.min(zero, end) * width,
+                    width: (end - zero).abs() * width,
+                    top: 2,
+                    bottom: 2,
+                    child: const ColoredBox(color: lilac),
+                  ),
+                  PositionedDirectional(
+                    start: zero * (width - 1),
+                    width: 1,
+                    top: 0,
+                    bottom: 0,
+                    child: ColoredBox(color: colors.onSurface),
+                  ),
+                ],
+              ),
+            ),
           );
         },
       ),
@@ -265,7 +271,15 @@ class _AnalysisPageState extends State<AnalysisPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final entry in entries)
-                        Expanded(child: Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:preview(entry.photo, entry.title)))),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: preview(entry.photo, entry.title),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -295,10 +309,19 @@ class _AnalysisPageState extends State<AnalysisPage> {
               ],
             ),
             const SizedBox(height: 12),
-            if(!pair)
-              FilledButton.icon(onPressed:()=>Navigator.push(context, MaterialPageRoute<void>(builder:(_)=>AdvicePage(analysis:items.single))), icon:const Icon(Icons.auto_awesome_outlined),label:const Text('برنامه‌ی مراقبت این عکس')),
-            const SizedBox(height:12),
-            const Text(_caution,style:hint),
+            if (!pair)
+              FilledButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => AdvicePage(analysis: items.single),
+                  ),
+                ),
+                icon: const Icon(Icons.auto_awesome_outlined),
+                label: const Text('برنامه‌ی مراقبت این عکس'),
+              ),
+            const SizedBox(height: 12),
+            const Text(_caution, style: hint),
             const SizedBox(height: 12),
             _Areas(
               areasFor(items),

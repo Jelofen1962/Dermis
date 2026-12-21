@@ -86,12 +86,14 @@ class _AdvicePageState extends State<AdvicePage> {
       children: [
         for (final id in other)
           ExpansionTile(
-            key:ValueKey(id),
-            initiallyExpanded:id==care.active && widget.analysis==null,
+            key: ValueKey(id),
+            initiallyExpanded: id == care.active && widget.analysis == null,
             title: Text(
               'برنامه‌ی ${fa(DateTime.fromMicrosecondsSinceEpoch(int.parse(id)).toString().substring(0, 16))}',
             ),
-            subtitle: Text(id==care.active?'برنامه‌ی فعلی تقویم':'بدون ذخیره‌ی عکس'),
+            subtitle: Text(
+              id == care.active ? 'برنامه‌ی فعلی تقویم' : 'بدون ذخیره‌ی عکس',
+            ),
             children: [
               content(care.guides[id]!.data),
               TextButton(
@@ -298,7 +300,7 @@ class _AdvicePageState extends State<AdvicePage> {
                     if (analysis != null && !busy) ...[
                       if (entries.length > 1)
                         DropdownButtonFormField<Analysis>(
-                          itemHeight:null,
+                          itemHeight: null,
                           value: analysis,
                           isExpanded: true,
                           decoration: const InputDecoration(

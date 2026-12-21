@@ -4,6 +4,8 @@ Android builds and model validation run exclusively on GitHub-hosted runners.
 Keep model weights, user photos, signing keys and generated build output out of Git.
 Only the model export and Flutter build workflows belong in this repository.
 
+[Android builds](https://github.com/Jelofen1962/Dermis/actions/workflows/flutter-build.yml) · [Model validation](https://github.com/Jelofen1962/Dermis/actions/workflows/model-export.yml) · [Scan audit](SCAN-AUDIT.md)
+
 ## درمیس • نسخه‌ی ۲
 
 درمیس عکس رو روی گوشی بررسی می‌کنه. برای دیدن نتیجه، نیازی به اینترنت یا کلید نداری. برنامه‌ی پیشنهادی هوش مصنوعی فقط با تأیید خودت ساخته می‌شه. این ابزار آزمایشیه و بیماری پوستی رو تشخیص نمی‌ده.
@@ -61,6 +63,9 @@ The same JSON object drives both providers. A minimal illustrative response foll
 ```
 
 The SSE decoder handles split UTF-8 and JSON string escapes. The UI renders complete sections as they arrive. Product IDs must be unique within p1–p8. Allowed types are cleanser, serum, cream, spf and other. Both periods are required, in 24-hour order. Each item must resolve to a listed product, with no duplicate use in the same period. A malformed or interrupted response leaves the existing plan intact. A low temperature and validation constrain output, but the provider can still vary the wording or give poor advice.
+
+### Finding a saved plan
+Open **تاریخچه** and choose **برنامه‌ی ذخیره‌شده** on the scan, or open its detail page and choose **برنامه‌ی مراقبت این عکس**. Opening a previous plan leaves the current calendar unchanged. With history auto-save disabled, a confirmed plan still saves independently of the photo. Find it under **راهنما**. Deleting the active guide returns the calendar to the starter routine. Earlier days with recorded checkmarks keep their steps.
 
 ### Device acceptance
 
@@ -307,17 +312,17 @@ scan saves a re-encoded JPEG preview and analysis together. With auto-save
 off, choose **ذخیره‌ی عکس و نتیجه** on the results page to save manually.
 The archive contains no original path, landmark coordinates or per-pixel maps.
 
-Open **History** for the newest entries first. Tap one to review it or
-select two and tap **Compare**. The earlier analysis appears first. Pinch
+Open **تاریخچه** for the newest entries first. Tap one to review it or
+select two and tap **مقایسه**. The earlier analysis appears first. Pinch
 to zoom both previews together. Measurements can be compared even without
-photos. Use **View progress** to chart an individual measurement for the
+photos. Use **روند تغییرات** to chart an individual measurement for the
 whole photo or a region, oldest first. Missing values stay unavailable.
 Change uses the first and last available values. Percentage differences
 are percentage points. Check region coverage, sample quality, lighting,
 pose and distance before interpreting a change. These comparisons describe
 images and cannot establish improvement or deterioration in skin health.
 
-Use an entry's menu to rename or delete it. **Delete all history** requires
+Use an entry's menu to rename or delete it. **حذف کل تاریخچه** requires
 confirmation. Deleting entries removes their saved previews, leaving the
 original photos and exported files untouched. History uses Android's
 app-private no-backup directory. No cloud sync or account is required.

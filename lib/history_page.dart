@@ -179,9 +179,11 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   void open(Widget page) {
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page)).then((_){
-      if(mounted)setState((){});
-    });
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page)).then(
+      (_) {
+        if (mounted) setState(() {});
+      },
+    );
   }
 
   void select(String id) {
@@ -283,8 +285,8 @@ class _HistoryPageState extends State<HistoryPage> {
         final a = entry.analysis;
         final checked = a != null && selected.contains(a.id);
         return Card(
-          margin:const EdgeInsets.only(bottom:10),
-          color: checked?lilac:card,
+          margin: const EdgeInsets.only(bottom: 10),
+          color: checked ? lilac : card,
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 6),
             selected: checked,

@@ -94,8 +94,10 @@ ThemeData studioTheme() {
     ),
     checkboxTheme: CheckboxThemeData(
       side: BorderSide.none,
-      fillColor: WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?ink:lilac),
-      shape:const CircleBorder(),
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? ink : lilac,
+      ),
+      shape: const CircleBorder(),
     ),
     switchTheme: const SwitchThemeData(
       trackOutlineColor: WidgetStatePropertyAll(Colors.transparent),
