@@ -33,8 +33,7 @@ void main() {
         final width = data['source'][0] as int;
         final readings = measureScan((
           boxes: file('boxes').readAsBytesSync().buffer.asFloat32List(),
-          frontFacing:
-              map.frame.nose.dx.abs() <= .15 && map.frame.mouth.dx.abs() <= .16,
+          frontFacing: map.frontal,
           expected: map.expected,
           windowSkin: map.windowSkin!,
           coreCoverage: map.coreCoverage!,
@@ -73,6 +72,7 @@ void main() {
           jsonEncode({
             'regions': readings.length,
             'patterns': patterns,
+            'eye_limits': eyeLimitations(map, readings),
             'boxes': [
               for (final r in readings.values)
                 for (final m in r.combined)

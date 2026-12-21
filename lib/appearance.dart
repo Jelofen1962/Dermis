@@ -119,6 +119,20 @@ bool unevenLight(Map<Zone, Reading> readings) {
       (left.shadow - right.shadow).abs() >= shadowGapLimit;
 }
 
+List<String> eyeLimitations(SkinMap map, Map<Zone, Reading> readings) {
+  final reasons = <String>[
+    if (!map.frontal) 'pose',
+    if (!map.eyeSupport) 'eye visibility',
+    if (unevenLight(readings)) 'uneven lighting',
+    for (final side in [Zone.left, Zone.right])
+      if (readings[side]?.strong != true) 'limited ${side.label} sample',
+  ];
+  if (reasons.isEmpty && readings[Zone.left]?.details.eye == null) {
+    reasons.add('insufficient or unbalanced under-eye samples');
+  }
+  return reasons;
+}
+
 Map<Zone, Reading> measure(
   Photo photo, {
   DetailInput? detail,

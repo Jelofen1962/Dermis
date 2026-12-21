@@ -147,6 +147,7 @@ class SkinMap {
   final List<int>? windowSkin;
   final List<double>? coreCoverage;
   final bool eyeSupport;
+  bool get frontal => frame.nose.dx.abs() <= .15 && frame.mouth.dx.abs() <= .16;
 
   final double eyeSpan;
   final List<int> expected;
@@ -208,8 +209,8 @@ class SkinMap {
             if (skin) windowSkin[z.index]++;
             final central = switch (z) {
               Zone.forehead => u < .58 && v > -.92 && v < -.45,
-              Zone.left || Zone.right =>
-                u > .4 && u < .78 && v > .39 && v < .68,
+              Zone.left ||
+              Zone.right => u > .4 && u < .78 && v > .39 && v < .68,
               Zone.nose => (p.dx - frame.nose.dx).abs() < .12 && v > .12,
               Zone.chin =>
                 (p.dx - frame.mouth.dx).abs() < .32 &&

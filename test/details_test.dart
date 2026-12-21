@@ -96,6 +96,39 @@ void main() {
     expect(report.region(Zone.left)['Pigmentation-like area'], '1.8%');
   });
 
+  test('broad warm patches and neutral shadows stay distinct', () {
+    final photo = sample();
+    final parts = Uint8List(gridCells);
+    photo.areas[Zone.left.index] = 96 * 96;
+    for (var y = 40; y < 136; y++) {
+      for (var x = 40; x < 136; x++) {
+        parts[y * grid + x] = Area.leftCheek.index + 1;
+        photo.zones[y * grid + x] = Zone.left.index + 1;
+      }
+    }
+    double area(List<int> rgb) {
+      for (var y = 68; y < 108; y++) {
+        for (var x = 68; x < 108; x++) {
+          photo.rgb.setAll(3 * (y * grid + x), rgb);
+        }
+      }
+      final values = measure(
+        photo,
+        detail: (
+          parts: parts,
+          width: grid,
+          height: grid,
+          gray: Uint8List(0),
+          eyeSpan: 200.0,
+        ),
+      );
+      return values[Zone.left]!.details.pigment!;
+    }
+
+    expect(area([105, 105, 105]), 0);
+    expect(area([120, 105, 85]), greaterThan(.1));
+  });
+
   test('a brighter eye band has a negative signed difference', () {
     final photo = sample();
     for (var y = 40; y < 44; y++) {

@@ -115,6 +115,7 @@ Map<String, Object?> scanTrace(
     'qualityMetrics': {
       ...?quality?.cast<String, Object?>(),
       'eyeMaskSupport': map.eyeSupport,
+      'underEyeLimitations': eyeLimitations(map, report.readings),
       'asymmetricLighting': left == null || right == null
           ? null
           : report.colorLimited,

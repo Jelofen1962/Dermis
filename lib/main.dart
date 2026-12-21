@@ -210,9 +210,7 @@ class _PhotoPageState extends State<PhotoPage> {
               windowSkin: map.windowSkin!,
               coreCoverage: map.coreCoverage!,
               eyeSupport: map.eyeSupport,
-              frontFacing:
-                  map.frame.nose.dx.abs() <= .15 &&
-                  map.frame.mouth.dx.abs() <= .16,
+              frontFacing: map.frontal,
               photo: (
                 rgb: result['rgb'] as Uint8List,
                 zones: map.zones,

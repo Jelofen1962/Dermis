@@ -1,4 +1,5 @@
 """Aggregate evaluation on the model runner. No image or individual result is published."""
+from collections import Counter
 import hashlib
 import io
 import json
@@ -332,6 +333,7 @@ def prepare(root, records):
         row["accepted"] = result["regions"] > 0
         row["outputs"] = result["patterns"]
         row["predicted_boxes"] = result["boxes"]
+        row["eye_limits"] = result["eye_limits"]
         if result["regions"] >= 3:
             thumb = np.fromfile(folder / "rgb", np.uint8).reshape(1024, 1024, 3)
             x = cv2.resize(thumb, (384, 384)).transpose(2, 0, 1)[None].astype(np.float32)/127.5-1
@@ -358,6 +360,8 @@ def main():
             report[name] = dict(
                 available=len(group), single_face_correct=sum(r["single"] for r in group),
                 crop_accepted=sum(r["accepted"] for r in group),
+                eye_limits=Counter(reason for r in group if r["accepted"]
+                                   for reason in r["eye_limits"]),
                 eligible={k: sum(k in r["outputs"] for r in group) for k in (*MODELS, *PATTERNS, "spot")},
                 public_sources={r["source"]: r["sha256"] for r in group})
     if url or sha:
