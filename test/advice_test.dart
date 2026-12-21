@@ -97,7 +97,8 @@ void main() {
         );
       });
       final guide = await GuideApi(
-        client,model:'custom/flash',
+        client,
+        model: 'custom/flash',
       ).generate('synthetic', 'بررسی', (_) {});
       expect(guide.products, hasLength(2));
       expect(calls, 1);

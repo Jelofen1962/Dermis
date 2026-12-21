@@ -178,10 +178,14 @@ class _AiSettingsState extends State<AiSettings> {
     });
   }
 
-  bool get needsTest => !offline && (choice==AssistantMode.gemini || existing==null ||
-      input.text.trim().isNotEmpty || model.text.trim()!=settings.model);
+  bool get needsTest =>
+      !offline &&
+      (choice == AssistantMode.gemini ||
+          existing == null ||
+          input.text.trim().isNotEmpty ||
+          model.text.trim() != settings.model);
 
-  Future<void> save({bool remove = false, bool test=false}) async {
+  Future<void> save({bool remove = false, bool test = false}) async {
     if (busy) return;
     final typed = input.text.trim();
     final key = offline || remove
@@ -193,13 +197,15 @@ class _AiSettingsState extends State<AiSettings> {
       setState(() => error = 'لطفاً کلید را وارد کنید.');
       return;
     }
-    final id=choice==AssistantMode.gap&&!remove?model.text.trim():settings.model;
-    if(!validGapModel(id)){
-      setState(()=>error='شناسه‌ی مدل را بررسی کنید.');
+    final id = choice == AssistantMode.gap && !remove
+        ? model.text.trim()
+        : settings.model;
+    if (!validGapModel(id)) {
+      setState(() => error = 'شناسه‌ی مدل را بررسی کنید.');
       return;
     }
-    if(key!=null&&!validApiKey(key)){
-      setState(()=>error='کلید دسترسی را بررسی کنید.');
+    if (key != null && !validApiKey(key)) {
+      setState(() => error = 'کلید دسترسی را بررسی کنید.');
       return;
     }
     setState(() {
@@ -207,15 +213,14 @@ class _AiSettingsState extends State<AiSettings> {
       error = null;
     });
     FocusManager.instance.primaryFocus?.unfocus();
-    bool checking =
-        key != null && test;
+    bool checking = key != null && test;
     try {
       if (checking) {
         final client = http.Client();
         try {
           await GuideApi(
             client,
-            model:id,
+            model: id,
             gemini: choice == AssistantMode.gemini,
           ).testConnection(key).timeout(const Duration(seconds: 40));
         } finally {
@@ -224,7 +229,7 @@ class _AiSettingsState extends State<AiSettings> {
       }
       checking = false;
       if (!mounted) return;
-      await settings.apply(choice, key: key, remember: remember,model:id);
+      await settings.apply(choice, key: key, remember: remember, model: id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -279,7 +284,7 @@ class _AiSettingsState extends State<AiSettings> {
                   ),
                   title: Text(mode.title, style: sub),
                   subtitle: Text(
-                    mode==AssistantMode.gap?settings.model:mode.subtitle,
+                    mode == AssistantMode.gap ? settings.model : mode.subtitle,
                     style: hint,
                     textDirection: mode == AssistantMode.offline
                         ? TextDirection.rtl
@@ -292,19 +297,41 @@ class _AiSettingsState extends State<AiSettings> {
                 ),
             ], pad: 8),
             gap,
-            if(choice==AssistantMode.gap)...[
+            if (choice == AssistantMode.gap) ...[
               panel([
-                const Text('مدل گپ‌جی‌پی‌تی',style:sub),
-                const Text('یک مدل انتخاب کنید یا شناسه‌ی مدل دلخواهتان را وارد کنید.',style:hint),
-                Wrap(spacing:8,children:[
-                  for(final entry in const {gapModel:'DeepSeek Flash',gemmaModel:'Gemma'}.entries)
-                    ChoiceChip(label:Text(entry.value),selected:model.text.trim()==entry.key,
-                      onSelected:busy?null:(_)=>setState((){model.text=entry.key;error=null;})),
-                ]),
-                TextField(controller:model,enabled:!busy,autocorrect:false,enableSuggestions:false,
-                  textDirection:TextDirection.ltr,
-                  decoration:const InputDecoration(labelText:'شناسه‌ی مدل'),
-                  onChanged:(_)=>setState(()=>error=null)),
+                const Text('مدل گپ‌جی‌پی‌تی', style: sub),
+                const Text(
+                  'یک مدل انتخاب کنید یا شناسه‌ی مدل دلخواهتان را وارد کنید.',
+                  style: hint,
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final entry in const {
+                      gapModel: 'DeepSeek Flash',
+                      gemmaModel: 'Gemma',
+                    }.entries)
+                      ChoiceChip(
+                        label: Text(entry.value),
+                        selected: model.text.trim() == entry.key,
+                        onSelected: busy
+                            ? null
+                            : (_) => setState(() {
+                                model.text = entry.key;
+                                error = null;
+                              }),
+                      ),
+                  ],
+                ),
+                TextField(
+                  controller: model,
+                  enabled: !busy,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(labelText: 'شناسه‌ی مدل'),
+                  onChanged: (_) => setState(() => error = null),
+                ),
               ]),
               gap,
             ],
@@ -398,7 +425,7 @@ class _AiSettingsState extends State<AiSettings> {
               gap,
             ],
             FilledButton(
-              onPressed: busy ? null : () => save(test:needsTest),
+              onPressed: busy ? null : () => save(test: needsTest),
               child: Text(
                 busy
                     ? 'لطفاً کمی صبر کنید…'
@@ -407,10 +434,16 @@ class _AiSettingsState extends State<AiSettings> {
                     : 'آزمایش اتصال و ذخیره',
               ),
             ),
-            if(choice==AssistantMode.gap&&!needsTest)
-              TextButton(onPressed:busy?null:()=>save(test:true),child:const Text('آزمایش اتصال و ذخیره')),
-            if(choice==AssistantMode.gap&&needsTest)
-              TextButton(onPressed:busy?null:()=>save(test:false),child:const Text('ذخیره بدون آزمایش اتصال')),
+            if (choice == AssistantMode.gap && !needsTest)
+              TextButton(
+                onPressed: busy ? null : () => save(test: true),
+                child: const Text('آزمایش اتصال و ذخیره'),
+              ),
+            if (choice == AssistantMode.gap && needsTest)
+              TextButton(
+                onPressed: busy ? null : () => save(test: false),
+                child: const Text('ذخیره بدون آزمایش اتصال'),
+              ),
           ],
         ),
       ),

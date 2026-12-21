@@ -65,25 +65,38 @@ void main() {
       expect(prefs.ready, isFalse);
     },
   );
-  test('older saved keys migrate to DeepSeek and custom model survives restart',()async{
-    FlutterSecureStorage.setMockInitialValues({'dermis.ai.v1':'{"provider":"gap","gap":"test-key"}'});
-    final prefs=AiPreferences();
-    await prefs.restore();
-    expect(prefs.model,'gapgpt/deepseek-v4.1-flash');
-    expect(prefs.keyFor(AssistantMode.gap),'test-key');
-    await prefs.apply(AssistantMode.gap,key:'test-key',remember:true,model:'vendor/model-2.0');
-    await prefs.apply(AssistantMode.offline);
-    final fresh=AiPreferences();
-    await fresh.restore();
-    expect(fresh.model,'vendor/model-2.0');
-    expect(fresh.keyFor(AssistantMode.gap),'test-key');
-    await expectLater(fresh.apply(AssistantMode.gap,model:'invalid model'),throwsFormatException);
-    final client=MockClient((request)async{
-      expect(jsonDecode(request.body)['model'],fresh.model);
-      return http.Response('{"choices":[{"message":{"content":"OK"}}]}',200);
-    });
-    await GuideApi(client,model:fresh.model).testConnection('test-key');
-  });
+  test(
+    'older saved keys migrate to DeepSeek and custom model survives restart',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'dermis.ai.v1': '{"provider":"gap","gap":"test-key"}',
+      });
+      final prefs = AiPreferences();
+      await prefs.restore();
+      expect(prefs.model, 'gapgpt/deepseek-v4.1-flash');
+      expect(prefs.keyFor(AssistantMode.gap), 'test-key');
+      await prefs.apply(
+        AssistantMode.gap,
+        key: 'test-key',
+        remember: true,
+        model: 'vendor/model-2.0',
+      );
+      await prefs.apply(AssistantMode.offline);
+      final fresh = AiPreferences();
+      await fresh.restore();
+      expect(fresh.model, 'vendor/model-2.0');
+      expect(fresh.keyFor(AssistantMode.gap), 'test-key');
+      await expectLater(
+        fresh.apply(AssistantMode.gap, model: 'invalid model'),
+        throwsFormatException,
+      );
+      final client = MockClient((request) async {
+        expect(jsonDecode(request.body)['model'], fresh.model);
+        return http.Response('{"choices":[{"message":{"content":"OK"}}]}', 200);
+      });
+      await GuideApi(client, model: fresh.model).testConnection('test-key');
+    },
+  );
   test('GapGPT probe only sends a short check', () async {
     final client = MockClient((request) async {
       final body = jsonDecode(request.body);
@@ -95,27 +108,42 @@ void main() {
     });
     await GuideApi(client).testConnection('synthetic');
   });
-  testWidgets('GapGPT can save an encrypted key and model without a request',(tester)async{
-    tester.view.devicePixelRatio=1;
-    tester.view.physicalSize=const Size(390,1500);
+  testWidgets('GapGPT can save an encrypted key and model without a request', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 1500);
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(home:Builder(builder:(context)=>TextButton(
-      onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AiSettings())),
-      child:const Text('Open')))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const AiSettings()),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gemma'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey(AssistantMode.gap)),'example-token');
+    await tester.enterText(
+      find.byKey(const ValueKey(AssistantMode.gap)),
+      'example-token',
+    );
     await tester.tap(find.text('ذخیره‌ی کلید روی این گوشی'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ذخیره بدون آزمایش اتصال'));
     await tester.pumpAndSettle();
-    expect(find.byType(AiSettings),findsNothing);
-    final restored=AiPreferences();
+    expect(find.byType(AiSettings), findsNothing);
+    final restored = AiPreferences();
     await restored.restore();
-    expect(restored.model,gemmaModel);
-    expect(restored.keyFor(AssistantMode.gap),'example-token');
+    expect(restored.model, gemmaModel);
+    expect(restored.keyFor(AssistantMode.gap), 'example-token');
   });
 
   testWidgets('switching providers discards a pending edit', (tester) async {
@@ -123,11 +151,12 @@ void main() {
     tester.view.physicalSize = const Size(320, 740);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: AiSettings()));
-    final token=find.byKey(const ValueKey(AssistantMode.gap));
-    await tester.ensureVisible(token);
+    final token = find.byKey(const ValueKey(AssistantMode.gap));
+    final list = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(token, 150, scrollable: list);
     await tester.enterText(token, 'mock-edit');
-    await tester.ensureVisible(find.text(AssistantMode.gemini.title));
-    await tester.pump();
+    await tester.drag(find.byType(ListView), const Offset(0, 900));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(AssistantMode.gemini.title));
     await tester.pumpAndSettle();
     expect(
