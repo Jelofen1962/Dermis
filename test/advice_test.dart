@@ -79,7 +79,7 @@ void main() {
         expect(req.followRedirects, isFalse);
         expect(req.headers['Authorization'], 'Bearer synthetic');
         final payload = jsonDecode(await body.bytesToString());
-        expect(payload['model'], gapModel);
+        expect(payload['model'], 'custom/flash');
         expect(payload['stream'], true);
         expect(payload['response_format']['type'], 'json_object');
         expect(jsonEncode(payload), isNot(contains('synthetic')));
@@ -97,7 +97,7 @@ void main() {
         );
       });
       final guide = await GuideApi(
-        client,
+        client,model:'custom/flash',
       ).generate('synthetic', 'بررسی', (_) {});
       expect(guide.products, hasLength(2));
       expect(calls, 1);

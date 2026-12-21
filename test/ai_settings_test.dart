@@ -65,6 +65,25 @@ void main() {
       expect(prefs.ready, isFalse);
     },
   );
+  test('older saved keys migrate to DeepSeek and custom model survives restart',()async{
+    FlutterSecureStorage.setMockInitialValues({'dermis.ai.v1':'{"provider":"gap","gap":"test-key"}'});
+    final prefs=AiPreferences();
+    await prefs.restore();
+    expect(prefs.model,'gapgpt/deepseek-v4.1-flash');
+    expect(prefs.keyFor(AssistantMode.gap),'test-key');
+    await prefs.apply(AssistantMode.gap,key:'test-key',remember:true,model:'vendor/model-2.0');
+    await prefs.apply(AssistantMode.offline);
+    final fresh=AiPreferences();
+    await fresh.restore();
+    expect(fresh.model,'vendor/model-2.0');
+    expect(fresh.keyFor(AssistantMode.gap),'test-key');
+    await expectLater(fresh.apply(AssistantMode.gap,model:'invalid model'),throwsFormatException);
+    final client=MockClient((request)async{
+      expect(jsonDecode(request.body)['model'],fresh.model);
+      return http.Response('{"choices":[{"message":{"content":"OK"}}]}',200);
+    });
+    await GuideApi(client,model:fresh.model).testConnection('test-key');
+  });
   test('GapGPT probe only sends a short check', () async {
     final client = MockClient((request) async {
       final body = jsonDecode(request.body);
@@ -81,7 +100,10 @@ void main() {
     tester.view.physicalSize = const Size(320, 740);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: AiSettings()));
-    await tester.enterText(find.byType(TextField), 'mock-edit');
+    final token=find.byKey(const ValueKey(AssistantMode.gap));
+    await tester.ensureVisible(token);
+    await tester.enterText(token, 'mock-edit');
+    await tester.ensureVisible(find.text(AssistantMode.gemini.title));
     await tester.pump();
     await tester.tap(find.text(AssistantMode.gemini.title));
     await tester.pumpAndSettle();

@@ -24,6 +24,8 @@ class AiPreferences extends ChangeNotifier {
   static const _vault = FlutterSecureStorage();
   static const _slot = 'dermis.ai.v1';
   AssistantMode _mode = AssistantMode.gap;
+  String _model = gapModel;
+  String get model => _model;
   AssistantMode get mode => _mode;
   final _keys = <AssistantMode, String>{};
   final _saved = <AssistantMode>{};
@@ -50,6 +52,8 @@ class AiPreferences extends ChangeNotifier {
         if (p != AssistantMode.offline && key is String && key.isNotEmpty)
           keys[p] = key;
       }
+      final stored = data['gapModel'];
+      _model = stored is String && validGapModel(stored) ? stored : gapModel;
       _mode = mode ?? AssistantMode.offline;
       _keys
         ..clear()
@@ -61,6 +65,7 @@ class AiPreferences extends ChangeNotifier {
     } catch (_) {
       _keys.clear();
       _saved.clear();
+      _model = gapModel;
       _mode = AssistantMode.offline;
       unreadable = true;
     }
@@ -70,10 +75,15 @@ class AiPreferences extends ChangeNotifier {
   Future<void> apply(
     AssistantMode mode, {
     String? key,
+    String? model,
     bool remember = false,
   }) async {
     if (!AssistantMode.available.contains(mode))
       throw StateError('Unavailable');
+    final nextModel = mode == AssistantMode.gap ? model ?? _model : _model;
+    if (!validGapModel(nextModel) || (key != null && !validApiKey(key))) {
+      throw const FormatException();
+    }
     final keys = {..._keys};
     final saved = {..._saved};
     if (mode != AssistantMode.offline) {
@@ -95,9 +105,11 @@ class AiPreferences extends ChangeNotifier {
       key: _slot,
       value: jsonEncode({
         'provider': next.name,
+        'gapModel': nextModel,
         for (final p in saved) p.name: keys[p],
       }),
     );
+    _model = nextModel;
     _mode = next;
     _keys
       ..clear()
@@ -140,6 +152,7 @@ class AiSettings extends StatefulWidget {
 
 class _AiSettingsState extends State<AiSettings> {
   final settings = AiPreferences.shared;
+  late final model = TextEditingController(text: settings.model);
   final input = TextEditingController();
   late AssistantMode choice = settings.mode;
   late bool remember = settings.remembers(choice);
@@ -150,6 +163,7 @@ class _AiSettingsState extends State<AiSettings> {
 
   @override
   void dispose() {
+    model.dispose();
     input.dispose();
     super.dispose();
   }
@@ -164,7 +178,10 @@ class _AiSettingsState extends State<AiSettings> {
     });
   }
 
-  Future<void> save({bool remove = false}) async {
+  bool get needsTest => !offline && (choice==AssistantMode.gemini || existing==null ||
+      input.text.trim().isNotEmpty || model.text.trim()!=settings.model);
+
+  Future<void> save({bool remove = false, bool test=false}) async {
     if (busy) return;
     final typed = input.text.trim();
     final key = offline || remove
@@ -176,19 +193,29 @@ class _AiSettingsState extends State<AiSettings> {
       setState(() => error = 'لطفاً کلید را وارد کنید.');
       return;
     }
+    final id=choice==AssistantMode.gap&&!remove?model.text.trim():settings.model;
+    if(!validGapModel(id)){
+      setState(()=>error='شناسه‌ی مدل را بررسی کنید.');
+      return;
+    }
+    if(key!=null&&!validApiKey(key)){
+      setState(()=>error='کلید دسترسی را بررسی کنید.');
+      return;
+    }
     setState(() {
       busy = true;
       error = null;
     });
     FocusManager.instance.primaryFocus?.unfocus();
     bool checking =
-        key != null && (typed.isNotEmpty || choice == AssistantMode.gemini);
+        key != null && test;
     try {
       if (checking) {
         final client = http.Client();
         try {
           await GuideApi(
             client,
+            model:id,
             gemini: choice == AssistantMode.gemini,
           ).testConnection(key).timeout(const Duration(seconds: 40));
         } finally {
@@ -197,7 +224,7 @@ class _AiSettingsState extends State<AiSettings> {
       }
       checking = false;
       if (!mounted) return;
-      await settings.apply(choice, key: key, remember: remember);
+      await settings.apply(choice, key: key, remember: remember,model:id);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -252,7 +279,7 @@ class _AiSettingsState extends State<AiSettings> {
                   ),
                   title: Text(mode.title, style: sub),
                   subtitle: Text(
-                    mode.subtitle,
+                    mode==AssistantMode.gap?settings.model:mode.subtitle,
                     style: hint,
                     textDirection: mode == AssistantMode.offline
                         ? TextDirection.rtl
@@ -265,6 +292,22 @@ class _AiSettingsState extends State<AiSettings> {
                 ),
             ], pad: 8),
             gap,
+            if(choice==AssistantMode.gap)...[
+              panel([
+                const Text('مدل گپ‌جی‌پی‌تی',style:sub),
+                const Text('یک مدل انتخاب کنید یا شناسه‌ی مدل دلخواهتان را وارد کنید.',style:hint),
+                Wrap(spacing:8,children:[
+                  for(final entry in const {gapModel:'DeepSeek Flash',gemmaModel:'Gemma'}.entries)
+                    ChoiceChip(label:Text(entry.value),selected:model.text.trim()==entry.key,
+                      onSelected:busy?null:(_)=>setState((){model.text=entry.key;error=null;})),
+                ]),
+                TextField(controller:model,enabled:!busy,autocorrect:false,enableSuggestions:false,
+                  textDirection:TextDirection.ltr,
+                  decoration:const InputDecoration(labelText:'شناسه‌ی مدل'),
+                  onChanged:(_)=>setState(()=>error=null)),
+              ]),
+              gap,
+            ],
             if (!offline)
               panel([
                 Text(
@@ -296,7 +339,7 @@ class _AiSettingsState extends State<AiSettings> {
                 ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('ذخیره روی این گوشی'),
+                  title: const Text('ذخیره‌ی کلید روی این گوشی'),
                   subtitle: Text(
                     remember
                         ? 'ذخیره‌ی رمزگذاری‌شده روی گوشی'
@@ -343,10 +386,7 @@ class _AiSettingsState extends State<AiSettings> {
                 ),
               ]),
             gap,
-            if (!offline &&
-                (input.text.trim().isNotEmpty ||
-                    choice == AssistantMode.gemini ||
-                    existing == null)) ...[
+            if (!offline) ...[
               const Text(
                 'برای آزمایش اتصال فقط یک پیام کوتاه می‌فرستیم. عکس و نتیجه‌ی بررسی ارسال نمی‌شوند. آزمایش ممکن است هزینه داشته باشد.',
                 style: hint,
@@ -358,18 +398,19 @@ class _AiSettingsState extends State<AiSettings> {
               gap,
             ],
             FilledButton(
-              onPressed: busy ? null : () => save(),
+              onPressed: busy ? null : () => save(test:needsTest),
               child: Text(
                 busy
                     ? 'لطفاً کمی صبر کنید…'
-                    : offline ||
-                          (existing != null &&
-                              input.text.trim().isEmpty &&
-                              choice != AssistantMode.gemini)
+                    : !needsTest
                     ? 'ذخیره‌ی تنظیمات'
                     : 'آزمایش اتصال و ذخیره',
               ),
             ),
+            if(choice==AssistantMode.gap&&!needsTest)
+              TextButton(onPressed:busy?null:()=>save(test:true),child:const Text('آزمایش اتصال و ذخیره')),
+            if(choice==AssistantMode.gap&&needsTest)
+              TextButton(onPressed:busy?null:()=>save(test:false),child:const Text('ذخیره بدون آزمایش اتصال')),
           ],
         ),
       ),

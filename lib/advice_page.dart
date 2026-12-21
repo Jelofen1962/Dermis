@@ -163,7 +163,7 @@ class _AdvicePageState extends State<AdvicePage> {
     if (key == null) return;
     final target = analysis!;
     final client = http.Client();
-    final service = GuideApi(client, gemini: ai.mode == AssistantMode.gemini);
+    final service = GuideApi(client, gemini: ai.mode == AssistantMode.gemini, model: ai.model);
     setState(() {
       error = null;
       busy = true;
