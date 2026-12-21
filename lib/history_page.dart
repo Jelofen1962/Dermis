@@ -48,9 +48,7 @@ class _EntryDialogState extends State<_EntryDialog> {
             title: const Text('همراه با عکس'),
             subtitle: const Text('برای مقایسه‌ی تغییرات'),
           ),
-          const Text(
-            'نتیجه روی همین گوشی ذخیره و با حذف برنامه پاک می‌شود.',
-          ),
+          const Text('نتیجه روی همین گوشی ذخیره و با حذف برنامه پاک می‌شود.'),
         ],
       ],
     ),
@@ -97,23 +95,34 @@ class HistoryPage extends StatefulWidget {
 
 class _HistoryPageState extends State<HistoryPage> {
   List<HistoryEntry> entries = [];
-  final resume=Care.shared.resume;
-  Set<String> get selected=>resume.comparison;
+  final resume = Care.shared.resume;
+  Set<String> get selected => resume.comparison;
   bool busy = true;
   String? error;
 
   @override
   void initState() {
     super.initState();
-    refresh().then((_){
-      if(!mounted||error!=null)return;
-      final valid=entries.where((e)=>e.analysis!=null).toList();
-      final page=resume.historyPage;
-      final entry=valid.where((e)=>e.analysis!.id==resume.detailId).firstOrNull;
-      if(entry!=null&&page=='detail')open(page,AnalysisPage([entry]));
-      if(entry!=null&&page=='advice')open(page,AdvicePage(analysis:entry.analysis));
-      if(page=='chart'&&valid.length>=2)open(page,ProgressPage(valid));
-      if(page=='compare'&&selected.length==2)open(page,AnalysisPage(valid.reversed.where((e)=>selected.contains(e.analysis!.id)).toList()));
+    refresh().then((_) {
+      if (!mounted || error != null) return;
+      final valid = entries.where((e) => e.analysis != null).toList();
+      final page = resume.historyPage;
+      final entry = valid
+          .where((e) => e.analysis!.id == resume.detailId)
+          .firstOrNull;
+      if (entry != null && page == 'detail') open(page, AnalysisPage([entry]));
+      if (entry != null && page == 'advice')
+        open(page, AdvicePage(analysis: entry.analysis));
+      if (page == 'chart' && valid.length >= 2) open(page, ProgressPage(valid));
+      if (page == 'compare' && selected.length == 2)
+        open(
+          page,
+          AnalysisPage(
+            valid.reversed
+                .where((e) => selected.contains(e.analysis!.id))
+                .toList(),
+          ),
+        );
     });
   }
 
@@ -181,24 +190,27 @@ class _HistoryPageState extends State<HistoryPage> {
     if (!mounted || confirm != true) return;
     await change(() async {
       for (final item in entry == null ? entries : [entry]) {
-        await Care.shared.deleteScan(widget.store,item);
+        await Care.shared.deleteScan(widget.store, item);
       }
     });
   }
 
-  Future<void> open(String name,Widget page,{String? id})async{
-    if(id!=null&&id!=resume.detailId){
-     resume.detailId=id;
-     resume.detailArea=null;
-     resume.offsets.remove('detail');
+  Future<void> open(String name, Widget page, {String? id}) async {
+    if (id != null && id != resume.detailId) {
+      resume.detailId = id;
+      resume.detailArea = null;
+      resume.offsets.remove('detail');
     }
-    resume.historyPage=name;
+    resume.historyPage = name;
     resume.checkpoint();
-    await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ResumeScroll(name,page)));
-    if(!mounted)return;
-    resume.historyPage='';
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => ResumeScroll(name, page)),
+    );
+    if (!mounted) return;
+    resume.historyPage = '';
     resume.checkpoint();
-    setState((){});
+    setState(() {});
   }
 
   void select(String id) {
@@ -231,13 +243,13 @@ class _HistoryPageState extends State<HistoryPage> {
               minimum: const EdgeInsets.all(16),
               child: FilledButton.icon(
                 onPressed: selected.length == 2
-                    ? () => open('compare',AnalysisPage(pair.toList()))
+                    ? () => open('compare', AnalysisPage(pair.toList()))
                     : null,
                 icon: const Icon(Icons.compare_outlined),
                 label: Text(fa('مقایسه (${selected.length}/2)')),
               ),
             ),
-      body: SafeArea(child: ResumeScroll('history',body(valid))),
+      body: SafeArea(child: ResumeScroll('history', body(valid))),
     );
   }
 
@@ -284,7 +296,7 @@ class _HistoryPageState extends State<HistoryPage> {
             children: [
               if (valid.isNotEmpty)
                 FilledButton.tonalIcon(
-                  onPressed: () => open('chart',ProgressPage(valid)),
+                  onPressed: () => open('chart', ProgressPage(valid)),
                   icon: const Icon(Icons.bar_chart),
                   label: const Text('روند تغییرات'),
                 ),
@@ -307,7 +319,9 @@ class _HistoryPageState extends State<HistoryPage> {
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 6),
             selected: checked,
-            onTap: a == null ? null : () => open('detail',AnalysisPage([entry]),id:a.id),
+            onTap: a == null
+                ? null
+                : () => open('detail', AnalysisPage([entry]), id: a.id),
             leading: a == null
                 ? const Icon(Icons.warning_amber)
                 : valid.length < 2
@@ -349,7 +363,8 @@ class _HistoryPageState extends State<HistoryPage> {
                       else
                         const Text('فقط نتیجه'),
                       TextButton.icon(
-                        onPressed: () => open('advice',AdvicePage(analysis: a),id:a.id),
+                        onPressed: () =>
+                            open('advice', AdvicePage(analysis: a), id: a.id),
                         icon: const Icon(Icons.auto_awesome_outlined, size: 18),
                         label: Text(
                           Care.shared.guides.containsKey(a.id)

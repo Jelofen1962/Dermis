@@ -55,14 +55,19 @@ class _Grain extends CustomPainter {
         ]),
     );
     canvas.restore();
-    final rand=math.Random(42);
-    final brush=Paint()..strokeWidth=.8..color=const Color(0x060e0d10);
-    final tile=Float32List(2048);
-    for(int i=0;i<tile.length;i++)tile[i]=rand.nextDouble()*128;
-    for(double y=0;y<size.height;y+=128){
-     for(double x=0;x<size.width;x+=128){
-      canvas.save();canvas.translate(x,y);canvas.drawRawPoints(ui.PointMode.points,tile,brush);canvas.restore();
-     }
+    final rand = math.Random(42);
+    final brush = Paint()
+      ..strokeWidth = .8
+      ..color = const Color(0x060e0d10);
+    final tile = Float32List(2048);
+    for (int i = 0; i < tile.length; i++) tile[i] = rand.nextDouble() * 128;
+    for (double y = 0; y < size.height; y += 128) {
+      for (double x = 0; x < size.width; x += 128) {
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.drawRawPoints(ui.PointMode.points, tile, brush);
+        canvas.restore();
+      }
     }
   }
 
@@ -71,71 +76,157 @@ class _Grain extends CustomPainter {
 }
 
 class Questions extends StatefulWidget {
- final Map<int,String> answers;
- final VoidCallback? onChange;
- const Questions(this.answers,{this.onChange,super.key});
- @override State<Questions> createState()=>_QuestionsState();
+  final Map<int, String> answers;
+  final VoidCallback? onChange;
+  const Questions(this.answers, {this.onChange, super.key});
+  @override
+  State<Questions> createState() => _QuestionsState();
 }
 
-class _QuestionsState extends State<Questions>{
- final resume=Care.shared.resume;
- int? index;
- bool waiting=false,error=false;
- @override void initState(){super.initState();next();}
- Future<void> next([String? answer])async{
-  if(waiting)return;
-  if(answer!=null&&index!=null){
-    widget.answers[index!]=answer;
-    widget.onChange?.call();
+class _QuestionsState extends State<Questions> {
+  final resume = Care.shared.resume;
+  int? index;
+  bool waiting = false, error = false;
+  @override
+  void initState() {
+    super.initState();
+    next();
   }
-  setState((){waiting=true;error=false;});
-  try{
-   final id=await resume.draw();
-   if(mounted)setState((){index=id;waiting=false;});
-  }catch(_){if(mounted)setState((){waiting=false;error=true;});}
- }
- @override Widget build(BuildContext context){
-  final i=index;
-  return panel([
-   Row(children:[const Expanded(child:Text('شناخت بهتر پوست شما',style:sub)),Text('${fa(resume.position)} از ${fa(questions.length)}',style:hint)]),
-   const Text('پاسخ به این پرسش‌ها اختیاری است.',style:hint),
-   if(error)TextButton(onPressed:next,child:const Text('ذخیره نشد. تلاش دوباره'))
-   else if(i!=null)AnimatedSize(duration:motion(context),alignment:Alignment.topCenter,child:Column(key:ValueKey(i),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    gap,Text(questions.keys.elementAt(i)),
-    Wrap(spacing:6,children:[for(final a in questions.values.elementAt(i))ChoiceChip(label:Text(a),selected:false,onSelected:waiting?null:(_)=>next(a))]),
-    TextButton(onPressed:waiting?null:next,child:const Text('پرسش بعدی')),
-   ])),
-   if(widget.answers.isNotEmpty)ExpansionTile(title:Text('مرور پاسخ‌ها (${fa(widget.answers.length)})'),tilePadding:EdgeInsets.zero,children:[
-    for(final e in widget.answers.entries)ListTile(contentPadding:EdgeInsets.zero,title:Text(questions.keys.elementAt(e.key)),subtitle:Text(e.value),trailing:IconButton(tooltip:'حذف پاسخ',icon:const Icon(CupertinoIcons.xmark_circle),onPressed:(){
-      setState(()=>widget.answers.remove(e.key));
+
+  Future<void> next([String? answer]) async {
+    if (waiting) return;
+    if (answer != null && index != null) {
+      widget.answers[index!] = answer;
       widget.onChange?.call();
-    })),
-   ])
-  ]);
- }
+    }
+    setState(() {
+      waiting = true;
+      error = false;
+    });
+    try {
+      final id = await resume.draw();
+      if (mounted)
+        setState(() {
+          index = id;
+          waiting = false;
+        });
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          waiting = false;
+          error = true;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i = index;
+    return panel([
+      Row(
+        children: [
+          const Expanded(child: Text('شناخت بهتر پوست شما', style: sub)),
+          Text(
+            '${fa(resume.position)} از ${fa(questions.length)}',
+            style: hint,
+          ),
+        ],
+      ),
+      const Text('پاسخ به این پرسش‌ها اختیاری است.', style: hint),
+      if (error)
+        TextButton(onPressed: next, child: const Text('ذخیره نشد. تلاش دوباره'))
+      else if (i != null)
+        AnimatedSize(
+          duration: motion(context),
+          alignment: Alignment.topCenter,
+          child: Column(
+            key: ValueKey(i),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              gap,
+              Text(questions.keys.elementAt(i)),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final a in questions.values.elementAt(i))
+                    ChoiceChip(
+                      label: Text(a),
+                      selected: false,
+                      onSelected: waiting ? null : (_) => next(a),
+                    ),
+                ],
+              ),
+              TextButton(
+                onPressed: waiting ? null : next,
+                child: const Text('پرسش بعدی'),
+              ),
+            ],
+          ),
+        ),
+      if (widget.answers.isNotEmpty)
+        ExpansionTile(
+          title: Text('مرور پاسخ‌ها (${fa(widget.answers.length)})'),
+          tilePadding: EdgeInsets.zero,
+          children: [
+            for (final e in widget.answers.entries)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(questions.keys.elementAt(e.key)),
+                subtitle: Text(e.value),
+                trailing: IconButton(
+                  tooltip: 'حذف پاسخ',
+                  icon: const Icon(CupertinoIcons.xmark_circle),
+                  onPressed: () {
+                    setState(() => widget.answers.remove(e.key));
+                    widget.onChange?.call();
+                  },
+                ),
+              ),
+          ],
+        ),
+    ]);
+  }
 }
 
 // Use independent offsets per destination, including after a process restart.
-class ResumeScroll extends StatefulWidget{
- final String name;
- final Widget child;
- const ResumeScroll(this.name,this.child,{super.key});
- @override State<ResumeScroll> createState()=>_ResumeScrollState();
+class ResumeScroll extends StatefulWidget {
+  final String name;
+  final Widget child;
+  const ResumeScroll(this.name, this.child, {super.key});
+  @override
+  State<ResumeScroll> createState() => _ResumeScrollState();
 }
-class _ResumeScrollState extends State<ResumeScroll>{
- final resume=Care.shared.resume;
- late final controller=ScrollController(initialScrollOffset:resume.offsets[widget.name]??0,keepScrollOffset:false);
- @override void dispose(){controller.dispose();super.dispose();}
- @override Widget build(BuildContext context)=>NotificationListener<ScrollEndNotification>(
-  onNotification:(n){
-   if(n.depth==0&&n.metrics.axis==Axis.vertical){
-    resume.offsets[widget.name]=n.metrics.pixels.clamp(0.0,n.metrics.maxScrollExtent);
-    resume.checkpoint();
-   }
-   return false;
-  },
-  child:PrimaryScrollController(controller:controller,child:widget.child)
- );
+
+class _ResumeScrollState extends State<ResumeScroll> {
+  final resume = Care.shared.resume;
+  late final controller = ScrollController(
+    initialScrollOffset: resume.offsets[widget.name] ?? 0,
+    keepScrollOffset: false,
+  );
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollEndNotification>(
+        onNotification: (n) {
+          if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
+            resume.offsets[widget.name] = n.metrics.pixels.clamp(
+              0.0,
+              n.metrics.maxScrollExtent,
+            );
+            resume.checkpoint();
+          }
+          return false;
+        },
+        child: PrimaryScrollController(
+          controller: controller,
+          child: widget.child,
+        ),
+      );
 }
 
 class Orbit extends StatefulWidget {

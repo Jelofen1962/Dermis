@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:dermis/appearance.dart';
 import 'package:dermis/grid.dart';
 import 'package:dermis/regions.dart';
-import 'package:flutter/foundation.dart' show compute,listEquals;
+import 'package:flutter/foundation.dart' show compute, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,17 +29,20 @@ void main() {
     }
   });
 
-  test('worker keeps measurements and lazy overlay geometry identical',()async{
-   final mask=Uint8List(gridCells)..fillRange(0,gridCells,1);
-   final expected=SkinMap.extract(size,points,mask)!;
-   final actual=(await compute(extractSkin,(size,points,mask)))!;
-   expect(listEquals(actual.zones,expected.zones),isTrue);
-   expect(listEquals(actual.parts,expected.parts),isTrue);
-   expect(actual.areas,expected.areas);
-   for(final z in Zone.values){
-    expect(actual.paths[z]!.getBounds(),expected.paths[z]!.getBounds());
-   }
-  });
+  test(
+    'worker keeps measurements and lazy overlay geometry identical',
+    () async {
+      final mask = Uint8List(gridCells)..fillRange(0, gridCells, 1);
+      final expected = SkinMap.extract(size, points, mask)!;
+      final actual = (await compute(extractSkin, (size, points, mask)))!;
+      expect(listEquals(actual.zones, expected.zones), isTrue);
+      expect(listEquals(actual.parts, expected.parts), isTrue);
+      expect(actual.areas, expected.areas);
+      for (final z in Zone.values) {
+        expect(actual.paths[z]!.getBounds(), expected.paths[z]!.getBounds());
+      }
+    },
+  );
 
   test('extracts five zones only where skin is present', () {
     final mask = Uint8List(gridCells);

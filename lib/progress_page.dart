@@ -1,4 +1,4 @@
-import 'care.dart' show fa, moment, panel, hint, lilac,Care;
+import 'care.dart' show fa, moment, panel, hint, lilac, Care;
 import 'advice_page.dart';
 import 'elements.dart' show motion;
 import 'labels.dart';
@@ -67,12 +67,14 @@ class ProgressPage extends StatefulWidget {
 class _ProgressPageState extends State<ProgressPage> {
   String area = whole;
   String? metric;
-  final resume=Care.shared.resume;
-  @override void initState(){
+  final resume = Care.shared.resume;
+  @override
+  void initState() {
     super.initState();
-    final items=widget.entries.map((e)=>e.analysis!);
-    if(areasFor(items).contains(resume.chartArea))area=resume.chartArea!;
-    if(metricsFor(items,area).contains(resume.chartMetric))metric=resume.chartMetric;
+    final items = widget.entries.map((e) => e.analysis!);
+    if (areasFor(items).contains(resume.chartArea)) area = resume.chartArea!;
+    if (metricsFor(items, area).contains(resume.chartMetric))
+      metric = resume.chartMetric;
   }
 
   @override
@@ -105,8 +107,8 @@ class _ProgressPageState extends State<ProgressPage> {
                     setState(() {
                       area = next;
                       metric = null;
-                      resume.chartArea=area;
-                      resume.chartMetric=null;
+                      resume.chartArea = area;
+                      resume.chartMetric = null;
                       resume.checkpoint();
                     });
                   }),
@@ -126,9 +128,9 @@ class _ProgressPageState extends State<ProgressPage> {
                         ),
                     ],
                     onChanged: (next) {
-                     setState(()=>metric=next);
-                     resume.chartMetric=next;
-                     resume.checkpoint();
+                      setState(() => metric = next);
+                      resume.chartMetric = next;
+                      resume.checkpoint();
                     },
                   ),
                   const SizedBox(height: 16),
@@ -250,10 +252,14 @@ class AnalysisPage extends StatefulWidget {
 class _AnalysisPageState extends State<AnalysisPage> {
   String area = whole;
 
-  final resume=Care.shared.resume;
-  @override void initState(){
+  final resume = Care.shared.resume;
+  @override
+  void initState() {
     super.initState();
-    if(areasFor(widget.entries.map((e)=>e.analysis!)).contains(resume.detailArea))area=resume.detailArea!;
+    if (areasFor(
+      widget.entries.map((e) => e.analysis!),
+    ).contains(resume.detailArea))
+      area = resume.detailArea!;
   }
 
   Widget preview(File? file, String label) {
@@ -305,7 +311,9 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 ),
               ),
             if (entries.any((e) => e.photo != null))
-              const Text('برای بزرگ‌نمایی از دو انگشت استفاده کنید و برای جابه‌جایی عکس را بکشید.'),
+              const Text(
+                'برای بزرگ‌نمایی از دو انگشت استفاده کنید و برای جابه‌جایی عکس را بکشید.',
+              ),
             const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -343,15 +351,11 @@ class _AnalysisPageState extends State<AnalysisPage> {
             const SizedBox(height: 12),
             const Text(_caution, style: hint),
             const SizedBox(height: 12),
-            _Areas(
-              areasFor(items),
-              area,
-              (next) {
-                setState(()=>area=next);
-                resume.detailArea=next;
-                resume.checkpoint();
-              },
-            ),
+            _Areas(areasFor(items), area, (next) {
+              setState(() => area = next);
+              resume.detailArea = next;
+              resume.checkpoint();
+            }),
             const SizedBox(height: 12),
             for (final a in items)
               Text(

@@ -13,7 +13,12 @@ class AdvicePage extends StatefulWidget {
   final Analysis? analysis;
   final Map<int, String>? answers;
   final bool rememberAnswers;
-  const AdvicePage({this.analysis,this.answers,this.rememberAnswers=true,super.key});
+  const AdvicePage({
+    this.analysis,
+    this.answers,
+    this.rememberAnswers = true,
+    super.key,
+  });
   @override
   State<AdvicePage> createState() => _AdvicePageState();
 }
@@ -21,25 +26,30 @@ class AdvicePage extends StatefulWidget {
 class _AdvicePageState extends State<AdvicePage> {
   final care = Care.shared;
   final ai = AiPreferences.shared;
-  final answers=<int,String>{};
-  void restoreAnswers(){
-    final id=analysis?.id;
+  final answers = <int, String>{};
+  void restoreAnswers() {
+    final id = analysis?.id;
     answers.clear();
-    if(id==null)return;
-    if(care.resume.guideId!=id)care.resume.offsets.remove('guide');
-    care.resume.guideId=id;
-    if(analysis==widget.analysis&&!widget.rememberAnswers)answers.addAll(widget.answers??{});
+    if (id == null) return;
+    if (care.resume.guideId != id) care.resume.offsets.remove('guide');
+    care.resume.guideId = id;
+    if (analysis == widget.analysis && !widget.rememberAnswers)
+      answers.addAll(widget.answers ?? {});
     answers.addAll(care.resume.answers(id));
     care.resume.checkpoint();
   }
-  void remember(){
-   if(analysis==widget.analysis&&!widget.rememberAnswers){
-     widget.answers?..clear()..addAll(answers);
-     return;
-   }
-   care.resume.record(analysis!.id,answers);
-   care.resume.checkpoint();
+
+  void remember() {
+    if (analysis == widget.analysis && !widget.rememberAnswers) {
+      widget.answers
+        ?..clear()
+        ..addAll(answers);
+      return;
+    }
+    care.resume.record(analysis!.id, answers);
+    care.resume.checkpoint();
   }
+
   Analysis? analysis;
   List<Analysis> entries = [];
   bool loading = true, busy = false, editing = false, saving = false;
@@ -65,10 +75,10 @@ class _AdvicePageState extends State<AdvicePage> {
       ];
       analysis =
           widget.analysis ??
-          entries.where((a)=>a.id==care.resume.guideId).firstOrNull??
+          entries.where((a) => a.id == care.resume.guideId).firstOrNull ??
           entries.where((a) => a.id == care.active).firstOrNull ??
           entries.firstOrNull;
-      if(mounted)restoreAnswers();
+      if (mounted) restoreAnswers();
     } catch (_) {
       error = 'تاریخچه باز نشد. دوباره امتحان کنید.';
     }
@@ -87,8 +97,7 @@ class _AdvicePageState extends State<AdvicePage> {
       request = null;
       busy = false;
       parts = {};
-      error =
-          'درخواست متوقف شد. ممکن است هزینه‌ی بخش ارسال‌شده محاسبه شود.';
+      error = 'درخواست متوقف شد. ممکن است هزینه‌ی بخش ارسال‌شده محاسبه شود.';
     });
   }
 
@@ -184,8 +193,8 @@ class _AdvicePageState extends State<AdvicePage> {
                 ProviderError() => e.message,
                 TimeoutException() =>
                   'زمان انتظار پایان یافت. پیش از تلاش دوباره، مصرف حسابتان را بررسی کنید.',
-                FormatException() ||
-                TypeError() => 'ساختار پاسخ کامل نبود. برنامه‌ی شما تغییری نکرد.',
+                FormatException() || TypeError() =>
+                  'ساختار پاسخ کامل نبود. برنامه‌ی شما تغییری نکرد.',
                 _ => 'اتصال کامل نشد. اینترنت و دسترسی مدل را بررسی کنید.',
               };
     } finally {
@@ -280,140 +289,150 @@ class _AdvicePageState extends State<AdvicePage> {
         body: SafeArea(
           child: loading
               ? const Center(child: CircularProgressIndicator())
-              : ResumeScroll(busy?"generation":"guide",ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    if (error != null) ...[Text(error!, style: sub), gap],
-                    if (!busy) archives(),
-                    if (analysis == null &&
-                        error == null &&
-                        care.guides.isEmpty)
-                      panel([
-                        const Icon(CupertinoIcons.camera, size: 38),
-                        gap,
-                        const Text(
-                          'ابتدا عکسی برای بررسی انتخاب کنید تا پیشنهادها با پوستتان هماهنگ باشند.',
-                          textAlign: TextAlign.center,
-                        ),
-                        gap,
-                        FilledButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text('برگشت به بررسی'),
-                        ),
-                      ]),
-                    if (analysis != null && !busy) ...[
-                      if (entries.length > 1)
-                        DropdownButtonFormField<Analysis>(
-                          itemHeight: null,
-                          value: analysis,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'بررسی انتخابی',
+              : ResumeScroll(
+                  busy ? "generation" : "guide",
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      if (error != null) ...[Text(error!, style: sub), gap],
+                      if (!busy) archives(),
+                      if (analysis == null &&
+                          error == null &&
+                          care.guides.isEmpty)
+                        panel([
+                          const Icon(CupertinoIcons.camera, size: 38),
+                          gap,
+                          const Text(
+                            'ابتدا عکسی برای بررسی انتخاب کنید تا پیشنهادها با پوستتان هماهنگ باشند.',
+                            textAlign: TextAlign.center,
                           ),
-                          items: [
-                            for (final a in entries)
-                              DropdownMenuItem(
-                                value: a,
-                                child: Text(
-                                  '${moment(a.time)} ${care.guides.containsKey(a.id) ? '• برنامه دارد' : ''}',
+                          gap,
+                          FilledButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text('برگشت به بررسی'),
+                          ),
+                        ]),
+                      if (analysis != null && !busy) ...[
+                        if (entries.length > 1)
+                          DropdownButtonFormField<Analysis>(
+                            itemHeight: null,
+                            value: analysis,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'بررسی انتخابی',
+                            ),
+                            items: [
+                              for (final a in entries)
+                                DropdownMenuItem(
+                                  value: a,
+                                  child: Text(
+                                    '${moment(a.time)} ${care.guides.containsKey(a.id) ? '• برنامه دارد' : ''}',
+                                  ),
                                 ),
-                              ),
-                          ],
-                          onChanged: (val) => setState(() {
-                            analysis = val;
-                            editing = false;
-                            restoreAnswers();
-                            error = null;
-                          }),
-                        )
-                      else
-                        Text('بررسی ${moment(analysis!.time)}', style: hint),
-                      gap,
-                      if (ready) ...[
-                        content(stored!.data),
+                            ],
+                            onChanged: (val) => setState(() {
+                              analysis = val;
+                              editing = false;
+                              restoreAnswers();
+                              error = null;
+                            }),
+                          )
+                        else
+                          Text('بررسی ${moment(analysis!.time)}', style: hint),
                         gap,
-                        Text(
-                          care.active == analysis!.id
-                              ? 'برنامه‌ی فعلی تقویم'
-                              : 'برنامه‌ی قبلی',
-                          style: sub,
-                        ),
-                        TextButton(
-                          onPressed: () => setState(() => editing = true),
-                          child: const Text('دریافت برنامه‌ی تازه'),
-                        ),
-                      ] else ...[
-                        Questions(answers,key:ValueKey(analysis!.id),onChange:remember),
-                        gap,
-                        panel([const AiLink()], pad: 4),
-                        gap,
-                        ListenableBuilder(
-                          listenable: ai,
-                          builder: (_, child) => ai.ready
-                              ? Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Text(
-                                      'با تأیید شما، اندازه‌گیری‌های این بررسی و پاسخ‌هایتان به ${ai.mode.title} ارسال می‌شود. عکس، نام و تاریخچه ارسال نمی‌شوند. ممکن است سرویس اطلاعات را نگه دارد و هزینه دریافت کند.',
-                                      style: hint,
-                                    ),
-                                    gap,
-                                    const Text(
-                                      'برنامه‌ی تازه جایگزین روتین امروز می‌شود و علامت‌های امروز را پاک می‌کند. ساعت یادآورها تغییر نمی‌کند. این راهنما تشخیص پزشکی نیست.',
-                                      style: hint,
-                                    ),
-                                    gap,
-                                    FilledButton(
-                                      onPressed: run,
-                                      child: const Text('تأیید و ساخت برنامه'),
-                                    ),
-                                  ],
-                                )
-                              : const Text(
-                                  'برای دریافت برنامه، سرویس و کلید خود را در تنظیمات هوش مصنوعی ثبت کنید.',
-                                  style: hint,
-                                ),
-                        ),
-                        if (stored != null)
+                        if (ready) ...[
+                          content(stored!.data),
+                          gap,
+                          Text(
+                            care.active == analysis!.id
+                                ? 'برنامه‌ی فعلی تقویم'
+                                : 'برنامه‌ی قبلی',
+                            style: sub,
+                          ),
                           TextButton(
-                            onPressed: () => setState(() => editing = false),
-                            child: const Text('نمایش برنامه‌ی قبلی'),
+                            onPressed: () => setState(() => editing = true),
+                            child: const Text('دریافت برنامه‌ی تازه'),
                           ),
+                        ] else ...[
+                          Questions(
+                            answers,
+                            key: ValueKey(analysis!.id),
+                            onChange: remember,
+                          ),
+                          gap,
+                          panel([const AiLink()], pad: 4),
+                          gap,
+                          ListenableBuilder(
+                            listenable: ai,
+                            builder: (_, child) => ai.ready
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        'با تأیید شما، اندازه‌گیری‌های این بررسی و پاسخ‌هایتان به ${ai.mode.title} ارسال می‌شود. عکس، نام و تاریخچه ارسال نمی‌شوند. ممکن است سرویس اطلاعات را نگه دارد و هزینه دریافت کند.',
+                                        style: hint,
+                                      ),
+                                      gap,
+                                      const Text(
+                                        'برنامه‌ی تازه جایگزین روتین امروز می‌شود و علامت‌های امروز را پاک می‌کند. ساعت یادآورها تغییر نمی‌کند. این راهنما تشخیص پزشکی نیست.',
+                                        style: hint,
+                                      ),
+                                      gap,
+                                      FilledButton(
+                                        onPressed: run,
+                                        child: const Text(
+                                          'تأیید و ساخت برنامه',
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : const Text(
+                                    'برای دریافت برنامه، سرویس و کلید خود را در تنظیمات هوش مصنوعی ثبت کنید.',
+                                    style: hint,
+                                  ),
+                          ),
+                          if (stored != null)
+                            TextButton(
+                              onPressed: () => setState(() => editing = false),
+                              child: const Text('نمایش برنامه‌ی قبلی'),
+                            ),
+                        ],
+                      ],
+                      if (busy) ...[
+                        const Orbit(),
+                        gap,
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            saving
+                                ? 'ذخیره روی گوشی'
+                                : '${fa(parts.length)} از ۳ بخش آماده است',
+                            style: sub,
+                          ),
+                        ),
+                        gap,
+                        LinearProgressIndicator(
+                          value: parts.isEmpty ? null : parts.length / 3,
+                          color: ink,
+                          backgroundColor: lilac,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        if (!saving)
+                          TextButton(
+                            onPressed: cancel,
+                            child: const Text('توقف درخواست'),
+                          ),
+                        AnimatedSize(
+                          duration: motion(context),
+                          alignment: Alignment.topCenter,
+                          child: content(parts),
+                        ),
                       ],
                     ],
-                    if (busy) ...[
-                      const Orbit(),
-                      gap,
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          saving
-                              ? 'ذخیره روی گوشی'
-                              : '${fa(parts.length)} از ۳ بخش آماده است',
-                          style: sub,
-                        ),
-                      ),
-                      gap,
-                      LinearProgressIndicator(
-                        value: parts.isEmpty ? null : parts.length / 3,
-                        color: ink,
-                        backgroundColor: lilac,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      if (!saving)
-                        TextButton(
-                          onPressed: cancel,
-                          child: const Text('توقف درخواست'),
-                        ),
-                      AnimatedSize(
-                        duration: motion(context),
-                        alignment: Alignment.topCenter,
-                        child: content(parts),
-                      ),
-                    ],
-                  ],
-                ),key:ValueKey((busy,analysis?.id))),
+                  ),
+                  key: ValueKey((busy, analysis?.id)),
+                ),
         ),
       ),
     );

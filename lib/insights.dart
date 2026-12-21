@@ -71,7 +71,8 @@ class BloomPhoto extends StatelessWidget {
     required this.toggle,
     required this.selectZone,
     required this.selectMetric,
-    this.overlay,this.controls,
+    this.overlay,
+    this.controls,
     super.key,
   });
   @override
@@ -102,7 +103,8 @@ class BloomPhoto extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!original && overlay != null) RepaintBoundary(child:overlay!),
+                  if (!original && overlay != null)
+                    RepaintBoundary(child: overlay!),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -113,7 +115,7 @@ class BloomPhoto extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if(!original && (overlay==null || controls!=null))
+                  if (!original && (overlay == null || controls != null))
                     TweenAnimationBuilder<double>(
                       tween: Tween(begin: 0, end: 1),
                       duration: motion(context, 280),
@@ -126,7 +128,8 @@ class BloomPhoto extends StatelessWidget {
                           final above =
                               pos != null &&
                               pos.dy * size.height > size.height - 92;
-                          final availableWidth=size.width-(controls==null?0:58);
+                          final availableWidth =
+                              size.width - (controls == null ? 0 : 58);
                           final caption = math.min(132.0, availableWidth);
                           return Stack(
                             children: [
@@ -214,7 +217,14 @@ class BloomPhoto extends StatelessWidget {
                         },
                       ),
                     ),
-                  if(!original&&controls!=null)PositionedDirectional(start:4,top:narrow?70:92,bottom:30,width:100,child:controls!),
+                  if (!original && controls != null)
+                    PositionedDirectional(
+                      start: narrow ? 0 : 4,
+                      top: narrow ? 70 : 92,
+                      bottom: 30,
+                      width: 100,
+                      child: controls!,
+                    ),
                   Align(
                     alignment: Alignment.topCenter,
                     child: Padding(
@@ -385,49 +395,160 @@ class BloomPhoto extends StatelessWidget {
   }
 }
 
-class LayerPicker extends StatefulWidget{
- final List<Zone> zones;
- final Zone? selected;
- final PatternKind? pattern;
- final Map<PatternKind,int?> counts;
- final ValueChanged<Zone?> selectZone;
- final ValueChanged<PatternKind?> selectPattern;
- const LayerPicker({super.key,required this.zones,required this.selected,required this.pattern,required this.counts,required this.selectZone,required this.selectPattern});
- @override State<LayerPicker> createState()=>_LayerPickerState();
+class LayerPicker extends StatefulWidget {
+  final List<Zone> zones;
+  final Zone? selected;
+  final PatternKind? pattern;
+  final Map<PatternKind, int?> counts;
+  final ValueChanged<Zone?> selectZone;
+  final ValueChanged<PatternKind?> selectPattern;
+  const LayerPicker({
+    super.key,
+    required this.zones,
+    required this.selected,
+    required this.pattern,
+    required this.counts,
+    required this.selectZone,
+    required this.selectPattern,
+  });
+  @override
+  State<LayerPicker> createState() => _LayerPickerState();
 }
-class _LayerPickerState extends State<LayerPicker>{
- late bool details=widget.pattern!=null;
 
- @override Widget build(BuildContext context){
-  final scaled=MediaQuery.textScalerOf(context).scale(11);
-  final width=details?96.0:math.min(100.0,50.0+math.max(0.0,scaled-11)*3);
-  Widget item(String label,Color color,bool active,VoidCallback? tap){
-   final dot=Container(width:8,height:8,decoration:BoxDecoration(shape:BoxShape.circle,color:color));
-   final short=label.replaceFirst('گونه‌ی ','');
-   final title=Text(short,semanticsLabel:label,textAlign:TextAlign.center,style:type(11,600,active?ink:tap==null?Colors.white70:Colors.white));
-   return Press(onTap:tap,selected:active,
-    child:AnimatedContainer(duration:motion(context,160),constraints:const BoxConstraints(minHeight:44),
-     alignment:Alignment.center,
-     decoration:BoxDecoration(color:active?Colors.white:Colors.transparent,borderRadius:BorderRadius.circular(18)),
-     child:details?Row(children:[const SizedBox(width:4),dot,Expanded(child:title)]):Column(mainAxisSize:MainAxisSize.min,children:[dot,const SizedBox(height:2),title])));
+class _LayerPickerState extends State<LayerPicker> {
+  late bool details = widget.pattern != null;
+
+  @override
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 365;
+    final base = narrow ? 44.0 : 50.0;
+    final scaled = MediaQuery.textScalerOf(context).scale(11);
+    final width = details
+        ? 96.0
+        : math.min(100.0, base + math.max(0.0, scaled - 11) * 3);
+    Widget item(String label, Color color, bool active, VoidCallback? tap) {
+      final dot = Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+      );
+      final short = label.replaceFirst('گونه‌ی ', '');
+      final title = Text(
+        short,
+        semanticsLabel: label,
+        textAlign: TextAlign.center,
+        style: type(
+          11,
+          600,
+          active
+              ? ink
+              : tap == null
+              ? Colors.white70
+              : Colors.white,
+        ),
+      );
+      return Press(
+        onTap: tap,
+        selected: active,
+        child: AnimatedContainer(
+          duration: motion(context, 160),
+          constraints: const BoxConstraints(minHeight: 44),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: details
+              ? Row(
+                  children: [
+                    const SizedBox(width: 4),
+                    dot,
+                    Expanded(child: title),
+                  ],
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [dot, const SizedBox(height: 2), title],
+                ),
+        ),
+      );
+    }
+
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      child: AnimatedSize(
+        duration: motion(context, 190),
+        alignment: AlignmentDirectional.topStart,
+        curve: Curves.easeOutCubic,
+        child: Container(
+          width: width,
+          padding: EdgeInsets.symmetric(horizontal: narrow ? 0 : 3, vertical: 3),
+          decoration: BoxDecoration(
+            color: const Color(0xd824202a),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.counts.isNotEmpty)
+                Press(
+                  label: details ? 'ناحیه‌ها' : 'لایه‌ها',
+                  onTap: () => setState(() => details = !details),
+                  child: Center(
+                    child: glyph(
+                      details ? 'back' : 'layers',
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              Flexible(
+                child: ListView(
+                  key: ValueKey(details),
+                  primary: false,
+                  padding: EdgeInsets.zero,
+                  shrinkWrap: true,
+                  children: details
+                      ? [
+                          item(
+                            'رنگ ناحیه‌ها',
+                            violet,
+                            widget.pattern == null,
+                            () => widget.selectPattern(null),
+                          ),
+                          for (final e in widget.counts.entries)
+                            item(
+                              '${patternNames[e.key.index]} ‌${e.value == null ? '—' : fa(e.value!)}',
+                              e.key.color,
+                              widget.pattern == e.key,
+                              e.value == null
+                                  ? null
+                                  : () => widget.selectPattern(e.key),
+                            ),
+                        ]
+                      : [
+                          item(
+                            'همه',
+                            violet,
+                            widget.selected == null,
+                            () => widget.selectZone(null),
+                          ),
+                          for (final z in widget.zones)
+                            item(
+                              zonesFa[z.index],
+                              z.color,
+                              z == widget.selected,
+                              () => widget.selectZone(
+                                z == widget.selected ? null : z,
+                              ),
+                            ),
+                        ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
-  return Align(alignment:AlignmentDirectional.topStart,child:AnimatedSize(
-    duration:motion(context,190),alignment:AlignmentDirectional.topStart,curve:Curves.easeOutCubic,
-    child:Container(width:width,padding:const EdgeInsets.all(3),
-     decoration:BoxDecoration(color:const Color(0xd824202a),borderRadius:BorderRadius.circular(24)),
-     child:Column(mainAxisSize:MainAxisSize.min,children:[
-      if(widget.counts.isNotEmpty)Press(label:details?'ناحیه‌ها':'لایه‌ها',onTap:()=>setState(()=>details=!details),
-        child:Center(child:glyph(details?'back':'layers',size:20,color:Colors.white))),
-      Flexible(child:ListView(
-       key:ValueKey(details),primary:false,padding:EdgeInsets.zero,shrinkWrap:true,
-       children:details?[
-        item('رنگ ناحیه‌ها',violet,widget.pattern==null,()=>widget.selectPattern(null)),
-        for(final e in widget.counts.entries)item('${patternNames[e.key.index]} ‌${e.value==null?'—':fa(e.value!)}',e.key.color,widget.pattern==e.key,e.value==null?null:()=>widget.selectPattern(e.key)),
-       ]:[
-        item('همه',violet,widget.selected==null,()=>widget.selectZone(null)),
-        for(final z in widget.zones)item(zonesFa[z.index],z.color,z==widget.selected,()=>widget.selectZone(z==widget.selected?null:z)),
-       ],
-      )),
-     ]))));
- }
 }

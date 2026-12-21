@@ -145,7 +145,14 @@ void main() {
                 Zone.right: Offset(.81, .46),
                 Zone.chin: Offset(.16, .63),
               },
-              controls:LayerPicker(zones:Zone.values,selected:Zone.left,pattern:null,counts:{for(final k in PatternKind.values)k:2},selectZone:(_){},selectPattern:(_){}),
+              controls: LayerPicker(
+                zones: Zone.values,
+                selected: Zone.left,
+                pattern: null,
+                counts: {for (final k in PatternKind.values) k: 2},
+                selectZone: (_) {},
+                selectPattern: (_) {},
+              ),
               selected: Zone.left,
               metrics: const [
                 (label: 'یکنواختی', value: '۷۸٪', note: ''),

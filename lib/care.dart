@@ -91,15 +91,16 @@ Widget panel(List<Widget> children, {Color color = glass, double pad = 16}) =>
 
 class Care extends ChangeNotifier {
   static final shared = Care();
-  ResumeState resume=ResumeState();
+  ResumeState resume = ResumeState();
   String name = '';
   Uint8List? _avatar;
   String? _encodedAvatar;
-  Uint8List? get avatar=>_avatar;
-  set avatar(Uint8List? value){
-    _avatar=value;
-    _encodedAvatar=null;
+  Uint8List? get avatar => _avatar;
+  set avatar(Uint8List? value) {
+    _avatar = value;
+    _encodedAvatar = null;
   }
+
   bool autoSave = true;
   Map<String, Guide> guides = {};
   String? active;
@@ -137,20 +138,23 @@ class Care extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteScan(HistoryStore store, HistoryEntry entry)async{
-   await store.remove(entry);
-   final id=entry.analysis?.id;
-   if(id!=null){
-    resume.forget(id);
-    await resume.persist();
-    await removeGuide(id);
-   }
-   if(entry.photo!=null){
-     final image=FileImage(entry.photo!);
-     await image.evict();
-     for(final width in [460,520]){await ResizeImage.resizeIfNeeded(width,null,image).evict();}
-   }
+  Future<void> deleteScan(HistoryStore store, HistoryEntry entry) async {
+    await store.remove(entry);
+    final id = entry.analysis?.id;
+    if (id != null) {
+      resume.forget(id);
+      await resume.persist();
+      await removeGuide(id);
+    }
+    if (entry.photo != null) {
+      final image = FileImage(entry.photo!);
+      await image.evict();
+      for (final width in [460, 520]) {
+        await ResizeImage.resizeIfNeeded(width, null, image).evict();
+      }
+    }
   }
+
   Future<void> removeGuide(String id) async {
     if (guides.remove(id) == null) return;
     if (active == id) {
@@ -169,7 +173,12 @@ class Care extends ChangeNotifier {
       'صورتتان را با آب ولرم بشویید.',
       kind: 'cleanser',
     ),
-    const StepItem(0, 'مرطوب‌کننده', 'روی پوست کمی نم‌دار بزنید.', kind: 'cream'),
+    const StepItem(
+      0,
+      'مرطوب‌کننده',
+      'روی پوست کمی نم‌دار بزنید.',
+      kind: 'cream',
+    ),
     const StepItem(
       0,
       'ضدآفتاب',
@@ -194,18 +203,18 @@ class Care extends ChangeNotifier {
   Future<void> load() async {
     final store = await HistoryStore.open();
     file = File('${store.root.parent.path}/care.json');
-    final checkpoint=File('${store.root.parent.path}/resume.json');
-    try{
+    final checkpoint = File('${store.root.parent.path}/resume.json');
+    try {
       await resume.load(checkpoint);
-    }catch(_){
+    } catch (_) {
       // A broken checkpoint must not prevent access to the profile or history.
-      resume=ResumeState.fresh(checkpoint);
+      resume = ResumeState.fresh(checkpoint);
     }
     if (!await file.exists()) return;
     final j = jsonDecode(await file.readAsString());
     name = j['name'];
-    _encodedAvatar=j['avatar'];
-    _avatar=_encodedAvatar==null?null:base64Decode(_encodedAvatar!);
+    _encodedAvatar = j['avatar'];
+    _avatar = _encodedAvatar == null ? null : base64Decode(_encodedAvatar!);
     active = j['active'];
     for (final e in (j['guides'] as Map? ?? {}).entries) {
       try {
@@ -230,7 +239,9 @@ class Care extends ChangeNotifier {
   Future<void> persist() {
     final data = jsonEncode({
       'name': name,
-      'avatar': avatar == null ? null : (_encodedAvatar??=base64Encode(avatar!)),
+      'avatar': avatar == null
+          ? null
+          : (_encodedAvatar ??= base64Encode(avatar!)),
       'active': active,
       'guides': guides.map((id, g) => MapEntry(id, g.data)),
       'past': past,

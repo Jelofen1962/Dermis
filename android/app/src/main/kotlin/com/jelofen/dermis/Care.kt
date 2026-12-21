@@ -24,7 +24,7 @@ class ScanService : Service() {
     private var lock: PowerManager.WakeLock? = null
     override fun onCreate() {
         super.onCreate()
-        startForeground(11, notification("scan", "بررسی", "درمیس در حال بررسی عکس توست"))
+        startForeground(11, notification("scan", "بررسی", "درمیس در حال بررسی عکس شماست"))
         lock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Dermis:scan").apply { acquire(150000L) }
         timer.postDelayed({ stopSelf() }, 150000L)
@@ -69,7 +69,7 @@ class CareAlarm : BroadcastReceiver() {
             val minute = prefs.getInt(slot.toString(), -1)
             if (minute < 0) continue
             if (slot == fired) {
-                val title = if (slot == 0) "وقت مراقبت صبحته" else "چند دقیقه برای مراقبت شب"
+                val title = if (slot == 0) "چند دقیقه برای مراقبت صبح" else "چند دقیقه برای مراقبت شب"
                 val manager = context.getSystemService(NotificationManager::class.java)
                 if (manager.areNotificationsEnabled()) manager.notify(30 + slot,
                     context.notification("care", "مراقبت روزانه", title))

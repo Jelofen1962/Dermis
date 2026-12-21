@@ -114,38 +114,64 @@ class _PhotoPageState extends State<PhotoPage> {
           if (mark.kind == kind) mark,
   ];
 
-  void changeLayer({Zone? zone,PatternKind? layer}){
-   setState((){
-    selected=zone;
-    pattern=layer;
-    original=false;
-   });
-   rememberPhoto();
+  void changeLayer({Zone? zone, PatternKind? layer}) {
+    setState(() {
+      selected = zone;
+      pattern = layer;
+      original = false;
+    });
+    rememberPhoto();
   }
-  void rememberPhoto(){
-   final state=care.resume;
-   if(report!=null&&!saved)return;
-   state.photoId=captured?.id??latest?.analysis?.id;
-   state.zone=selected?.index;
-   state.metric=metric;
-   state.checkpoint();
+
+  void rememberPhoto() {
+    final state = care.resume;
+    if (report != null && !saved) return;
+    state.photoId = captured?.id ?? latest?.analysis?.id;
+    state.zone = selected?.index;
+    state.metric = metric;
+    state.checkpoint();
   }
-  Widget layers(Analysis analysis){
-   if(skin==null){
-    final zones=Zone.values.where((z)=>analysis.values.containsKey(z.label)).toList();
-    return LayerPicker(zones:zones,selected:selected,pattern:null,counts:const {},selectZone:(z)=>changeLayer(zone:z),selectPattern:(_){});
-   }
-   final counts=<PatternKind,int?>{
-    for(final kind in PatternKind.values)kind:readings.entries.any((e)=>(selected==null||e.key==selected)&&e.value.available(kind))?0:null,
-   };
-   for(final e in readings.entries){
-    if(selected!=null&&e.key!=selected)continue;
-    for(final mark in e.value.marks){
-     if(counts[mark.kind]!=null)counts[mark.kind]=counts[mark.kind]!+1;
+
+  Widget layers(Analysis analysis) {
+    if (skin == null) {
+      final zones = Zone.values
+          .where((z) => analysis.values.containsKey(z.label))
+          .toList();
+      return LayerPicker(
+        zones: zones,
+        selected: selected,
+        pattern: null,
+        counts: const {},
+        selectZone: (z) => changeLayer(zone: z),
+        selectPattern: (_) {},
+      );
     }
-   }
-   return LayerPicker(zones:readings.keys.toList(),selected:selected,pattern:pattern,counts:counts,
-     selectZone:(z)=>changeLayer(zone:z),selectPattern:(k)=>changeLayer(zone:selected,layer:k));
+    final counts = <PatternKind, int?>{
+      for (final kind in PatternKind.values)
+        kind:
+            readings.entries.any(
+              (e) =>
+                  (selected == null || e.key == selected) &&
+                  e.value.available(kind),
+            )
+            ? 0
+            : null,
+    };
+    for (final e in readings.entries) {
+      if (selected != null && e.key != selected) continue;
+      for (final mark in e.value.marks) {
+        if (counts[mark.kind] != null)
+          counts[mark.kind] = counts[mark.kind]! + 1;
+      }
+    }
+    return LayerPicker(
+      zones: readings.keys.toList(),
+      selected: selected,
+      pattern: pattern,
+      counts: counts,
+      selectZone: (z) => changeLayer(zone: z),
+      selectPattern: (k) => changeLayer(zone: selected, layer: k),
+    );
   }
 
   Future<Map<String, List<double>>> classify(Uint8List rgb) async {
@@ -170,22 +196,32 @@ class _PhotoPageState extends State<PhotoPage> {
   int direction = 1;
   int? startPeriod;
   bool reminders = false;
-  int latestRequest=0;
-  Future<void> refreshLatest()async{
-    final request=++latestRequest;
+  int latestRequest = 0;
+  Future<void> refreshLatest() async {
+    final request = ++latestRequest;
     HistoryEntry? entry;
-    try{entry=await (await HistoryStore.open()).latest(withPhoto:true);}catch(_){}
-    if(!mounted||request!=latestRequest)return;
-    setState((){
-     latest=entry;
-     if(report==null){
-      selected=null;
-      metric=1;
-     }
-     if(report==null&&entry!=null&&care.resume.photoId==entry.analysis!.id){
-      metric=care.resume.metric;
-      selected=Zone.values.where((z)=>z.index==care.resume.zone&&entry!.analysis!.values.containsKey(z.label)).firstOrNull;
-     }
+    try {
+      entry = await (await HistoryStore.open()).latest(withPhoto: true);
+    } catch (_) {}
+    if (!mounted || request != latestRequest) return;
+    setState(() {
+      latest = entry;
+      if (report == null) {
+        selected = null;
+        metric = 1;
+      }
+      if (report == null &&
+          entry != null &&
+          care.resume.photoId == entry.analysis!.id) {
+        metric = care.resume.metric;
+        selected = Zone.values
+            .where(
+              (z) =>
+                  z.index == care.resume.zone &&
+                  entry!.analysis!.values.containsKey(z.label),
+            )
+            .firstOrNull;
+      }
     });
   }
 
@@ -200,17 +236,17 @@ class _PhotoPageState extends State<PhotoPage> {
   @override
   void initState() {
     super.initState();
-    if(widget.loadLatest){
-     tab=care.resume.tab;
-     refreshLatest();
-     final route=care.resume.route;
-     WidgetsBinding.instance.addPostFrameCallback((_){
-       if(!mounted)return;
-       if(route=='settings')openSettings();
-       if(route=='profile')edit();
-       if(route=='history')history();
-       if(route=='guide')recommendations();
-     });
+    if (widget.loadLatest) {
+      tab = care.resume.tab;
+      refreshLatest();
+      final route = care.resume.route;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (route == 'settings') openSettings();
+        if (route == 'profile') edit();
+        if (route == 'history') history();
+        if (route == 'guide') recommendations();
+      });
     }
     channel.setMethodCallHandler((call) async {
       if (!mounted || !scanning || cancelled) return;
@@ -241,7 +277,7 @@ class _PhotoPageState extends State<PhotoPage> {
   void clear() {
     preview = null;
     report = null;
-    captured=null;
+    captured = null;
     readings = {};
     selected = null;
     skin = null;
@@ -263,23 +299,36 @@ class _PhotoPageState extends State<PhotoPage> {
   }
 
   Future<void> saveCurrent() async {
-    if (saved || captured==null) return;
+    if (saved || captured == null) return;
     try {
       final store = await HistoryStore.open();
-      final current=captured!;
-      final previous=await store.replaceCandidate(current.time);
-      if(!mounted)return;
-      final replace=previous!=null&&await askReplace(context,previous,care.guides.containsKey(previous.analysis!.id));
-      if(!mounted||captured!=current)return;
-      await store.save(current,replace?previous.name:'',preview);
-      saved=true;
-      care.resume.record(current.id,answers);
-      if(replace){
-       try{
-        await care.deleteScan(store,previous);
-       }catch(_){
-        if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('بررسی جدید ذخیره شد. حذف اطلاعات قبلی کامل نشد؛ لطفاً تاریخچه را بررسی کنید.')));
-       }
+      final current = captured!;
+      final previous = await store.replaceCandidate(current.time);
+      if (!mounted) return;
+      final replace =
+          previous != null &&
+          await askReplace(
+            context,
+            previous,
+            care.guides.containsKey(previous.analysis!.id),
+          );
+      if (!mounted || captured != current) return;
+      await store.save(current, replace ? previous.name : '', preview);
+      saved = true;
+      care.resume.record(current.id, answers);
+      if (replace) {
+        try {
+          await care.deleteScan(store, previous);
+        } catch (_) {
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'بررسی جدید ذخیره شد. حذف اطلاعات قبلی کامل نشد؛ لطفاً تاریخچه را بررسی کنید.',
+                ),
+              ),
+            );
+        }
       }
       rememberPhoto();
       await refreshLatest();
@@ -296,30 +345,33 @@ class _PhotoPageState extends State<PhotoPage> {
   void recommendations() {
     final page = AdvicePage(
       analysis: captured,
-      rememberAnswers:saved,
+      rememberAnswers: saved,
       answers: report == null ? null : answers,
     );
-    openSection('guide',page);
+    openSection('guide', page);
   }
 
-  Future<void> openSection(String name,Widget page)async{
-   final prior=care.resume.route;
-   care.resume.route=name;
-   care.resume.checkpoint();
-   await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>page));
-   if(!mounted)return;
-   care.resume.route=prior==name?'':prior;
-   care.resume.checkpoint();
+  Future<void> openSection(String name, Widget page) async {
+    final prior = care.resume.route;
+    care.resume.route = name;
+    care.resume.checkpoint();
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+    if (!mounted) return;
+    care.resume.route = prior == name ? '' : prior;
+    care.resume.checkpoint();
   }
 
-  bool openingHistory=false;
+  bool openingHistory = false;
   Future<void> history() async {
-    if (busy||openingHistory) return;
-    openingHistory=true;
+    if (busy || openingHistory) return;
+    openingHistory = true;
     try {
       final store = await HistoryStore.open();
       if (!mounted) return;
-      await openSection('history',HistoryPage(store));
+      await openSection('history', HistoryPage(store));
       await refreshLatest();
       final current = report;
       if (!mounted || !saved || current == null) return;
@@ -336,13 +388,15 @@ class _PhotoPageState extends State<PhotoPage> {
       if (!mounted) return;
       const bar = SnackBar(content: Text('تاریخچه باز نشد.'));
       ScaffoldMessenger.of(context).showSnackBar(bar);
-    }finally{openingHistory=false;}
+    } finally {
+      openingHistory = false;
+    }
   }
 
   String? stage;
   bool get busy => stage != null;
   Future<void> choose([bool camera = false]) async {
-    if (busy||openingHistory) return;
+    if (busy || openingHistory) return;
     answers.clear();
     setState(() {
       cancelled = false;
@@ -361,14 +415,14 @@ class _PhotoPageState extends State<PhotoPage> {
       final quality = (result['quality'] as List).cast<double>();
       final issue = retake(faces, quality);
       final workerTimer = Stopwatch()..start();
-      final map = faces.length == 4 && issue==null
-          ? await compute(extractSkin,(
+      final map = faces.length == 4 && issue == null
+          ? await compute(extractSkin, (
               Size(result['width'].toDouble(), result['height'].toDouble()),
               (result['points'] as List).cast<double>(),
               result['mask'] as Uint8List,
             ))
           : null;
-      if(!mounted||cancelled)return;
+      if (!mounted || cancelled) return;
       if (map != null && issue == null) {
         setState(() {
           fraction = .72;
@@ -486,17 +540,18 @@ class _PhotoPageState extends State<PhotoPage> {
         stage = 'آماده شد';
         fraction = 1;
       });
-      captured=Analysis.capture(report!);
+      captured = Analysis.capture(report!);
       care.resume.offsets.remove('photo');
-      tab=2;
-      care.resume.tab=tab;
+      tab = 2;
+      care.resume.tab = tab;
     } on PlatformException catch (e) {
       if (!cancelled)
         problem = e.code == 'power'
             ? powerNote
             : 'عکس باز نشد. لطفاً عکس دیگری انتخاب کنید.';
     } catch (_) {
-      if (!cancelled) problem = 'بررسی کامل نشد. لطفاً با عکسی روشن و واضح دوباره تلاش کنید.';
+      if (!cancelled)
+        problem = 'بررسی کامل نشد. لطفاً با عکسی روشن و واضح دوباره تلاش کنید.';
     } finally {
       if (cancelled || problem != null) {
         clear();
@@ -505,7 +560,13 @@ class _PhotoPageState extends State<PhotoPage> {
       try {
         await channel.invokeMethod('endScan', preview == null);
       } on PlatformException catch (_) {}
-      if(mounted&&committing&&care.autoSave&&captured!=null&&!cancelled&&problem==null)await saveCurrent();
+      if (mounted &&
+          committing &&
+          care.autoSave &&
+          captured != null &&
+          !cancelled &&
+          problem == null)
+        await saveCurrent();
       if (mounted)
         setState(() {
           stage = null;
@@ -517,7 +578,10 @@ class _PhotoPageState extends State<PhotoPage> {
 
   void showPage(Widget page) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
-  void edit() => openSection('profile',ProfileEditor(finish: () => Navigator.pop(context)));
+  void edit() => openSection(
+    'profile',
+    ProfileEditor(finish: () => Navigator.pop(context)),
+  );
   Widget avatar() => GestureDetector(
     onTap: edit,
     child: CircleAvatar(
@@ -536,10 +600,10 @@ class _PhotoPageState extends State<PhotoPage> {
     setState(() {
       direction = target > tab ? 1 : -1;
       tab = target;
-      care.resume.tab=target;
-      if(target==1&&period!=null){
-        care.resume.day=DateUtils.dateOnly(DateTime.now());
-        care.resume.period=period;
+      care.resume.tab = target;
+      if (target == 1 && period != null) {
+        care.resume.day = DateUtils.dateOnly(DateTime.now());
+        care.resume.period = period;
         care.resume.offsets.remove('routine');
       }
       care.resume.checkpoint();
@@ -549,13 +613,14 @@ class _PhotoPageState extends State<PhotoPage> {
     });
   }
 
-  void openSettings() => openSection("settings",
+  void openSettings() => openSection(
+    "settings",
     Scaffold(
       appBar: AppBar(title: const Text('فضای من')),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: care,
-          builder: (_, child) => ResumeScroll('settings',settings()),
+          builder: (_, child) => ResumeScroll('settings', settings()),
         ),
       ),
     ),
@@ -615,8 +680,12 @@ class _PhotoPageState extends State<PhotoPage> {
       calendar: () => navigate(1, period: next?.period),
       photo: () => navigate(2),
       portrait: Image(
-        image: ResizeImage.resizeIfNeeded(460,null,lastImage??const AssetImage('art/portrait.png')),
-        errorBuilder:(_,_,_)=>const ColoredBox(color:lilac),
+        image: ResizeImage.resizeIfNeeded(
+          460,
+          null,
+          lastImage ?? const AssetImage('art/portrait.png'),
+        ),
+        errorBuilder: (_, _, _) => const ColoredBox(color: lilac),
         fit: BoxFit.cover,
         alignment: const Alignment(0, -.12),
       ),
@@ -628,7 +697,7 @@ class _PhotoPageState extends State<PhotoPage> {
 
   Widget result() {
     final r = report;
-    final analysis = captured??latest?.analysis;
+    final analysis = captured ?? latest?.analysis;
     final image = lastImage;
     if (analysis == null || image == null)
       return ListView(
@@ -686,20 +755,29 @@ class _PhotoPageState extends State<PhotoPage> {
             metric: metric,
             original: original,
             back: () => navigate(0),
-            controls:layers(analysis),
-          toggle: map == null
+            controls: layers(analysis),
+            toggle: map == null
                 ? null
-                : (){setState(()=>original=!original);},
-            selectZone:(z)=>changeLayer(zone:selected==z?null:z),
-            selectMetric:(i){setState(()=>metric=i);rememberPhoto();},
-          overlay: map==null
+                : () {
+                    setState(() => original = !original);
+                  },
+            selectZone: (z) => changeLayer(zone: selected == z ? null : z),
+            selectMetric: (i) {
+              setState(() => metric = i);
+              rememberPhoto();
+            },
+            overlay: map == null
                 ? null
                 : FittedBox(
                     fit: BoxFit.cover,
                     child: SizedBox.fromSize(
                       size: map.size,
                       child: CustomPaint(
-                        painter: SkinOverlay(map,selected,pattern==null?null:matching(pattern!)),
+                        painter: SkinOverlay(
+                          map,
+                          selected,
+                          pattern == null ? null : matching(pattern!),
+                        ),
                       ),
                     ),
                   ),
@@ -715,7 +793,8 @@ class _PhotoPageState extends State<PhotoPage> {
               if (r == null) ...[
                 TextButton(onPressed: history, child: const Text('تاریخچه')),
                 FilledButton(
-                  onPressed: () => openSection('guide',AdvicePage(analysis: analysis)),
+                  onPressed: () =>
+                      openSection('guide', AdvicePage(analysis: analysis)),
                   child: const Text('راهنمای هوش مصنوعی'),
                 ),
               ] else ...[
@@ -835,20 +914,34 @@ class _PhotoPageState extends State<PhotoPage> {
       ], pad: 6),
       gap,
       panel([
-        const Text('درمیس چگونه پوست شما را بررسی می‌کند؟',style:sub),
+        const Text('درمیس چگونه پوست شما را بررسی می‌کند؟', style: sub),
         gap,
-        const Text('ابتدا جای چشم‌ها و زاویه‌ی صورت مشخص می‌شود. سپس مدل بخش‌های پوست را از مو، چشم و لب جدا می‌کند و یک نمای کامل و چهار نمای نزدیک را بررسی می‌کند.\n\nرنگ و بافت هر بخش با اطراف آن مقایسه می‌شود. نور، آرایش و کیفیت دوربین روی نتیجه اثر دارند. این برآورد جایگزین نظر پزشک نیست.',style:hint),
+        const Text(
+          'ابتدا جای چشم‌ها و زاویه‌ی صورت مشخص می‌شود. سپس مدل بخش‌های پوست را از مو، چشم و لب جدا می‌کند و یک نمای کامل و چهار نمای نزدیک را بررسی می‌کند.\n\nرنگ و بافت هر بخش با اطراف آن مقایسه می‌شود. نور، آرایش و کیفیت دوربین روی نتیجه اثر دارند. این برآورد جایگزین نظر پزشک نیست.',
+          style: hint,
+        ),
       ]),
       gap,
-      panel([ListTile(
-        leading:Image.asset('icon.png',width:44,cacheWidth:128),
-        title:const Text('<JelofenTheDev./>',textDirection:TextDirection.ltr,textAlign:TextAlign.end,style:sub),
-        subtitle:const Text('پیامی برای شما و راه‌های ارتباط'),
-        trailing:const Icon(CupertinoIcons.chevron_left),
-        onTap:()=>creatorMessage(context),
-      )],color:lilac,pad:6),
+      panel(
+        [
+          ListTile(
+            leading: Image.asset('icon.png', width: 44, cacheWidth: 128),
+            title: const Text(
+              '<JelofenTheDev./>',
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.end,
+              style: sub,
+            ),
+            subtitle: const Text('پیامی برای شما و راه‌های ارتباط'),
+            trailing: const Icon(CupertinoIcons.chevron_left),
+            onTap: () => creatorMessage(context),
+          ),
+        ],
+        color: lilac,
+        pad: 6,
+      ),
       gap,
-      const Text(rights,style:hint,textAlign:TextAlign.center),
+      const Text(rights, style: hint, textAlign: TextAlign.center),
     ],
   );
   Widget processing() => Center(
@@ -929,7 +1022,7 @@ class _PhotoPageState extends State<PhotoPage> {
                           ),
                           transitionBuilder: (item, a) => FadeTransition(
                             opacity: a,
-                            child:SlideTransition(
+                            child: SlideTransition(
                               textDirection: TextDirection.rtl,
                               position: Tween(
                                 begin: Offset(
@@ -946,14 +1039,17 @@ class _PhotoPageState extends State<PhotoPage> {
                           ),
                           child: KeyedSubtree(
                             key: ValueKey(tab),
-                            child:ResumeScroll(['home','routine','photo'][tab],switch (tab) {
-                              1 => Routine(
-                                initial: startPeriod,
-                                showReminders: reminders,
-                              ),
-                              2 => result(),
-                              _ => home(),
-                            }),
+                            child: ResumeScroll(
+                              ['home', 'routine', 'photo'][tab],
+                              switch (tab) {
+                                1 => Routine(
+                                  initial: startPeriod,
+                                  showReminders: reminders,
+                                ),
+                                2 => result(),
+                                _ => home(),
+                              },
+                            ),
                           ),
                         ),
                       ),
@@ -972,32 +1068,100 @@ class _PhotoPageState extends State<PhotoPage> {
   );
 }
 
-const rights='تمام حقوق برای JelofenTheDev محفوظ است. استفاده‌ی تجاری از این برنامه بدون اجازه‌ی من مجاز نیست.';
+const rights =
+    'تمام حقوق برای JelofenTheDev محفوظ است. استفاده‌ی تجاری از این برنامه بدون اجازه‌ی من مجاز نیست.';
 
-Future<void> creatorMessage(BuildContext context)=>showDialog<void>(
- context:context,builder:(ctx){
-  Future<void> contact(String method)async{
-   try{await bridge.invokeMethod<void>(method);}
-   catch(_){if(ctx.mounted)ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content:Text('برنامه‌ی مناسب پیدا نشد. می‌توانید نشانی را کپی کنید.')));}
-  }
-  return AlertDialog(scrollable:true,title:const Text('با مهر، برای شما'),content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-   const Text('درمیس را ساختم تا هر روز چند دقیقه برای خودتان وقت بگذارید. پوست شما هر روز می‌تواند کمی متفاوت باشد. امیدوارم در این مسیر، با خودتان مهربان باشید.',style:TextStyle(fontFamily:'Markazi',fontSize:22,height:1.55)),
-   gap,
-   const Text('<JelofenTheDev./>',textDirection:TextDirection.ltr),
-   TextButton.icon(onPressed:()=>contact('dialCreator'),icon:const Icon(CupertinoIcons.phone),label:const Text('تماس تلفنی')),
-   const SelectableText('+989109721962',textDirection:TextDirection.ltr,textAlign:TextAlign.center),
-   TextButton.icon(onPressed:()=>contact('telegramCreator'),icon:const Icon(CupertinoIcons.paperplane),label:const Text('تلگرام')),
-   const SelectableText('t.me/Jelofen1962',textDirection:TextDirection.ltr,textAlign:TextAlign.center),
-   gap,const Text(rights,style:hint),
-  ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('بستن'))]);
- });
+Future<void> creatorMessage(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (ctx) {
+    Future<void> contact(String method) async {
+      try {
+        await bridge.invokeMethod<void>(method);
+      } catch (_) {
+        if (ctx.mounted)
+          ScaffoldMessenger.of(ctx).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'برنامه‌ی مناسب پیدا نشد. می‌توانید نشانی را کپی کنید.',
+              ),
+            ),
+          );
+      }
+    }
 
-Future<bool> askReplace(BuildContext context, HistoryEntry previous,bool hasPlan) async =>
- await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(scrollable:true,
-  title:const Text('بررسی قبلی را جایگزین کنیم؟'),
-  content:Text('از بررسی ${moment(previous.analysis!.time)} کمتر از سه ساعت گذشته است. اگر مایل باشید، این بررسی به‌جای عکس و نتیجه‌ی قبلی ذخیره می‌شود. عکس گالری شما تغییری نمی‌کند.${hasPlan?' برنامه‌ی مرتبط هم حذف می‌شود و اگر فعال باشد، تقویم به برنامه‌ی اولیه بازمی‌گردد.':''}'),
-  actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('خیر، هر دو بمانند')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('بله، جایگزین شود'))],
- ))??false;
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('با مهر، برای شما'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'درمیس را ساختم تا هر روز چند دقیقه برای خودتان وقت بگذارید. پوست شما هر روز می‌تواند کمی متفاوت باشد. امیدوارم در این مسیر، با خودتان مهربان باشید.',
+            style: TextStyle(fontFamily: 'Markazi', fontSize: 22, height: 1.55),
+          ),
+          gap,
+          const Text('<JelofenTheDev./>', textDirection: TextDirection.ltr),
+          TextButton.icon(
+            onPressed: () => contact('dialCreator'),
+            icon: const Icon(CupertinoIcons.phone),
+            label: const Text('تماس تلفنی'),
+          ),
+          const SelectableText(
+            '+989109721962',
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.center,
+          ),
+          TextButton.icon(
+            onPressed: () => contact('telegramCreator'),
+            icon: const Icon(CupertinoIcons.paperplane),
+            label: const Text('تلگرام'),
+          ),
+          const SelectableText(
+            't.me/Jelofen1962',
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.center,
+          ),
+          gap,
+          const Text(rights, style: hint),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('بستن'),
+        ),
+      ],
+    );
+  },
+);
+
+Future<bool> askReplace(
+  BuildContext context,
+  HistoryEntry previous,
+  bool hasPlan,
+) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: const Text('بررسی قبلی را جایگزین کنیم؟'),
+        content: Text(
+          'از بررسی ${moment(previous.analysis!.time)} کمتر از سه ساعت گذشته است. اگر مایل باشید، این بررسی به‌جای عکس و نتیجه‌ی قبلی ذخیره می‌شود. عکس گالری شما تغییری نمی‌کند.${hasPlan ? ' برنامه‌ی مرتبط هم حذف می‌شود و اگر فعال باشد، تقویم به برنامه‌ی اولیه بازمی‌گردد.' : ''}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('خیر، هر دو بمانند'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('بله، جایگزین شود'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 const powerNote = 'برای بررسی عکس، لطفاً حالت ذخیره‌ی باتری را خاموش کنید.';
 const zonesFa = ['پیشانی', 'گونه‌ی چپ', 'گونه‌ی راست', 'بینی', 'چانه'];

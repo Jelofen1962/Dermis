@@ -191,8 +191,19 @@ class _WelcomeState extends State<Welcome> {
 
   Future<void> start() async {
     try {
-      await Future.wait([Care.shared.load(),AiPreferences.shared.restore(),
-        Future<void>.delayed(WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations?Duration.zero:const Duration(milliseconds:680))]);
+      await Future.wait([
+        Care.shared.load(),
+        AiPreferences.shared.restore(),
+        Future<void>.delayed(
+          WidgetsBinding
+                  .instance
+                  .platformDispatcher
+                  .accessibilityFeatures
+                  .disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 680),
+        ),
+      ]);
     } catch (_) {
       if (mounted) setState(() => phase = -2);
       return;
@@ -287,15 +298,36 @@ class _WelcomeState extends State<Welcome> {
       ),
       2 => ProfileEditor(first: true, finish: () => setState(() => phase = 3)),
       3 => const PhotoPage(loadLatest: true),
-      _=>Center(child:TweenAnimationBuilder<double>(
-       tween:Tween(begin:0,end:1),curve:Curves.easeOutCubic,duration:motion(context,450),
-       builder:(_,v,child)=>Opacity(opacity:v,child:Transform.translate(offset:Offset(0,10*(1-v)),child:child)),
-       child:Column(mainAxisSize:MainAxisSize.min,children:[
-        Image.asset('icon.png',width:122,cacheWidth:320),
-        const SizedBox(height:12),
-        const Rise(Text('made with love and care by <JelofenTheDev./>',textDirection:TextDirection.ltr,textAlign:TextAlign.center,style:hint),delay:100),
-       ]),
-      )),
+      _ => Center(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          curve: Curves.easeOutCubic,
+          duration: motion(context, 450),
+          builder: (_, v, child) => Opacity(
+            opacity: v,
+            child: Transform.translate(
+              offset: Offset(0, 10 * (1 - v)),
+              child: child,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset('icon.png', width: 122, cacheWidth: 320),
+              const SizedBox(height: 12),
+              const Rise(
+                Text(
+                  'made with love and care by <JelofenTheDev./>',
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.center,
+                  style: hint,
+                ),
+                delay: 100,
+              ),
+            ],
+          ),
+        ),
+      ),
     };
     return Scaffold(
       body: AnimatedSwitcher(
@@ -444,14 +476,25 @@ class Routine extends StatefulWidget {
 
 class _RoutineState extends State<Routine> {
   final care = Care.shared;
-  late DateTime day=DateUtils.dateOnly(widget.today??(widget.initial==null?care.resume.day:null)??DateTime.now());
-  late int period=widget.initial??care.resume.period??(DateTime.now().hour>=17?1:0);
-  void selectDate(DateTime d,int p){
-   setState((){day=d;period=p;});
-   care.resume.day=d;
-   care.resume.period=p;
-   care.resume.checkpoint();
+  late DateTime day = DateUtils.dateOnly(
+    widget.today ??
+        (widget.initial == null ? care.resume.day : null) ??
+        DateTime.now(),
+  );
+  late int period =
+      widget.initial ??
+      care.resume.period ??
+      (DateTime.now().hour >= 17 ? 1 : 0);
+  void selectDate(DateTime d, int p) {
+    setState(() {
+      day = d;
+      period = p;
+    });
+    care.resume.day = d;
+    care.resume.period = p;
+    care.resume.checkpoint();
   }
+
   Future<void> reminder(bool on) async {
     final p = period;
     final value = List.of(care.reminders);
@@ -525,7 +568,7 @@ class _RoutineState extends State<Routine> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
     );
-    if (selected != null && mounted) selectDate(selected,period);
+    if (selected != null && mounted) selectDate(selected, period);
   }
 
   @override
@@ -637,7 +680,7 @@ class _RoutineState extends State<Routine> {
                       return Press(
                         selected: active,
                         label: persianDate(d, weekday: true),
-                        onTap: () => selectDate(d,period),
+                        onTap: () => selectDate(d, period),
                         child: AnimatedContainer(
                           duration: motion(context, 220),
                           padding: EdgeInsets.symmetric(
@@ -717,7 +760,7 @@ class _RoutineState extends State<Routine> {
                           Expanded(
                             child: Press(
                               selected: period == i,
-                              onTap: () => selectDate(day,i),
+                              onTap: () => selectDate(day, i),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
@@ -823,7 +866,10 @@ class _RoutineState extends State<Routine> {
                   ],
                 ),
               ),
-              if (future) const Text('در این روز می‌توانید قدم‌های انجام‌شده را علامت بزنید.'),
+              if (future)
+                const Text(
+                  'در این روز می‌توانید قدم‌های انجام‌شده را علامت بزنید.',
+                ),
             ],
           ),
         ),
