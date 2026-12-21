@@ -57,7 +57,7 @@ void main() {
     final weak = Analysis.capture(demo(portrait(focus: 80)));
     expect(weak.index, isNull);
     expect(weak.quality['Left cheek'], 'Limited');
-    expect(changeText(weak.index, item.index), 'Unavailable');
+    expect(changeText(weak.index, item.index), 'نامشخص');
     expect(changeText(15.75, 12.5), '-3.25');
     expect(changeText(1, 4), '+3');
     expect(() => Analysis.decode('{"version":2}'), throwsFormatException);

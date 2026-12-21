@@ -223,7 +223,7 @@ class _AdvicePageState extends State<AdvicePage> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text(aiNotice),
+          panel([const Text('برنامه‌ای برای پوست تو',style:sub),gap,const Text(aiNotice,style:hint)],color:lilac),gap,
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.person_outline),
@@ -278,7 +278,7 @@ class _AdvicePageState extends State<AdvicePage> {
               }),
             ),
             const SizedBox(height: 12),
-            Text('چه چیزهایی همراه نتیجه باشه؟', style: text.titleMedium),
+            ExpansionTile(title:Text('چه چیزهایی همراه نتیجه باشه؟', style: text.titleMedium),subtitle:Text('پروفایل، عکس و نقشه‌ها • اختیاری'),children:[
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('پروفایل پوستی'),
@@ -352,7 +352,7 @@ class _AdvicePageState extends State<AdvicePage> {
               value: photo,
               onChanged: canInclude ? (v) => setState(() => photo = v!) : null,
             ),
-            const Divider(height: 24),
+            ]),gap,
             Text('انتخاب با توئه', style: text.titleLarge),
             const Text(
               'بسته رو روی گوشی بساز و به هوش مصنوعی دلخواهت بده. کلید لازم نداری.',
@@ -376,7 +376,7 @@ class _AdvicePageState extends State<AdvicePage> {
               onPressed: () => proceed(api: true),
               child: const Text('ارسال با GapGPT'),
             ),
-            TextButton(
+            gap,OutlinedButton(
               onPressed: () => proceed(paste: true),
               child: const Text('وارد کردن پاسخ'),
             ),

@@ -16,7 +16,7 @@ void main(){
  expect(defaults.api,isFalse);
  expect(defaults.reminders,[-1,-1]);
  });
- testWidgets('private welcome reveals features before name entry',(tester)async{
+ testWidgets('profile requires a name before continuing',(tester)async{
  tester.view.devicePixelRatio=1;
  tester.view.physicalSize=const Size(360,760);
  addTearDown(tester.view.reset);

@@ -26,7 +26,10 @@ jobs:
           mkdir -p assets
           flutter pub get
           dart format lib test 2>err || { head -c 3000 err | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
-          git diff -- lib test | gzip | base64 -w0 | fold -w 24000 | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::FORMATTED $chunk"; done
+          git diff -- lib test | gzip -9 | base64 -w0 | fold -w 3900 > parts
+          sed -n '1,9p' parts | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::FORMATTED $chunk"; done
+      - run: |
+          sed -n '10,$p' parts | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::FORMATTED $chunk"; done
       - if: always()
         run: |
           flutter analyze > out 2>&1 || { head -c 4000 out | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
@@ -34,6 +37,10 @@ jobs:
       - if: always()
         run: |
           flutter test --reporter expanded ci/preview_test.dart > shotlog 2>&1 || { head -20 shotlog | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
-          for shot in home routine; do
-            base64 -w0 "$shot.png" | fold -w 23000 | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::$shot $chunk"; done
-          done
+          command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          convert home.png -quality 62 home.jpg
+          convert routine.png -quality 62 routine.jpg
+      - run: |
+          base64 -w0 home.jpg | fold -w 3900 | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::home $chunk"; done
+      - run: |
+          base64 -w0 routine.jpg | fold -w 3900 | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::routine $chunk"; done
