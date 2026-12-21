@@ -34,9 +34,13 @@ const instructions = '''
 String prompt(Analysis analysis, Map<int, String> answers) {
   final data = {
     'measurements': {
-      for(final area in analysis.values.entries)
-        area.key: { for (final m in area.value.entries)
-          m.key: m.value is int ? m.value : double.parse(m.value.toStringAsFixed(2))}
+      for (final area in analysis.values.entries)
+        area.key: {
+          for (final m in area.value.entries)
+            m.key: m.value is int
+                ? m.value
+                : double.parse(m.value.toStringAsFixed(2)),
+        },
     },
     'quality': analysis.quality,
     'patterns': analysis.predictions,

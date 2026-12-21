@@ -92,6 +92,11 @@ ThemeData studioTheme() {
     segmentedButtonTheme: const SegmentedButtonThemeData(
       style: ButtonStyle(side: WidgetStatePropertyAll(BorderSide.none)),
     ),
+    checkboxTheme: CheckboxThemeData(
+      side: BorderSide.none,
+      fillColor: WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)?ink:lilac),
+      shape:const CircleBorder(),
+    ),
     switchTheme: const SwitchThemeData(
       trackOutlineColor: WidgetStatePropertyAll(Colors.transparent),
     ),

@@ -33,11 +33,17 @@ const hint = TextStyle(
 );
 String fa(Object n) => n
     .toString()
-    .replaceAllMapped(RegExp(r'[A-Za-z]+(?:[ -]?[A-Za-z0-9]+)*'), (m) => '\u2066${m[0]}\u2069')
+    .replaceAllMapped(
+      RegExp(r'[A-Za-z]+(?:[ -]?[A-Za-z0-9]+)*'),
+      (m) => '\u2066${m[0]}\u2069',
+    )
     .replaceAll('%', '٪')
     .replaceAll('ي', 'ی')
     .replaceAll('ك', 'ک')
-    .replaceAllMapped(RegExp('[0-9٠-٩]'), (m) => '۰۱۲۳۴۵۶۷۸۹'[m[0]!.codeUnitAt(0) & 15]);
+    .replaceAllMapped(
+      RegExp('[0-9٠-٩]'),
+      (m) => '۰۱۲۳۴۵۶۷۸۹'[m[0]!.codeUnitAt(0) & 15],
+    );
 String dayKey(DateTime day) => day.toIso8601String().split('T').first;
 String clock(int minutes) => fa(
   '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}',

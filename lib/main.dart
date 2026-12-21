@@ -217,7 +217,7 @@ class _PhotoPageState extends State<PhotoPage> {
   void recommendations() {
     final page = AdvicePage(
       analysis: report == null ? null : Analysis.capture(report!),
-      answers: answers,
+      answers: report == null ? null : answers,
     );
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
   }
@@ -581,7 +581,10 @@ class _PhotoPageState extends State<PhotoPage> {
                   children: [
                     for (final (i, step) in steps.indexed)
                       SizedBox(
-                        width: math.max(MediaQuery.textScalerOf(context).scale(62), box.maxWidth / 5),
+                        width: math.max(
+                          MediaQuery.textScalerOf(context).scale(62),
+                          box.maxWidth / 5,
+                        ),
                         child: Semantics(
                           button: true,
                           label: step.product,
@@ -611,12 +614,12 @@ class _PhotoPageState extends State<PhotoPage> {
                                   ),
                                 ),
                                 Text(
-                                  switch(step.kind){
-                                    'cleanser'=>'پاک‌سازی',
-                                    'cream'=>'رطوبت',
-                                    'serum'=>'سرم',
-                                    'spf'=>'ضدآفتاب',
-                                    _=>'مراقبت',
+                                  switch (step.kind) {
+                                    'cleanser' => 'پاک‌سازی',
+                                    'cream' => 'رطوبت',
+                                    'serum' => 'سرم',
+                                    'spf' => 'ضدآفتاب',
+                                    _ => 'مراقبت',
                                   },
                                   style: const TextStyle(fontSize: 12),
                                   maxLines: 1,
@@ -908,7 +911,7 @@ class _PhotoPageState extends State<PhotoPage> {
   Widget settings() => ListView(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 130),
     children: [
-      Text('فضای من', style: titleStyle.copyWith(fontFamily:'Vazirmatn')),
+      Text('فضای من', style: titleStyle.copyWith(fontFamily: 'Vazirmatn')),
       gap,
       panel([
         ListTile(
@@ -1084,7 +1087,10 @@ class _PhotoPageState extends State<PhotoPage> {
                                                     BorderRadius.circular(40),
                                                 onTap: () {
                                                   HapticFeedback.selectionClick();
-                                                  if (i == 2) {
+                                                  if (i == 0 && current) {
+                                                    channel.invokeMethod('forgetPhoto');
+                                                    setState(clear);
+                                                  } else if (i == 2) {
                                                     history();
                                                   } else if (i == 3) {
                                                     recommendations();

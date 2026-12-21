@@ -38,17 +38,20 @@ void main() {
     expect(second.steps.last.product, 'کرم');
     expect(second.done['2026-01-01'], {0});
     expect(second.done['2026-01-02'], isNull);
-    await second.install('2', Guide(jsonDecode(sample.replaceFirst('کرم','آبرسان'))));
-    final third=Care();
+    await second.install(
+      '2',
+      Guide(jsonDecode(sample.replaceFirst('کرم', 'آبرسان'))),
+    );
+    final third = Care();
     await third.load();
-    expect(third.active,'2');
-    expect(third.onDay('2026-01-01').last.product,'کرم');
-    expect(third.steps.last.product,'آبرسان');
+    expect(third.active, '2');
+    expect(third.onDay('2026-01-01').last.product, 'کرم');
+    expect(third.steps.last.product, 'آبرسان');
     await third.removeGuide('1');
-    expect(third.active,'2');
+    expect(third.active, '2');
     await third.removeGuide('2');
-    expect(third.active,isNull);
-    expect(third.steps,hasLength(5));
+    expect(third.active, isNull);
+    expect(third.steps, hasLength(5));
   });
   testWidgets('profile requires a name before continuing', (tester) async {
     tester.view.devicePixelRatio = 1;

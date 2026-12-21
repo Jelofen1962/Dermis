@@ -249,7 +249,10 @@ class _MapViewerState extends State<MapViewer> {
             flex: 6,
             child: ColoredBox(
               color: Colors.transparent,
-              child: ClipRRect(borderRadius: BorderRadius.circular(22),child:portrait()),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: portrait(),
+              ),
             ),
           ),
           Expanded(
@@ -301,10 +304,14 @@ class _MapViewerState extends State<MapViewer> {
                   const Text('ناحیه‌ی واضح‌تری انتخاب کن.'),
                 if (!original && field.mean != null) ...[
                   Text(
-                    fa('${labelFa(layer.label)} • میانگین ${field.mean!.toStringAsFixed(1)} ${layer.unit}'),
+                    fa(
+                      '${labelFa(layer.label)} • میانگین ${field.mean!.toStringAsFixed(1)} ${layer.unit}',
+                    ),
                   ),
                   Text(
-                    fa('${field.values.length} از ${field.total} پیکسل بررسی شد'),
+                    fa(
+                      '${field.values.length} از ${field.total} پیکسل بررسی شد',
+                    ),
                   ),
                   const SizedBox(height: 8),
                   const DecoratedBox(

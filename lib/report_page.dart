@@ -1,4 +1,4 @@
-import 'care.dart' show fa,card;
+import 'care.dart' show fa, card;
 import 'labels.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -55,7 +55,7 @@ class _ReportPageState extends State<ReportPage> {
             Text('بررسی ${fa(report.date)}'),
             const SizedBox(height: 12),
             Card(
-              color:card,
+              color: card,
               margin: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.all(20),

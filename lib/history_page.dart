@@ -151,9 +151,9 @@ class _HistoryPageState extends State<HistoryPage> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: Text(all ? 'حذف کل تاریخچه?' : 'این بررسی پاک بشه؟'),
+        title: Text(all ? 'حذف کل تاریخچه؟' : 'این بررسی پاک بشه؟'),
         content: Text(
-          '$target همراه عکس‌های ذخیره‌شده برای همیشه پاک می‌شه. عکس گالری و گزارش‌های خروجی باقی می‌مونن.',
+          '${fa(target)} همراه عکس و برنامه‌ی مربوط بهش پاک می‌شه. اگر این برنامه فعاله، تقویم به روتین اولیه برمی‌گرده. عکس گالری و گزارش‌های خروجی باقی می‌مونن.',
         ),
         actions: [
           TextButton(
@@ -179,7 +179,9 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   void open(Widget page) {
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page)).then((_){
+      if(mounted)setState((){});
+    });
   }
 
   void select(String id) {
@@ -281,6 +283,8 @@ class _HistoryPageState extends State<HistoryPage> {
         final a = entry.analysis;
         final checked = a != null && selected.contains(a.id);
         return Card(
+          margin:const EdgeInsets.only(bottom:10),
+          color: checked?lilac:card,
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 6),
             selected: checked,
@@ -310,8 +314,9 @@ class _HistoryPageState extends State<HistoryPage> {
                             borderRadius: BorderRadius.circular(16),
                             child: Image.file(
                               entry.photo!,
-                              width: 145,
-                              height: 90,
+                              width: double.infinity,
+                              height: 140,
+                              cacheWidth: 520,
                               fit: BoxFit.cover,
                               errorBuilder: (_, _, _) =>
                                   const Text('عکس باز نشد'),
