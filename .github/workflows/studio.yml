@@ -31,3 +31,9 @@ jobs:
         run: |
           flutter analyze > out 2>&1 || { head -c 4000 out | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
           flutter test --reporter expanded > out 2>&1 || { grep -A10 -E 'EXCEPTION|Expected:|\[E\]|Error:' out | head -c 10000 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+      - if: always()
+        run: |
+          flutter test --reporter expanded ci/preview_test.dart > shotlog 2>&1 || { head -20 shotlog | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+          for shot in home routine; do
+            base64 -w0 "$shot.png" | fold -w 23000 | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::$shot $chunk"; done
+          done
