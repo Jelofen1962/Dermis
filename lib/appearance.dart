@@ -154,10 +154,16 @@ Map<Zone, Reading> measure(
     return {};
   }
   final samples = List<Sample?>.filled(count, null);
-  bool eyeBand(int i) {
-    if (detail == null || detail.parts.length != count) return false;
-    final id = detail.parts[i];
-    return id == Area.leftEye.index + 1 || id == Area.rightEye.index + 1;
+  final eyeMask = Uint8List(count);
+  final bands = [0, 0];
+  if (detail != null && detail.parts.length == count) {
+    for (var i = 0; i < count; i++) {
+      final id = detail.parts[i];
+      if (id == Area.leftEye.index + 1 || id == Area.rightEye.index + 1) {
+        eyeMask[i] = 1;
+        bands[id == Area.leftEye.index + 1 ? 0 : 1]++;
+      }
+    }
   }
 
   final indices = List.generate(Zone.values.length, (_) => <int>[]);
@@ -177,25 +183,9 @@ Map<Zone, Reading> measure(
   final result = <Zone, Reading>{};
   final pigmentMask = Uint8List(count);
   final measurable = Uint8List(count);
-  final source =
-      detail != null &&
-          detail.width > 0 &&
-          detail.height > 0 &&
-          detail.eyeSpan.isFinite &&
-          detail.eyeSpan > 0
-      ? detail
-      : null;
-  final minimum = source == null
+  final minimum = detail == null
       ? 4
-      : minimumGroupArea(source.width, source.height, source.eyeSpan);
-  final bands = [0, 0];
-  if (bilateral && detail != null && detail.parts.length == count) {
-    for (var i = 0; i < count; i++) {
-      final id = detail.parts[i];
-      if (id == Area.leftEye.index + 1) bands[0]++;
-      if (id == Area.rightEye.index + 1) bands[1]++;
-    }
-  }
+      : minimumGroupArea(detail.width, detail.height, detail.eyeSpan);
   final balanced =
       !bilateral ||
       (frontFacing &&
@@ -266,7 +256,7 @@ Map<Zone, Reading> measure(
       var yellow = 0.0;
       var weight = 0.0;
       var neighbors = 0;
-      final underEye = eyeBand(i);
+      final underEye = eyeMask[i] != 0;
       final x = i % grid;
       final y = i ~/ grid;
       for (final radius in backgroundRadii) {
@@ -280,7 +270,7 @@ Map<Zone, Reading> measure(
             final other = samples[j];
             if (photo.zones[j] != zone.index + 1 || other == null) continue;
             // A darker under-eye band must not bias the cheek baseline.
-            if (!underEye && eyeBand(j)) continue;
+            if (!underEye && eyeMask[j] != 0) continue;
             final w = 1 / (1 + _square((s.l - other.l) / 14));
             sum += w * other.l;
             redness += w * other.a;
@@ -297,12 +287,8 @@ Map<Zone, Reading> measure(
       residual += _square(delta);
       if (delta < darkThreshold) dark++;
       if (neighbors >= 8 && !underEye && chroma <= 6) {
-        final warm = delta <= -5 && s.b - yellow / weight >= 2;
-        if (warm ||
-            (source != null &&
-                _broadPatch(i, s, source, samples, photo.zones, eyeBand))) {
-          pigmentMask[i] = 1;
-        }
+        // 1 passes locally. 2 needs confirmation against a wider baseline.
+        pigmentMask[i] = delta <= -5 && s.b - yellow / weight >= 2 ? 1 : 2;
       }
       final shaded = s.l < median - shadowLimit;
       final interior = x > 0 && x < grid - 1 && y > 0 && y < grid - 1;
@@ -421,14 +407,23 @@ Map<Zone, Reading> measure(
       reading.marks.removeWhere((m) => m.kind == PatternKind.circle);
     }
   }
+  _combine(result, photo.zones, measurable, detections, minimum);
+  return result;
+}
+
+void _combine(
+  Map<Zone, Reading> result,
+  Uint8List zones,
+  Uint8List measurable,
+  List<double>? detections,
+  int minimum,
+) {
+  Reading owner(Mark m) => result[Zone.values[zones[m.cell!] - 1]]!;
   if (detections != null) {
-    for (final mark in mergeSpots(
-      detections,
-      (i) =>
-          measurable[i] == 1 &&
-          result.containsKey(Zone.values[photo.zones[i] - 1]),
-    )) {
-      result[Zone.values[photo.zones[mark.cell!] - 1]]!.marks.add(mark);
+    bool usable(int i) =>
+        measurable[i] == 1 && result.containsKey(Zone.values[zones[i] - 1]);
+    for (final mark in mergeSpots(detections, usable)) {
+      owner(mark).marks.add(mark);
     }
   }
   final rejected = <Mark>[];
@@ -437,7 +432,6 @@ Map<Zone, Reading> measure(
     minimum,
     rejected,
   );
-  Reading owner(Mark m) => result[Zone.values[photo.zones[m.cell!] - 1]]!;
   for (final m in rejected) {
     owner(m).rejected.add(m);
   }
@@ -448,5 +442,4 @@ Map<Zone, Reading> measure(
   for (final m in fused) {
     owner(m).marks.add(m);
   }
-  return result;
 }

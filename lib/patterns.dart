@@ -109,6 +109,7 @@ List<Mark> mergeSpots(List<double> raw, bool Function(int) usable) {
 // Require three decoded pixels or the area of a disk about 1% of eye
 // spacing in diameter. Upscaling a tiny input cannot create extra evidence.
 int minimumGroupArea(int width, int height, double eyeSpan) {
+  if (width <= 0 || height <= 0 || !eyeSpan.isFinite || eyeSpan <= 0) return 4;
   final native = math.max(3.0, math.pi * math.pow(eyeSpan / 200, 2));
   return math.max(4, (native * gridCells / (width * height)).ceil());
 }

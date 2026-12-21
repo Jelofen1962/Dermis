@@ -53,22 +53,15 @@ class Details {
 // relative to both ends of at least two axes to resist one-sided shadows.
 bool _broadPatch(
   int i,
-  Sample s,
-  DetailInput input,
   List<Sample?> samples,
-  Uint8List zones,
-  bool Function(int) eyeBand,
+  Set<int> skin,
+  List<(int, int)> axes,
 ) {
-  final radius = .14 * input.eyeSpan;
-  final dx = (radius * grid / input.width).round();
-  final dy = (radius * grid / input.height).round();
-  if (dx <= 0 || dy <= 0) return false;
+  final s = samples[i]!;
   bool warmer(int j) {
-    final ref = samples[j];
-    return ref != null &&
-        zones[j] == zones[i] &&
-        !eyeBand(j) &&
-        ref.l - s.l >= 3 &&
+    if (!skin.contains(j)) return false;
+    final ref = samples[j]!;
+    return ref.l - s.l >= 3 &&
         s.b - ref.b >= 2 &&
         (s.a - ref.a).abs() <= 6;
   }
@@ -76,7 +69,7 @@ bool _broadPatch(
   var votes = 0;
   final x = i % grid;
   final y = i ~/ grid;
-  for (final (u, v) in [(dx, 0), (0, dy), (dx, dy), (dx, -dy)]) {
+  for (final (u, v) in axes) {
     if (x < u || x + u >= grid || y < v.abs() || y + v.abs() >= grid) {
       continue;
     }
@@ -116,10 +109,21 @@ Details _details(
   }
 
   final light = median((s) => s.l);
-  final patches = <int, PatternKind>{
-    for (final i in skin)
-      if (pigmentMask[i] != 0) i: PatternKind.pigment,
-  };
+  final radius = .14 * input.eyeSpan;
+  final axes = <(int, int)>[];
+  if (radius.isFinite && radius > 0 && input.width > 0 && input.height > 0) {
+    final dx = (radius * grid / input.width).round();
+    final dy = (radius * grid / input.height).round();
+    if (dx > 0 && dy > 0) axes.addAll([(dx, 0), (0, dy), (dx, dy), (dx, -dy)]);
+  }
+  final reference = skin.toSet();
+  final patches = <int, PatternKind>{};
+  for (final i in skin) {
+    if (pigmentMask[i] == 1 ||
+        (pigmentMask[i] == 2 && _broadPatch(i, samples, reference, axes))) {
+      patches[i] = PatternKind.pigment;
+    }
+  }
   final groups = groupMarks(patches);
   marks.addAll(groups);
   final pigment = groups.fold<int>(0, (n, m) => n + m.pixels!) / skin.length;
