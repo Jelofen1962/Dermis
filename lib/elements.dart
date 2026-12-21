@@ -17,8 +17,10 @@ class CanvasPage extends StatelessWidget {
     decoration: const BoxDecoration(
       color: paper,
       gradient: LinearGradient(
-        begin:Alignment(-1,-1),end:Alignment(1,1),
-        stops:[0,.84],colors:[Color(0xffe4dcf1),Color(0xfff7f2f3)],
+        begin: Alignment(-1, -1),
+        end: Alignment(1, 1),
+        stops: [0, .84],
+        colors: [Color(0xffe4dcf1), Color(0xfff7f2f3)],
       ),
     ),
     child: Stack(
@@ -42,13 +44,20 @@ class _Grain extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    canvas.scale(size.width,size.height);
-    canvas.drawRect(const Rect.fromLTWH(0,0,1,1),Paint()..shader=ui.Gradient.radial(const Offset(.25,.2),.34,const [Color(0xfffaf7fd),Color(0x00faf7fd)]));
+    canvas.scale(size.width, size.height);
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, 1, 1),
+      Paint()
+        ..shader = ui.Gradient.radial(const Offset(.25, .2), .34, const [
+          Color(0xfffaf7fd),
+          Color(0x00faf7fd),
+        ]),
+    );
     canvas.restore();
     final rand = math.Random(42);
     final brush = Paint()
       ..strokeWidth = .8
-      ..color = const Color(0x0e0e0d10);
+      ..color = const Color(0x060e0d10);
     canvas.drawPoints(
       ui.PointMode.points,
       List.generate(
@@ -237,64 +246,180 @@ class Bottle extends StatelessWidget {
   );
 }
 
-class _BottlePaint extends CustomPainter{
- final String kind;
- _BottlePaint(this.kind);
- @override void paint(Canvas c,Size size){
-  drawProduct(c,size.center(const Offset(0,5)),kind,12);
- }
- @override bool shouldRepaint(_BottlePaint old)=>kind!=old.kind;
+class _BottlePaint extends CustomPainter {
+  final String kind;
+  _BottlePaint(this.kind);
+  @override
+  void paint(Canvas c, Size size) {
+    drawProduct(c, size.center(const Offset(0, 5)), kind, 12);
+  }
+
+  @override
+  bool shouldRepaint(_BottlePaint old) => kind != old.kind;
 }
 
 // Product dimensions are in em, shared by the 12 px thumbnails and the stage.
-void drawProduct(Canvas canvas,Offset center,String kind,double em,{double angle=0}){
- final jar=kind=='cream',sun=kind=='spf',serum=kind=='serum';
- final w=jar?3.0:2.0,h=jar?1.7:serum?2.5:3.3;
- final (tint,shade)=switch(kind){
-  'cream'=>(const Color(0xfff6f2fa),const Color(0xffb9a9c9)),
-  'spf'=>(const Color(0xfff8e8cd),const Color(0xffc7aa8a)),
-  'cleanser'=>(const Color(0xfff6f3f1),const Color(0xffbcb2ba)),
-  _=>(const Color(0xffddd4ee),const Color(0xff9c89b4)),
- };
- canvas.save();
- canvas.translate(center.dx,center.dy);
- canvas.rotate(angle);
- canvas.scale(em);
- canvas.translate(-w/2,-h/2);
- void shape(Rect rect,double top,double bottom,Gradient gradient){
-  final r=RRect.fromRectAndCorners(rect,topLeft:Radius.circular(top),topRight:Radius.circular(top),bottomLeft:Radius.circular(bottom),bottomRight:Radius.circular(bottom));
-  canvas.drawRRect(r.shift(const Offset(0,.12)),Paint()..color=const Color(0x222d1b3c)..maskFilter=const MaskFilter.blur(BlurStyle.normal,.09));
-  canvas.drawRRect(r,Paint()..shader=gradient.createShader(rect));
- }
- shape(Rect.fromLTWH(0,0,w,h),sun? 0.1:.45,sun? 0.4:.3,LinearGradient(colors:[shade,tint,Colors.white,tint,shade],stops:const [0,.13,.27,.52,.98]));
- final inset=jar?0.0:sun? 0.1:.18;
- final cap=jar? 0.62:sun? 0.6:serum?1.2:.96;
- shape(Rect.fromLTWH(w*inset,sun?h*.92:h*.04-cap,w*(1-2*inset),cap),serum?1:.16,.08,const LinearGradient(colors:[Color(0xff2c2633),Color(0xff726879),Color(0xff393240),Color(0xff241e2b)],stops:[0,.3,.72,1]));
- if(!jar)canvas.drawCircle(Offset(w*.5,h*.28+w*.08),w*.08,Paint()..color=const Color(0xff65566d));
- for(int i=0;i<2;i++)canvas.drawRect(Rect.fromLTWH(w*.25,h*.52+i*.28,w*.5,.15),Paint()..color=Color(i==0?0xff574963:0x8065566d));
- canvas.restore();
+void drawProduct(
+  Canvas canvas,
+  Offset center,
+  String kind,
+  double em, {
+  double angle = 0,
+}) {
+  final jar = kind == 'cream', sun = kind == 'spf', serum = kind == 'serum';
+  final w = jar ? 3.0 : 2.0,
+      h = jar
+          ? 1.7
+          : serum
+          ? 2.5
+          : 3.3;
+  final (tint, shade) = switch (kind) {
+    'cream' => (const Color(0xfff6f2fa), const Color(0xffb9a9c9)),
+    'spf' => (const Color(0xfff8e8cd), const Color(0xffc7aa8a)),
+    'cleanser' => (const Color(0xfff6f3f1), const Color(0xffbcb2ba)),
+    _ => (const Color(0xffddd4ee), const Color(0xff9c89b4)),
+  };
+  canvas.save();
+  canvas.translate(center.dx, center.dy);
+  canvas.rotate(angle);
+  canvas.scale(em);
+  canvas.translate(-w / 2, -h / 2);
+  void shape(Rect rect, double top, double bottom, Gradient gradient) {
+    final r = RRect.fromRectAndCorners(
+      rect,
+      topLeft: Radius.circular(top),
+      topRight: Radius.circular(top),
+      bottomLeft: Radius.circular(bottom),
+      bottomRight: Radius.circular(bottom),
+    );
+    canvas.drawRRect(
+      r.shift(const Offset(0, .12)),
+      Paint()
+        ..color = const Color(0x222d1b3c)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, .09),
+    );
+    canvas.drawRRect(r, Paint()..shader = gradient.createShader(rect));
+  }
+
+  shape(
+    Rect.fromLTWH(0, 0, w, h),
+    sun ? 0.1 : .45,
+    sun ? 0.4 : .3,
+    LinearGradient(
+      colors: [shade, tint, Colors.white, tint, shade],
+      stops: const [0, .13, .27, .52, .98],
+    ),
+  );
+  final inset = jar
+      ? 0.0
+      : sun
+      ? 0.1
+      : .18;
+  final cap = jar
+      ? 0.62
+      : sun
+      ? 0.6
+      : serum
+      ? 1.2
+      : .96;
+  shape(
+    Rect.fromLTWH(
+      w * inset,
+      sun ? h * .92 : h * .04 - cap,
+      w * (1 - 2 * inset),
+      cap,
+    ),
+    serum ? 1 : .16,
+    .08,
+    const LinearGradient(
+      colors: [
+        Color(0xff2c2633),
+        Color(0xff726879),
+        Color(0xff393240),
+        Color(0xff241e2b),
+      ],
+      stops: [0, .3, .72, 1],
+    ),
+  );
+  if (!jar)
+    canvas.drawCircle(
+      Offset(w * .5, h * .28 + w * .08),
+      w * .08,
+      Paint()..color = const Color(0xff65566d),
+    );
+  for (int i = 0; i < 2; i++)
+    canvas.drawRect(
+      Rect.fromLTWH(w * .25, h * .52 + i * .28, w * .5, .15),
+      Paint()..color = Color(i == 0 ? 0xff574963 : 0x8065566d),
+    );
+  canvas.restore();
 }
 
-class ProductStage extends CustomPainter{
- const ProductStage(this.small);
- final bool small;
- @override void paint(Canvas c,Size size){
-  final sx=size.width/358,sy=size.height/(small?120:240);
-  c.save();
-  c.scale(sx,sy);
-  final bounds=Rect.fromLTWH(0,0,358,small?120:240);
-  c.drawRect(bounds,Paint()..shader=const LinearGradient(begin:Alignment(-.6,-1),end:Alignment(.6,1),colors:[Color(0xffe1d3ef),Color(0xffeee7f7),Color(0xffcfbfdf)],stops:[0,.62,1]).createShader(bounds));
-  c.drawRect(bounds,Paint()..shader=ui.Gradient.radial(Offset(86,bounds.height*.45),145,const [Color(0xfffff9f6),Color(0x00fff9f6)]));
-  if(small){c.translate(0,120);c.scale(.59);c.translate(0,-207);}
-  const base=Rect.fromLTWH(-41,160,220,60);
-  c.drawOval(base.shift(const Offset(0,25)),Paint()..maskFilter=const MaskFilter.blur(BlurStyle.normal,12)..color=const Color(0x3663516a));
-  c.drawOval(base.shift(const Offset(0,12)),Paint()..color=const Color(0xffd2c2df));
-  c.drawOval(base,Paint()..shader=const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xffcfc0de),Color(0xfffffbff)]).createShader(base));
-  c.drawOval(const Rect.fromLTWH(-42,177,220,26),Paint()..maskFilter=const MaskFilter.blur(BlurStyle.normal,8)..color=const Color(0x61715687));
-  drawProduct(c,const Offset(60,109),'spf',35,angle:-math.pi/18);
-  drawProduct(c,const Offset(118,146),'serum',32,angle:math.pi/22.5);
-  drawProduct(c,const Offset(80,182),'cream',27);
-  c.restore();
- }
- @override bool shouldRepaint(ProductStage old)=>small!=old.small;
+class ProductStage extends CustomPainter {
+  const ProductStage(this.small);
+  final bool small;
+  @override
+  void paint(Canvas c, Size size) {
+    final sx = size.width / 358, sy = size.height / (small ? 120 : 240);
+    c.save();
+    c.scale(sx, sy);
+    final bounds = Rect.fromLTWH(0, 0, 358, small ? 120 : 240);
+    c.drawRect(
+      bounds,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment(-.6, -1),
+          end: Alignment(.6, 1),
+          colors: [Color(0xffe1d3ef), Color(0xffeee7f7), Color(0xffcfbfdf)],
+          stops: [0, .62, 1],
+        ).createShader(bounds),
+    );
+    c.drawRect(
+      bounds,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          Offset(86, bounds.height * .45),
+          145,
+          const [Color(0xfffff9f6), Color(0x00fff9f6)],
+        ),
+    );
+    if (small) {
+      c.translate(0, 120);
+      c.scale(.59);
+      c.translate(0, -236);
+    }
+    const base = Rect.fromLTWH(-41, 160, 220, 60);
+    c.drawOval(
+      base.shift(const Offset(0, 25)),
+      Paint()
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12)
+        ..color = const Color(0x3663516a),
+    );
+    c.drawOval(
+      base.shift(const Offset(0, 12)),
+      Paint()..color = const Color(0xffd2c2df),
+    );
+    c.drawOval(
+      base,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xffcfc0de), Color(0xfffffbff)],
+        ).createShader(base),
+    );
+    c.drawOval(
+      const Rect.fromLTWH(-42, 177, 220, 26),
+      Paint()
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8)
+        ..color = const Color(0x61715687),
+    );
+    drawProduct(c, const Offset(60, 109), 'spf', 35, angle: -math.pi / 18);
+    drawProduct(c, const Offset(118, 146), 'serum', 32, angle: math.pi / 22.5);
+    drawProduct(c, const Offset(80, 182), 'cream', 27);
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(ProductStage old) => small != old.small;
 }

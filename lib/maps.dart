@@ -250,7 +250,7 @@ class _MapViewerState extends State<MapViewer> {
             child: ColoredBox(
               color: Colors.transparent,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(34),
                 child: portrait(),
               ),
             ),
@@ -264,6 +264,7 @@ class _MapViewerState extends State<MapViewer> {
                   children: [
                     Expanded(
                       child: DropdownButton<HeatLayer>(
+                        underline: const SizedBox.shrink(),
                         isExpanded: true,
                         value: layer,
                         items: [
@@ -279,6 +280,7 @@ class _MapViewerState extends State<MapViewer> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: DropdownButton<Enum>(
+                        underline: const SizedBox.shrink(),
                         isExpanded: true,
                         value: region,
                         items: [

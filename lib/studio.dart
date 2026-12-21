@@ -51,7 +51,11 @@ ThemeData studioTheme() {
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       centerTitle: true,
+      titleTextStyle:titleStyle,
     ),
+    bottomSheetTheme:const BottomSheetThemeData(backgroundColor:Color(0xfff8f6fa),showDragHandle:true,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(30)))),
+    dialogTheme:DialogThemeData(backgroundColor:const Color(0xfff8f6fa),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(30))),
+    listTileTheme:ListTileThemeData(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(22))),
     cardTheme: CardThemeData(
       elevation: 0,
       color: glass,
@@ -108,13 +112,30 @@ ThemeData studioTheme() {
   );
 }
 
-class _BloomRoute extends PageTransitionsBuilder{
- const _BloomRoute();
- @override Widget buildTransitions<T>(PageRoute<T> route,BuildContext context,Animation<double> animation,Animation<double> secondaryAnimation,Widget child){
-  if(MediaQuery.disableAnimationsOf(context))return child;
-  final eased=animation.drive(CurveTween(curve:Curves.easeOutCubic));
-  return FadeTransition(opacity:eased,child:SlideTransition(textDirection:Directionality.of(context),position:Tween(begin:const Offset(.08,0),end:Offset.zero).animate(eased),child:child));
- }
+class _BloomRoute extends PageTransitionsBuilder {
+  const _BloomRoute();
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    return FadeTransition(
+      opacity: eased,
+      child: SlideTransition(
+        textDirection: Directionality.of(context),
+        position: Tween(
+          begin: const Offset(.08, 0),
+          end: Offset.zero,
+        ).animate(eased),
+        child: child,
+      ),
+    );
+  }
 }
 
 class Rise extends StatelessWidget {
@@ -253,7 +274,7 @@ class _WelcomeState extends State<Welcome> {
         ),
       ),
       2 => ProfileEditor(first: true, finish: () => setState(() => phase = 3)),
-      3 => const PhotoPage(loadLatest:true),
+      3 => const PhotoPage(loadLatest: true),
       _ => const SizedBox.shrink(),
     };
     return Scaffold(
@@ -390,15 +411,20 @@ class _ProfileEditorState extends State<ProfileEditor> {
 class Routine extends StatefulWidget {
   final int? initial;
   final bool showReminders;
- final DateTime? today;
- const Routine({super.key,this.initial,this.showReminders=false,this.today});
+  final DateTime? today;
+  const Routine({
+    super.key,
+    this.initial,
+    this.showReminders = false,
+    this.today,
+  });
   @override
   State<Routine> createState() => _RoutineState();
 }
 
 class _RoutineState extends State<Routine> {
   final care = Care.shared;
-  late DateTime day=DateUtils.dateOnly(widget.today??DateTime.now());
+  late DateTime day = DateUtils.dateOnly(widget.today ?? DateTime.now());
   late int period = widget.initial ?? (DateTime.now().hour >= 17 ? 1 : 0);
   Future<void> reminder(bool on) async {
     final p = period;
@@ -428,99 +454,354 @@ class _RoutineState extends State<Routine> {
     }
   }
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.showReminders)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) openReminder();
+      });
+  }
 
- @override void initState(){
- super.initState();
- if(widget.showReminders)WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)openReminder();});
- }
- Future<void> openReminder()async{
- final alarm=care.reminders[period];
- final action=await showModalBottomSheet<bool>(context:context,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[
-  SwitchListTile(title:Text('یادآور هر ${times[period]}'),subtitle:Text(alarm<0?'خاموش':clock(alarm)),value:alarm>=0,onChanged:(v)=>Navigator.pop(ctx,v)),
-  if(alarm>=0)TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تغییر ساعت')),
- ]))));
- if(action!=null&&mounted)await reminder(action);
- }
- Future<void> pickDay()async{
- final selected=await showDatePicker(context:context,initialDate:day,firstDate:DateTime(2020),lastDate:DateTime(2100));
- if(selected!=null&&mounted)setState(()=>day=selected);
- }
- @override Widget build(BuildContext context){
- final key=dayKey(day);
- final steps=care.onDay(key);
- final rows=steps.indexed.where((e)=>e.$2.period==period).toList();
- final done=care.done[key]??<int>{};
- final start=DateTime(day.year,day.month,day.day-(day.weekday+1)%7);
- final future=day.isAfter(DateTime.now());
- final tight=compact(context);
- final narrow=MediaQuery.sizeOf(context).width<365;
- return ListView(padding:EdgeInsets.only(top:tight?14:26,bottom:12),children:[
-  Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Column(children:[
-   Row(children:[
-    Expanded(child:Press(label:'انتخاب تاریخ',onTap:pickDay,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-     Text(persianDate(day,year:true),style:small),
-     Text('تقویم مراقبت',style:titleStyle.copyWith(fontSize:narrow?19:21)),
-    ]))),
-    roundAction('bell','یادآور ${times[period]}',openReminder,active:care.reminders[period]>=0)
-   ]),
-   SizedBox(height:tight?8:22),
-   Rise(Stage(mini:true,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Text('${persianDate(day)} ‌·‌ مجموع صبح و شب',style:small),
-    Text('${fa(done.length)} قدم از ${fa(steps.length)} قدم',style:type(17,740)),
-    const SizedBox(height:12),
-    TweenAnimationBuilder<double>(tween:Tween(begin:0,end:steps.isEmpty?0:done.length/steps.length),duration:motion(context,260),curve:Curves.easeOutCubic,builder:(_,v,child)=>LinearProgressIndicator(
-      value:v,minHeight:5,borderRadius:BorderRadius.circular(8),color:const Color(0xffa48ac4),backgroundColor:const Color(0xffe8e4eb))),
-   ])),delay:40),
-  ])),
-  Padding(padding:EdgeInsets.symmetric(horizontal:narrow?6:16,vertical:tight?8:16),child:Row(children:[
-   for(int i=0;i<7;i++) Expanded(child:Builder(builder:(context){
-    final d=DateTime(start.year,start.month,start.day+i);
-    final active=DateUtils.isSameDay(day,d);
-    return Press(selected:active,label:persianDate(d,weekday:true),onTap:()=>setState(()=>day=d),child:AnimatedContainer(
-     duration:motion(context,220),padding:EdgeInsets.symmetric(vertical:tight?4:9),
-     decoration:BoxDecoration(borderRadius:BorderRadius.circular(40),color:active?Colors.white:Colors.transparent,boxShadow:active?lift:null),
-     child:Column(children:[
-      Text('شیدسچپج'[i],style:type(11,550,active?ink:quiet)),
-      Text(fa(Jalali.fromDateTime(d).day),style:type(16,700)),
-      const SizedBox(height:2),
-      Container(width:5,height:5,decoration:BoxDecoration(shape:BoxShape.circle,color:care.done[dayKey(d)]?.isNotEmpty==true?const Color(0xff89709f):Colors.transparent))
-     ])));
-   })),
-  ])),
-  Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Column(children:[
-   SizedBox(height:tight?2:4),
-   Container(padding:const EdgeInsets.all(4),decoration:BoxDecoration(color:const Color(0x70ddd3eb),borderRadius:BorderRadius.circular(40)),
-    child:Stack(children:[
-     Positioned.fill(child:AnimatedAlign(duration:motion(context,220),curve:Curves.easeOutCubic,
-       alignment:period==0?AlignmentDirectional.centerStart:AlignmentDirectional.centerEnd,
-       child:FractionallySizedBox(widthFactor:.5,child:Container(decoration:surface(color:const Color(0xccffffff),radius:40))))),
-     Row(children:[for(int i=0;i<2;i++) Expanded(child:Press(selected:period==i,onTap:()=>setState(()=>period=i),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[glyph(i==0?'sun':'moon'),space6,Text(times[i],style:type(14))])))])
-    ])),
-   SizedBox(height:tight?10:12),
-   AnimatedSwitcher(duration:motion(context,200),layoutBuilder:(current,old)=>Stack(alignment:Alignment.topCenter,children:[for(final item in old)IgnorePointer(child:ExcludeSemantics(child:item)),if(current!=null)current]),
-    child:Column(key:ValueKey((key,period)),children:[
-     if(rows.isEmpty)const Text('برای این بخش هنوز مرحله‌ای نداری.'),
-     for(final (n,(index,step)) in rows.indexed)
-      Padding(padding:EdgeInsets.only(bottom:tight?6:10),child:Press(
-       selected:done.contains(index),onTap:future?null:()=>care.toggle(context,day,index),
-       child:Container(decoration:surface(),constraints:BoxConstraints(minHeight:tight?74:94),
-        padding:EdgeInsets.symmetric(horizontal:narrow?9:16,vertical:tight?3:10),
-        child:Row(children:[
-         AnimatedContainer(duration:motion(context,180),width:28,height:28,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,color:done.contains(index)?violet:const Color(0xffedeaf0)),
-          child:AnimatedSwitcher(duration:motion(context,180),child:done.contains(index)?glyph('check',size:17):null)),
-         narrow?space6:space10,
-         CircleAvatar(radius:12,backgroundColor:lilac,child:Text(fa(n+1),style:type(14,500,quiet))),
-         narrow?space6:space10,
-         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(fa(step.product),style:type(narrow?13:15,680)),
-          Text(fa(step.detail),style:small)
-         ])),
-         space6,Text(clock(stepMinute(steps,step)),style:small),
-         Bottle(step.kind),
-        ])))),
-    ])),
-   if(future)const Text('وقتی این روز رسید، قدم‌هات رو تیک بزن.'),
-  ])),
- ]);
- }
+  Future<void> openReminder() async {
+    final alarm = care.reminders[period];
+    final action = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile(
+                title: Text('یادآور هر ${times[period]}'),
+                subtitle: Text(alarm < 0 ? 'خاموش' : clock(alarm)),
+                value: alarm >= 0,
+                onChanged: (v) => Navigator.pop(ctx, v),
+              ),
+              if (alarm >= 0)
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('تغییر ساعت'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (action != null && mounted) await reminder(action);
+  }
+
+  Future<void> pickDay() async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: day,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (selected != null && mounted) setState(() => day = selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final key = dayKey(day);
+    final steps = care.onDay(key);
+    final rows = steps.indexed.where((e) => e.$2.period == period).toList();
+    final done = care.done[key] ?? <int>{};
+    final start = DateTime(
+      day.year,
+      day.month,
+      day.day - (day.weekday + 1) % 7,
+    );
+    final future = day.isAfter(DateTime.now());
+    final tight = compact(context);
+    final narrow = MediaQuery.sizeOf(context).width < 365;
+    return ListView(
+      padding: EdgeInsets.only(top: tight ? 14 : 26, bottom: 12),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Press(
+                      label: 'انتخاب تاریخ',
+                      onTap: pickDay,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(persianDate(day, year: true), style: small),
+                          Text(
+                            'تقویم مراقبت',
+                            style: titleStyle.copyWith(
+                              fontSize: narrow ? 19 : 21,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  roundAction(
+                    'bell',
+                    'یادآور ${times[period]}',
+                    openReminder,
+                    active: care.reminders[period] >= 0,
+                  ),
+                ],
+              ),
+              SizedBox(height: tight ? 8 : 22),
+              Rise(
+                Stage(
+                  mini: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${persianDate(day)} ‌·‌ مجموع صبح و شب',
+                        style: small,
+                      ),
+                      Text(
+                        '${fa(done.length)} قدم از ${fa(steps.length)} قدم',
+                        style: type(17, 740),
+                      ),
+                      const SizedBox(height: 12),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(
+                          begin: 0,
+                          end: steps.isEmpty ? 0 : done.length / steps.length,
+                        ),
+                        duration: motion(context, 260),
+                        curve: Curves.easeOutCubic,
+                        builder: (_, v, child) => LinearProgressIndicator(
+                          value: v,
+                          minHeight: 5,
+                          borderRadius: BorderRadius.circular(8),
+                          color: const Color(0xffa48ac4),
+                          backgroundColor: const Color(0xffe8e4eb),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                delay: 40,
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: narrow ? 6 : 16,
+            vertical: tight ? 8 : 16,
+          ),
+          child: Row(
+            children: [
+              for (int i = 0; i < 7; i++)
+                Expanded(
+                  child: Builder(
+                    builder: (context) {
+                      final d = DateTime(
+                        start.year,
+                        start.month,
+                        start.day + i,
+                      );
+                      final active = DateUtils.isSameDay(day, d);
+                      return Press(
+                        selected: active,
+                        label: persianDate(d, weekday: true),
+                        onTap: () => setState(() => day = d),
+                        child: AnimatedContainer(
+                          duration: motion(context, 220),
+                          padding: EdgeInsets.symmetric(
+                            vertical: tight ? 4 : 9,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(40),
+                            color: active ? Colors.white : Colors.transparent,
+                            boxShadow: active ? lift : null,
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                'شیدسچپج'[i],
+                                style: type(11, 550, active ? ink : quiet),
+                              ),
+                              Text(
+                                fa(Jalali.fromDateTime(d).day),
+                                style: type(16, 700),
+                              ),
+                              const SizedBox(height: 2),
+                              Container(
+                                width: 5,
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color:
+                                      care.done[dayKey(d)]?.isNotEmpty == true
+                                      ? const Color(0xff89709f)
+                                      : Colors.transparent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              SizedBox(height: tight ? 2 : 4),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: const Color(0x70ddd3eb),
+                  borderRadius: BorderRadius.circular(40),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: AnimatedAlign(
+                        duration: motion(context, 220),
+                        curve: Curves.easeOutCubic,
+                        alignment: period == 0
+                            ? AlignmentDirectional.centerStart
+                            : AlignmentDirectional.centerEnd,
+                        child: FractionallySizedBox(
+                          widthFactor: .5,
+                          child: Container(
+                            decoration: surface(
+                              color: const Color(0xccffffff),
+                              radius: 40,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        for (int i = 0; i < 2; i++)
+                          Expanded(
+                            child: Press(
+                              selected: period == i,
+                              onTap: () => setState(() => period = i),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  glyph(i == 0 ? 'sun' : 'moon'),
+                                  space6,
+                                  Text(times[i], style: type(14)),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: tight ? 10 : 12),
+              AnimatedSwitcher(
+                duration: motion(context, 200),
+                layoutBuilder: (current, old) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    for (final item in old)
+                      IgnorePointer(child: ExcludeSemantics(child: item)),
+                    if (current != null) current,
+                  ],
+                ),
+                child: Column(
+                  key: ValueKey((key, period)),
+                  children: [
+                    if (rows.isEmpty)
+                      const Text('برای این بخش هنوز مرحله‌ای نداری.'),
+                    for (final (n, (index, step)) in rows.indexed)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: tight ? 6 : 10),
+                        child: Press(
+                          selected: done.contains(index),
+                          onTap: future
+                              ? null
+                              : () => care.toggle(context, day, index),
+                          child: Container(
+                            decoration: surface(),
+                            constraints: BoxConstraints(
+                              minHeight: tight ? 74 : 94,
+                            ),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: narrow ? 9 : 16,
+                              vertical: tight ? 3 : 10,
+                            ),
+                            child: Row(
+                              children: [
+                                AnimatedContainer(
+                                  duration: motion(context, 180),
+                                  width: 28,
+                                  height: 28,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: done.contains(index)
+                                        ? violet
+                                        : const Color(0xffedeaf0),
+                                  ),
+                                  child: AnimatedSwitcher(
+                                    duration: motion(context, 180),
+                                    child: done.contains(index)
+                                        ? glyph('check', size: 17)
+                                        : null,
+                                  ),
+                                ),
+                                narrow ? space6 : space10,
+                                CircleAvatar(
+                                  radius: 12,
+                                  backgroundColor: lilac,
+                                  child: Text(
+                                    fa(n + 1),
+                                    style: type(14, 500, quiet),
+                                  ),
+                                ),
+                                narrow ? space6 : space10,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        fa(step.product),
+                                        style: type(narrow ? 13 : 15, 680),
+                                      ),
+                                      Text(fa(step.detail), style: small),
+                                    ],
+                                  ),
+                                ),
+                                space6,
+                                Text(
+                                  clock(stepMinute(steps, step)),
+                                  style: small,
+                                ),
+                                Bottle(step.kind),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (future) const Text('وقتی این روز رسید، قدم‌هات رو تیک بزن.'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }

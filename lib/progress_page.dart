@@ -1,4 +1,4 @@
-import 'care.dart' show fa, panel, hint, lilac;
+import 'care.dart' show fa, moment, panel, hint, lilac;
 import 'advice_page.dart';
 import 'elements.dart' show motion;
 import 'labels.dart';
@@ -87,7 +87,7 @@ class _ProgressPageState extends State<ProgressPage> {
       appBar: AppBar(title: const Text('روند تغییرات')),
       body: SafeArea(
         child: ListView.builder(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           itemCount: entries.length + 1,
           itemBuilder: (context, index) {
             if (index == 0) {
@@ -158,7 +158,7 @@ class _ProgressPageState extends State<ProgressPage> {
                   Wrap(
                     spacing: 12,
                     children: [
-                      Text(fa(analysis.date)),
+                      Text(moment(analysis.time)),
                       Text(fa(valueText(value)), style: text.titleMedium),
                     ],
                   ),
@@ -302,7 +302,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                           ),
                         if (entry.name.isNotEmpty)
                           Text(fa(entry.name), style: text.titleSmall),
-                        Text(fa(entry.analysis!.date)),
+                        Text(moment(entry.analysis!.time)),
                       ],
                     ),
                   ),
@@ -331,7 +331,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
             const SizedBox(height: 12),
             for (final a in items)
               Text(
-                '${fa(a.date)} · ${labelFa(a.quality[area] ?? "ناحیه مشخص نیست")}',
+                '${moment(a.time)} · ${labelFa(a.quality[area] ?? "ناحیه مشخص نیست")}',
               ),
             if (pair)
               const Padding(
@@ -350,7 +350,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 Text(labelFa(key), style: text.titleSmall),
                 for (final a in items)
                   Text(
-                    '${fa(a.date)} · ${labelFa(a.predictions[key] ?? "Unavailable")}',
+                    '${moment(a.time)} · ${labelFa(a.predictions[key] ?? "Unavailable")}',
                   ),
               ],
               const SizedBox(height: 12),

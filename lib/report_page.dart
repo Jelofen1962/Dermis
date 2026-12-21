@@ -1,4 +1,4 @@
-import 'care.dart' show fa, card;
+import 'care.dart' show moment, glass;
 import 'labels.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -50,12 +50,12 @@ class _ReportPageState extends State<ReportPage> {
       appBar: AppBar(title: const Text('نتیجه‌ی بررسی')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           children: [
-            Text('بررسی ${fa(report.date)}'),
+            Text('بررسی ${moment(report.time)}'),
             const SizedBox(height: 12),
             Card(
-              color: card,
+              color: glass,
               margin: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.all(20),

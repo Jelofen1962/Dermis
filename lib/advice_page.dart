@@ -83,7 +83,7 @@ class _AdvicePageState extends State<AdvicePage> {
             key: ValueKey(id),
             initiallyExpanded: id == care.active && widget.analysis == null,
             title: Text(
-              'برنامه‌ی ${fa(DateTime.fromMicrosecondsSinceEpoch(int.parse(id)).toString().substring(0, 16))}',
+              'برنامه‌ی ${moment(DateTime.fromMicrosecondsSinceEpoch(int.parse(id)))}',
             ),
             subtitle: Text(
               id == care.active ? 'برنامه‌ی فعلی تقویم' : 'بدون ذخیره‌ی عکس',
@@ -294,7 +294,7 @@ class _AdvicePageState extends State<AdvicePage> {
                               DropdownMenuItem(
                                 value: a,
                                 child: Text(
-                                  '${fa(a.date)} ${care.guides.containsKey(a.id) ? '• برنامه دارد' : ''}',
+                                  '${moment(a.time)} ${care.guides.containsKey(a.id) ? '• برنامه دارد' : ''}',
                                 ),
                               ),
                           ],
@@ -308,7 +308,7 @@ class _AdvicePageState extends State<AdvicePage> {
                           }),
                         )
                       else
-                        Text('بررسی ${fa(analysis!.date)}', style: hint),
+                        Text('بررسی ${moment(analysis!.time)}', style: hint),
                       gap,
                       if (ready) ...[
                         content(stored!.data),

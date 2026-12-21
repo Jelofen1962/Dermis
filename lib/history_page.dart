@@ -286,7 +286,7 @@ class _HistoryPageState extends State<HistoryPage> {
         final checked = a != null && selected.contains(a.id);
         return Card(
           margin: const EdgeInsets.only(bottom: 10),
-          color: checked ? lilac : card,
+          color: checked ? lilac : glass,
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 6),
             selected: checked,
@@ -302,13 +302,13 @@ class _HistoryPageState extends State<HistoryPage> {
                         ? (_) => select(a.id)
                         : null,
                   ),
-            title: Text(fa(entry.title)),
+            title: Text(a!=null&&entry.name.isEmpty?moment(a.time):fa(entry.title)),
             subtitle: a == null
                 ? const Text('این نتیجه باز نمی‌شه')
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (entry.name.isNotEmpty) Text(fa(a.date)),
+                      if (entry.name.isNotEmpty) Text(moment(a.time)),
                       if (entry.photo != null)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),

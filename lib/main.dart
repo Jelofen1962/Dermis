@@ -90,7 +90,7 @@ class Dermis extends StatelessWidget {
 
 class PhotoPage extends StatefulWidget {
   final bool loadLatest;
- const PhotoPage({super.key,this.loadLatest=false});
+  const PhotoPage({super.key, this.loadLatest = false});
 
   @override
   State<PhotoPage> createState() => _PhotoPageState();
@@ -144,17 +144,24 @@ class _PhotoPageState extends State<PhotoPage> {
   }
 
   bool saved = false;
- HistoryEntry? latest;
- int metric=1;
- int direction=1;
- int? startPeriod;
- bool reminders=false;
- Future<void> refreshLatest()async{
- try{
-  final entries=await (await HistoryStore.open()).load();
-  if(mounted)setState(()=>latest=entries.where((e)=>e.photo!=null&&e.analysis!=null).firstOrNull);
- }catch(_){if(mounted)setState(()=>latest=null);}
- }
+  HistoryEntry? latest;
+  int metric = 1;
+  int direction = 1;
+  int? startPeriod;
+  bool reminders = false;
+  Future<void> refreshLatest() async {
+    try {
+      final entries = await (await HistoryStore.open()).load();
+      if (mounted)
+        setState(
+          () => latest = entries
+              .where((e) => e.photo != null && e.analysis != null)
+              .firstOrNull,
+        );
+    } catch (_) {
+      if (mounted) setState(() => latest = null);
+    }
+  }
 
   int tab = 0;
   final care = Care.shared;
@@ -167,7 +174,7 @@ class _PhotoPageState extends State<PhotoPage> {
   @override
   void initState() {
     super.initState();
-    if(widget.loadLatest)refreshLatest();
+    if (widget.loadLatest) refreshLatest();
     channel.setMethodCallHandler((call) async {
       if (!mounted || !scanning || cancelled) return;
       if (call.method == 'powerStop') {
@@ -201,7 +208,7 @@ class _PhotoPageState extends State<PhotoPage> {
     selected = null;
     skin = null;
     pattern = null;
-    metric=1;
+    metric = 1;
     original = false;
     saved = false;
   }
@@ -255,7 +262,14 @@ class _PhotoPageState extends State<PhotoPage> {
       final current = report;
       if (!mounted || !saved || current == null) return;
       final exists = await store.contains(current.time);
-      if (mounted && report == current) setState(() {saved=exists;if(!exists){channel.invokeMethod<void>("forgetPhoto");clear();}});
+      if (mounted && report == current)
+        setState(() {
+          saved = exists;
+          if (!exists) {
+            channel.invokeMethod<void>("forgetPhoto");
+            clear();
+          }
+        });
     } catch (_) {
       if (!mounted) return;
       setState(() => stage = null);
@@ -410,12 +424,14 @@ class _PhotoPageState extends State<PhotoPage> {
         stage = 'آماده شد';
         fraction = 1;
       });
-      if(care.autoSave){
-       await saveCurrent();
-       if(saved)await refreshLatest();
+      if (care.autoSave) {
+        await saveCurrent();
+        if (saved) await refreshLatest();
       }
-      selected=readings.containsKey(Zone.left)?Zone.left:readings.keys.first;
-      tab=2;
+      selected = readings.containsKey(Zone.left)
+          ? Zone.left
+          : readings.keys.first;
+      tab = 2;
     } on PlatformException catch (e) {
       if (!cancelled)
         problem = e.code == 'power'
@@ -455,180 +471,281 @@ class _PhotoPageState extends State<PhotoPage> {
     ),
   );
 
- void navigate(int target,{bool alarm=false,int? period}){
-  if(busy||target==tab)return;
-  HapticFeedback.selectionClick();
-  setState((){
-    direction=target>tab?1:-1;
-    tab=target;
-    startPeriod=period;
-    reminders=alarm;
-    problem=null;
-  });
- }
- void openSettings()=>showPage(Scaffold(appBar:AppBar(title:const Text('فضای من')),body:SafeArea(
-   child:ListenableBuilder(listenable:care,builder:(_,child)=>settings()))));
- Widget scanActions()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-  FilledButton.icon(onPressed:()=>choose(true),icon:const Icon(CupertinoIcons.camera),label:const Text('عکس بگیر')),
-  TextButton.icon(onPressed:()=>choose(),icon:const Icon(CupertinoIcons.photo),label:const Text('انتخاب از گالری')),
- ]);
- ImageProvider? get lastImage=>preview!=null?MemoryImage(preview!):latest?.photo==null?null:FileImage(latest!.photo!);
- Widget home(){
-  final today=DateTime.now();
-  final done=care.done[dayKey(today)]??<int>{};
-  final next=care.steps.indexed.where((e)=>!done.contains(e.$1)).firstOrNull?.$2;
-  return Today(date:today,profile:openSettings,reminders:()=>navigate(1,alarm:true),calendar:()=>navigate(1,period:next?.period),
-   photo:()=>navigate(2),portrait:Image(image:lastImage??const AssetImage('art/portrait.png'),fit:BoxFit.cover,alignment:const Alignment(0,-.12)),
-   last:report?.time??latest?.analysis?.time,problem:problem,actions:lastImage==null?scanActions():null);
- }
- Widget result(){
- final r=report;
- final analysis=r==null?latest?.analysis:Analysis.capture(r);
- final image=lastImage;
- if(analysis==null||image==null)return ListView(padding:const EdgeInsets.all(16),children:[
-  const Text('یه شروع قشنگ',style:titleStyle),gap,
-  ClipRRect(borderRadius:BorderRadius.circular(34),child:Image.asset('art/portrait.png',fit:BoxFit.cover,height:MediaQuery.sizeOf(context).height*.38)),
-  gap,Text(problem??'رو به نور، بدون فیلتر',style:sub),gap,scanActions(),
-  TextButton(onPressed:history,child:const Text('تاریخچه')),
- ]);
- final usable=readings.length;
- final map=skin;
- final points=<Zone,Offset>{};
- if(map!=null){
-  final scale=math.max(4/map.size.width,5/map.size.height);
-  for(final zone in readings.keys){
-   final bounds=map.paths[zone]?.getBounds();
-   if(bounds==null)continue;
-   final offset=(bounds.center-map.size.center(Offset.zero))*scale;
-   final p=Offset(.5+offset.dx/4,.5+offset.dy/5);
-   if(p.dx>.04&&p.dx<.96&&p.dy>.04&&p.dy<.92)points[zone]=p;
+  void navigate(int target, {bool alarm = false, int? period}) {
+    if (busy || target == tab) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      direction = target > tab ? 1 : -1;
+      tab = target;
+      startPeriod = period;
+      reminders = alarm;
+      problem = null;
+    });
   }
- }
- return ListView(padding:const EdgeInsets.only(bottom:16),children:[
-  BloomPhoto(image:image,date:analysis.time,points:points,selected:selected,
-    metrics:skinMetrics(analysis,selected),metric:metric,original:original,
-    back:()=>navigate(0),toggle:map==null?null:()=>setState(()=>original=!original),
-    selectZone:(z)=>setState(()=>selected=selected==z?null:z),
-    selectMetric:(i)=>setState((){metric=i;original=false;pattern=null;}),
-    overlay:pattern==null||map==null?null:FittedBox(fit:BoxFit.cover,child:SizedBox.fromSize(size:map.size,child:CustomPaint(painter:SkinOverlay(map,selected,matching(pattern!)))))),
-  Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    scanActions(),gap,
-    if(r==null)...[
-     TextButton(onPressed:history,child:const Text('تاریخچه')),
-     FilledButton(onPressed:()=>showPage(AdvicePage(analysis:analysis)),child:const Text('راهنمای هوش مصنوعی')),
-    ]else...[
-              Text(
-                'از ۵ ناحیه، ${fa(usable)} ناحیه قابل بررسی بود. این تصویر برای شناخت ظاهری پوستته و تشخیص پزشکی نیست.',
-                style: hint,
-              ),
-              if (r.colorLimited)
-                const Text(
-                  'نور دو طرف صورت یکسان نیست. برای مقایسه‌ی رنگ دوباره در نور یکدست عکس بگیر.',
-                ),
-              if (r.scan['detectorAvailable'] != true)
-                const Text('این بار تشخیص نقاط در دسترس نبود.'),
-              gap,
-              if (!original) ...[
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      ChoiceChip(
-                        label: const Text('همه'),
-                        selected: selected == null,
-                        onSelected: (_) => setState(() => selected = null),
-                      ),
-                      for (final zone in readings.keys)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(start: 6),
-                          child: ChoiceChip(
-                            label: Text(zonesFa[zone.index]),
-                            avatar: CircleAvatar(backgroundColor: zone.color),
-                            selected: selected == zone,
-                            onSelected: (on) => setState(() {
-                              selected = on ? zone : null;
-                              pattern = null;
-                            }),
-                          ),
-                        ),
-                    ],
+
+  void openSettings() => showPage(
+    Scaffold(
+      appBar: AppBar(title: const Text('فضای من')),
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: care,
+          builder: (_, child) => settings(),
+        ),
+      ),
+    ),
+  );
+  Widget scanActions({bool inCard=false}) => Column(
+    mainAxisSize:MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if(inCard)...[
+       TextButton(onPressed:()=>choose(true),style:TextButton.styleFrom(backgroundColor:lilac,foregroundColor:ink,minimumSize:const Size(44,44)),child:Text('عکس بگیر',style:type(13))),
+       TextButton(onPressed:()=>choose(),style:TextButton.styleFrom(padding:EdgeInsets.zero,minimumSize:const Size(44,44)),child:Text('انتخاب از گالری',style:type(13))),
+      ]else...[
+      FilledButton.icon(
+        onPressed: () => choose(true),
+        icon: const Icon(CupertinoIcons.camera),
+        label: const Text('عکس بگیر'),
+      ),
+      TextButton.icon(
+        onPressed: () => choose(),
+        icon: const Icon(CupertinoIcons.photo),
+        label: const Text('انتخاب از گالری'),
+      ),
+      ],
+    ],
+  );
+  ImageProvider? get lastImage => preview != null
+      ? MemoryImage(preview!)
+      : latest?.photo == null
+      ? null
+      : FileImage(latest!.photo!);
+  Widget home() {
+    final today = DateTime.now();
+    final done = care.done[dayKey(today)] ?? <int>{};
+    final next = care.steps.indexed
+        .where((e) => !done.contains(e.$1))
+        .firstOrNull
+        ?.$2;
+    return Today(
+      date: today,
+      profile: openSettings,
+      reminders: () => navigate(1, alarm: true),
+      calendar: () => navigate(1, period: next?.period),
+      photo: () => navigate(2),
+      portrait: Image(
+        image: lastImage ?? const AssetImage('art/portrait.png'),
+        fit: BoxFit.cover,
+        alignment: const Alignment(0, -.12),
+      ),
+      last: report?.time ?? latest?.analysis?.time,
+      problem: problem,
+      actions: lastImage == null ? scanActions(inCard:true) : null,
+    );
+  }
+
+  Widget result() {
+    final r = report;
+    final analysis = r == null ? latest?.analysis : Analysis.capture(r);
+    final image = lastImage;
+    if (analysis == null || image == null)
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text('یه شروع قشنگ', style: titleStyle),
+          gap,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(34),
+            child: Image.asset(
+              'art/portrait.png',
+              fit: BoxFit.cover,
+              height: MediaQuery.sizeOf(context).height * .38,
+            ),
+          ),
+          gap,
+          Text(problem ?? 'رو به نور، بدون فیلتر', style: sub),
+          gap,
+          scanActions(),
+          TextButton(onPressed: history, child: const Text('تاریخچه')),
+        ],
+      );
+    final usable = readings.length;
+    final map = skin;
+    final points = <Zone, Offset>{};
+    if (map != null) {
+      final scale = math.max(4 / map.size.width, 5 / map.size.height);
+      for (final zone in readings.keys) {
+        final bounds = map.paths[zone]?.getBounds();
+        if (bounds == null) continue;
+        final offset = (bounds.center - map.size.center(Offset.zero)) * scale;
+        final p = Offset(.5 + offset.dx / 4, .5 + offset.dy / 5);
+        if (p.dx > .04 && p.dx < .96 && p.dy > .04 && p.dy < .92)
+          points[zone] = p;
+      }
+    }
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 16),
+      children: [
+        ConstrainedBox(constraints:BoxConstraints(minHeight:math.max(0.0,MediaQuery.sizeOf(context).height-84-MediaQuery.paddingOf(context).vertical)),
+        child:BloomPhoto(
+          image: image,
+          date: analysis.time,
+          points: points,
+          selected: selected,
+          metrics: skinMetrics(analysis, selected),
+          metric: metric,
+          original: original,
+          back: () => navigate(0),
+          toggle: map == null
+              ? null
+              : () => setState(() => original = !original),
+          selectZone: (z) =>
+              setState(() => selected = selected == z ? null : z),
+          selectMetric: (i) => setState(() {
+            metric = i;
+            original = false;
+            pattern = null;
+          }),
+          overlay: pattern == null || map == null
+              ? null
+              : FittedBox(
+                  fit: BoxFit.cover,
+                  child: SizedBox.fromSize(
+                    size: map.size,
+                    child: CustomPaint(
+                      painter: SkinOverlay(map, selected, matching(pattern!)),
+                    ),
                   ),
+                ),
+        )),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              scanActions(),
+              gap,
+              if (r == null) ...[
+                TextButton(onPressed: history, child: const Text('تاریخچه')),
+                FilledButton(
+                  onPressed: () => showPage(AdvicePage(analysis: analysis)),
+                  child: const Text('راهنمای هوش مصنوعی'),
+                ),
+              ] else ...[
+                Text(
+                  'از ۵ ناحیه، ${fa(usable)} ناحیه قابل بررسی بود. این تصویر برای شناخت ظاهری پوستته و تشخیص پزشکی نیست.',
+                  style: hint,
+                ),
+                if (r.colorLimited)
+                  const Text(
+                    'نور دو طرف صورت یکسان نیست. برای مقایسه‌ی رنگ دوباره در نور یکدست عکس بگیر.',
+                  ),
+                if (r.scan['detectorAvailable'] != true)
+                  const Text('این بار تشخیص نقاط در دسترس نبود.'),
+                gap,
+                if (!original) ...[
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        ChoiceChip(
+                          label: const Text('همه'),
+                          selected: selected == null,
+                          onSelected: (_) => setState(() => selected = null),
+                        ),
+                        for (final zone in readings.keys)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 6),
+                            child: ChoiceChip(
+                              label: Text(zonesFa[zone.index]),
+                              avatar: CircleAvatar(backgroundColor: zone.color),
+                              selected: selected == zone,
+                              onSelected: (on) => setState(() {
+                                selected = on ? zone : null;
+                                pattern = null;
+                              }),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  gap,
+                  panel([
+                    const Text('روی عکس چی ببینم؟', style: sub),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final k in [
+                          PatternKind.fused,
+                          PatternKind.red,
+                          PatternKind.pigment,
+                          PatternKind.texture,
+                        ])
+                          patternChip(k),
+                      ],
+                    ),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: const Text('لایه‌های بیشتر'),
+                      children: [
+                        Wrap(
+                          spacing: 6,
+                          children: [
+                            for (final k in PatternKind.values)
+                              if (![
+                                PatternKind.fused,
+                                PatternKind.red,
+                                PatternKind.pigment,
+                                PatternKind.texture,
+                              ].contains(k))
+                                patternChip(k),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const Text(
+                      'عددها تعداد نشانه‌های روی عکس هستن. ممکنه یک نشونه توی چند لایه دیده بشه.',
+                      style: hint,
+                    ),
+                  ]),
+                  gap,
+                ],
+                FilledButton.icon(
+                  onPressed: recommendations,
+                  icon: const Icon(CupertinoIcons.wand_stars),
+                  label: const Text('راهنمای هوش مصنوعی'),
                 ),
                 gap,
                 panel([
-                  const Text('روی عکس چی ببینم؟', style: sub),
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      for (final k in [
-                        PatternKind.fused,
-                        PatternKind.red,
-                        PatternKind.pigment,
-                        PatternKind.texture,
-                      ])
-                        patternChip(k),
-                    ],
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.square_stack_3d_up),
+                    title: const Text('نقشه‌ها و مقایسه با عکس'),
+                    onTap: () => showPage(MapViewer(preview!, skin!, readings)),
                   ),
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    title: const Text('لایه‌های بیشتر'),
-                    children: [
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final k in PatternKind.values)
-                            if (![
-                              PatternKind.fused,
-                              PatternKind.red,
-                              PatternKind.pigment,
-                              PatternKind.texture,
-                            ].contains(k))
-                              patternChip(k),
-                        ],
-                      ),
-                    ],
+                  ListTile(
+                    leading: const Icon(CupertinoIcons.doc_text),
+                    title: const Text('جزئیات بررسی و گزارش \u2066PDF\u2069'),
+                    onTap: () => showPage(ReportPage(r)),
                   ),
-                  const Text(
-                    'عددها تعداد نشانه‌های روی عکس هستن. ممکنه یک نشونه توی چند لایه دیده بشه.',
-                    style: hint,
+                  ListTile(
+                    leading: Icon(
+                      saved
+                          ? CupertinoIcons.check_mark
+                          : CupertinoIcons.bookmark,
+                    ),
+                    title: Text(
+                      saved ? 'ذخیره شد • دیدن تاریخچه' : 'ذخیره‌ی عکس و نتیجه',
+                    ),
+                    onTap: saved
+                        ? history
+                        : () async {
+                            setState(() => stage = 'در حال ذخیره');
+                            await saveCurrent();
+                            if (mounted) setState(() => stage = null);
+                          },
                   ),
-                ]),
-                gap,
+                ], pad: 6),
               ],
-              FilledButton.icon(
-                onPressed: recommendations,
-                icon: const Icon(CupertinoIcons.wand_stars),
-                label: const Text('راهنمای هوش مصنوعی'),
-              ),
-              gap,
-              panel([
-                ListTile(
-                  leading: const Icon(CupertinoIcons.square_stack_3d_up),
-                  title: const Text('نقشه‌ها و مقایسه با عکس'),
-                  onTap: () => showPage(MapViewer(preview!, skin!, readings)),
-                ),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.doc_text),
-                  title: const Text('جزئیات بررسی و گزارش \u2066PDF\u2069'),
-                  onTap: () => showPage(ReportPage(r)),
-                ),
-                ListTile(
-                  leading: Icon(
-                    saved ? CupertinoIcons.check_mark : CupertinoIcons.bookmark,
-                  ),
-                  title: Text(
-                    saved ? 'ذخیره شد • دیدن تاریخچه' : 'ذخیره‌ی عکس و نتیجه',
-                  ),
-                  onTap: saved
-                      ? history
-                      : () async {
-                          setState(() => stage = 'در حال ذخیره');
-                          await saveCurrent();
-                          if (mounted) setState(() => stage = null);
-                        },
-                ),
-              ], pad: 6),
-            ],
             ],
           ),
         ),
@@ -639,7 +756,6 @@ class _PhotoPageState extends State<PhotoPage> {
   Widget settings() => ListView(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 130),
     children: [
-
       panel([
         ListTile(
           leading: avatar(),
@@ -647,7 +763,11 @@ class _PhotoPageState extends State<PhotoPage> {
           subtitle: const Text('ویرایش اسم و عکس'),
           onTap: edit,
         ),
-        ListTile(leading:const Icon(CupertinoIcons.clock),title:const Text('تاریخچه'),onTap:history),
+        ListTile(
+          leading: const Icon(CupertinoIcons.clock),
+          title: const Text('تاریخچه'),
+          onTap: history,
+        ),
         const AiLink(),
         SwitchListTile(
           title: const Text('ذخیره‌ی خودکار تاریخچه'),
@@ -734,30 +854,71 @@ class _PhotoPageState extends State<PhotoPage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: care,
     builder: (_, child) {
-     return PopScope(
-       canPop:!busy&&tab==0,
-       onPopInvokedWithResult:(didPop,_){if(!didPop&&!busy)navigate(0);},
-       child:Scaffold(body:SafeArea(child:busy?processing():Stack(children:[
-        Positioned.fill(bottom:84,child:AnimatedSwitcher(
-         duration:motion(context,280),reverseDuration:motion(context,180),
-         switchInCurve:Curves.easeOutCubic,switchOutCurve:Curves.easeIn,
-         layoutBuilder:(current,old)=>Stack(fit:StackFit.expand,children:[
-           for(final w in old)IgnorePointer(child:ExcludeSemantics(child:w)),
-           if(current!=null)current,
-         ]),
-         transitionBuilder:(item,a)=>FadeTransition(opacity:a,child:SlideTransition(
-           textDirection:TextDirection.rtl,position:Tween(begin:Offset(direction*.06,0),end:Offset.zero).animate(a),child:item)),
-         child:KeyedSubtree(key:ValueKey(tab),child:switch(tab){
-          1=>Routine(initial:startPeriod,showReminders:reminders),
-          2=>result(),
-          _=>home(),
-         }),
-        )),
-        PositionedDirectional(bottom:compact(context)?10:18,start:0,end:0,child:Center(child:BloomNav(tab,navigate))),
-       ]))),
-     );
+      return PopScope(
+        canPop: !busy && tab == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && !busy) navigate(0);
+        },
+        child: Scaffold(
+          body: SafeArea(
+            child: busy
+                ? processing()
+                : Stack(
+                    children: [
+                      Positioned.fill(
+                        bottom: 84,
+                        child: AnimatedSwitcher(
+                          duration: motion(context, 280),
+                          reverseDuration: motion(context, 180),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeIn,
+                          layoutBuilder: (current, old) => Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              for (final w in old)
+                                IgnorePointer(
+                                  child: ExcludeSemantics(child: w),
+                                ),
+                              if (current != null) current,
+                            ],
+                          ),
+                          transitionBuilder: (item, a) => FadeTransition(
+                            opacity: a,
+                            child: SlideTransition(
+                              textDirection: TextDirection.rtl,
+                              position: Tween(
+                                begin: Offset(direction * .06, 0),
+                                end: Offset.zero,
+                              ).animate(a),
+                              child: item,
+                            ),
+                          ),
+                          child: KeyedSubtree(
+                            key: ValueKey(tab),
+                            child: switch (tab) {
+                              1 => Routine(
+                                initial: startPeriod,
+                                showReminders: reminders,
+                              ),
+                              2 => result(),
+                              _ => home(),
+                            },
+                          ),
+                        ),
+                      ),
+                      PositionedDirectional(
+                        bottom: compact(context) ? 10 : 18,
+                        start: 0,
+                        end: 0,
+                        child: Center(child: BloomNav(tab, navigate)),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      );
     },
-   );
+  );
 }
 
 const powerNote = 'برای بررسی عکس، اول حالت ذخیره‌ی باتری رو خاموش کن.';

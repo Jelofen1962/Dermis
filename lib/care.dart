@@ -1,3 +1,4 @@
+import 'package:shamsi_date/shamsi_date.dart' show Jalali;
 import 'advice.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -44,22 +45,48 @@ String fa(Object n) => n
       RegExp('[0-9٠-٩]'),
       (m) => '۰۱۲۳۴۵۶۷۸۹'[m[0]!.codeUnitAt(0) & 15],
     );
+String persianDate(DateTime d, {bool year = false, bool weekday = false}) {
+  final j = Jalali.fromDateTime(d);
+  return fa(
+    '${weekday ? '${j.formatter.wN}، ' : ''}${year ? '' : '${j.day} '}${j.formatter.mN}${year ? ' ${j.year}' : ''}',
+  );
+}
+
+String moment(DateTime value){
+ final local=value.toLocal();
+ return '${persianDate(local)} ${fa(Jalali.fromDateTime(local).year)} ‌·‌ ${clock(local.hour*60+local.minute)}';
+}
+
 String dayKey(DateTime day) => day.toIso8601String().split('T').first;
 String clock(int minutes) => fa(
   '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}',
 );
 const times = ['صبح', 'شب'];
 
-const glass=Color(0xd9ffffff);
-const lift=[BoxShadow(color:Color(0x14665185),offset:Offset(0,10),blurRadius:26)];
-BoxDecoration surface({Color color=glass,double radius=30,Gradient? gradient})=>BoxDecoration(
-  color:color,gradient:gradient,boxShadow:lift,borderRadius:BorderRadius.circular(radius),
+const glass = Color(0xd9ffffff);
+const lift = [
+  BoxShadow(color: Color(0x14665185), offset: Offset(0, 10), blurRadius: 26),
+];
+BoxDecoration surface({
+  Color color = glass,
+  double radius = 30,
+  Gradient? gradient,
+}) => BoxDecoration(
+  color: color,
+  gradient: gradient,
+  boxShadow: lift,
+  borderRadius: BorderRadius.circular(radius),
 );
 
-Widget panel(List<Widget> children,{Color color=glass,double pad=16})=> Container(
-  padding:EdgeInsets.all(pad),decoration:surface(color:color),
-  child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:children),
-);
+Widget panel(List<Widget> children, {Color color = glass, double pad = 16}) =>
+    Container(
+      padding: EdgeInsets.all(pad),
+      decoration: surface(color: color),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
 
 class Care extends ChangeNotifier {
   static final shared = Care();
@@ -70,13 +97,14 @@ class Care extends ChangeNotifier {
   String? active;
   Map<String, List<StepItem>> past = {};
   List<StepItem> onDay(String date) => past[date] ?? steps;
-  void toggle(BuildContext context,DateTime day,int index){
-    if(DateUtils.dateOnly(day).isAfter(DateTime.now()))return;
-    final completed=done.putIfAbsent(dayKey(day),()=> <int>{});
-    if(!completed.remove(index))completed.add(index);
+  void toggle(BuildContext context, DateTime day, int index) {
+    if (DateUtils.dateOnly(day).isAfter(DateTime.now())) return;
+    final completed = done.putIfAbsent(dayKey(day), () => <int>{});
+    if (!completed.remove(index)) completed.add(index);
     HapticFeedback.selectionClick();
     save(context);
   }
+
   Future<void> install(String id, Guide guide) async {
     final today = dayKey(DateTime.now());
     final old = (steps, active, guides[id], done[today], Map.of(past));
