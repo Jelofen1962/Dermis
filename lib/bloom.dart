@@ -278,7 +278,7 @@ class Stage extends StatelessWidget {
           children: [
             Positioned.fill(
               child: RepaintBoundary(
-                child: CustomPaint(painter: ProductStage(mini)),
+                child: Baked(ProductStage(mini)),
               ),
             ),
             Container(

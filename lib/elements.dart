@@ -10,6 +10,61 @@ import 'advice.dart';
 Duration motion(BuildContext context, [int ms = 240]) =>
     Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : ms);
 
+// Rasterize fixed artwork once per size and pixel density.
+class Baked extends StatefulWidget {
+  const Baked(this.painter, {super.key});
+  final CustomPainter painter;
+
+  @override
+  State<Baked> createState() => _BakedState();
+}
+
+class _BakedState extends State<Baked> {
+  ui.Image? image;
+  Size? size;
+  double? ratio;
+
+  @override
+  void didUpdateWidget(Baked oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = oldWidget.painter;
+    if (old.runtimeType != widget.painter.runtimeType ||
+        widget.painter.shouldRepaint(old)) size = null;
+  }
+
+  @override
+  void dispose() {
+    image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(builder: (_, constraints) {
+      final next = constraints.biggest;
+      if (next.isEmpty) return const SizedBox.shrink();
+      if (size != next || ratio != dpr) {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder)..scale(dpr);
+        widget.painter.paint(canvas,next);
+        final picture = recorder.endRecording();
+        try {
+          final raster = picture.toImageSync(
+            (next.width*dpr).ceil(),(next.height*dpr).ceil());
+          image?.dispose();
+          image = raster;
+          size = next;
+          ratio = dpr;
+        } finally {
+          picture.dispose();
+        }
+      }
+      return RawImage(image:image,fit:BoxFit.fill);
+    });
+  }
+}
+
 class CanvasPage extends StatelessWidget {
   const CanvasPage(this.child, {super.key});
   final Widget child;
@@ -27,7 +82,7 @@ class CanvasPage extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        const RepaintBoundary(child: CustomPaint(painter: _Grain())),
+        const RepaintBoundary(child: Baked(_Grain())),
         Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -323,7 +378,7 @@ class Bottle extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: 48,
     height: 68,
-    child: CustomPaint(painter: _BottlePaint(kind)),
+    child: Baked(_BottlePaint(kind)),
   );
 }
 
