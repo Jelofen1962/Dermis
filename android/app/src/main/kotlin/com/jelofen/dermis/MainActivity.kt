@@ -421,8 +421,8 @@ class MainActivity : FlutterActivity() {
             ByteArray(GRID * GRID) {
                 val label = labels.get().toInt()
                 check(label in 0..18)
-                // SegFormer separates nose (2) from face skin (1).
-                if (label == 1 || label == 2) label.toByte() else 0
+                // Dart uses the eye labels for quality control and exports the raw mask.
+                label.toByte()
             }
         }
     }
@@ -444,9 +444,14 @@ class MainActivity : FlutterActivity() {
             originalHeight = info.size.height
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
-            val scale = (3072.0 / max(originalWidth, originalHeight)).coerceAtMost(1.0)
-            decoder.setTargetSize(max(1, (originalWidth * scale).toInt()),
-                max(1, (originalHeight * scale).toInt()))
+            // Decode the document directly. Bound allocations for untrusted images.
+            val longest = max(originalWidth, originalHeight)
+            val pixels = originalWidth.toLong() * originalHeight
+            val scale = minOf(1.0, 8192.0 / longest, kotlin.math.sqrt(24000000.0 / pixels))
+            if (scale < 1.0) {
+                decoder.setTargetSize(max(1, (originalWidth * scale).toInt()),
+                    max(1, (originalHeight * scale).toInt()))
+            }
         }
         val memory = ActivityManager.MemoryInfo()
         getSystemService(ActivityManager::class.java).getMemoryInfo(memory)

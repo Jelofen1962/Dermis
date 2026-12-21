@@ -136,8 +136,17 @@ class SkinMap {
     this.parts,
     this.eyeSpan,
     this.expected,
-    this.frame,
-  );
+    this.frame, {
+    this.labels,
+    this.windowSkin,
+    this.coreCoverage,
+    this.eyeSupport = false,
+  });
+
+  final Uint8List? labels;
+  final List<int>? windowSkin;
+  final List<double>? coreCoverage;
+  final bool eyeSupport;
 
   final double eyeSpan;
   final List<int> expected;
@@ -164,6 +173,10 @@ class SkinMap {
     final areas = List.filled(Zone.values.length, 0);
     final expected = List.filled(Zone.values.length, 0);
     final paths = <Zone, Path>{};
+    final windowSkin = List.filled(Zone.values.length, 0);
+    final core = List.filled(Zone.values.length, 0);
+    final covered = List.filled(Zone.values.length, 0);
+    final eyes = [0, 0];
     final dx = size.width / grid;
     final dy = size.height / grid;
     for (var y = 0; y < grid; y++) {
@@ -173,14 +186,47 @@ class SkinMap {
         Zone? next;
         if (x < grid) {
           final i = y * grid + x;
-          var part = frame.area((x + .5) * dx, (y + .5) * dy);
+          final px = (x + .5) * dx;
+          final py = (y + .5) * dy;
+          var part = frame.area(px, py);
+          final p = frame.local(px, py);
+          final u = p.dx.abs();
+          final v = p.dy;
+          final label = mask[i];
+          final skin = label == 1 || label == 2;
+          // Count parser eye labels close to each landmark. Very narrow
+          // or missing eyes cannot support a bilateral comparison.
+          if ((label == 4 || label == 5) &&
+              (u - .5).abs() < .24 &&
+              v.abs() < .12) {
+            eyes[p.dx < 0 ? 0 : 1]++;
+          }
+          // Independent landmark windows, before semantic nose reassignment.
+          if (part != null) {
+            final z = part.zone;
+            expected[z.index]++;
+            if (skin) windowSkin[z.index]++;
+            final central = switch (z) {
+              Zone.forehead => u < .58 && v > -.92 && v < -.45,
+              Zone.left || Zone.right =>
+                u > .4 && u < .78 && v > .39 && v < .68,
+              Zone.nose => (p.dx - frame.nose.dx).abs() < .12 && v > .12,
+              Zone.chin =>
+                (p.dx - frame.mouth.dx).abs() < .32 &&
+                    v > frame.mouth.dy + .27 &&
+                    v < frame.mouth.dy + .48,
+            };
+            if (central) {
+              core[z.index]++;
+              if (skin && (z == Zone.nose || label != 2)) covered[z.index]++;
+            }
+          }
           if (mask[i] == 2 && part != null && part.zone != Zone.nose) {
             part = Area.noseSide;
           }
           if (part != null) {
             final zone = part.zone;
-            expected[zone.index]++;
-            if (mask[i] != 0) {
+            if (skin) {
               areas[zone.index]++;
               parts[i] = part.index + 1;
               zones[i] = zone.index + 1;
@@ -208,6 +254,14 @@ class SkinMap {
             frame.axis.distance,
             expected,
             frame,
+            labels: mask,
+            windowSkin: windowSkin,
+            coreCoverage: [
+              for (final (i, n) in core.indexed) n == 0 ? 0.0 : covered[i] / n,
+            ],
+            eyeSupport: eyes.every(
+              (n) => n * dx * dy >= .012 * frame.axis.distanceSquared,
+            ),
           );
   }
 }

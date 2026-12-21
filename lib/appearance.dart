@@ -54,6 +54,9 @@ class Reading {
     required this.shadow,
     required this.dark,
     required this.coverage,
+    required this.windowRatio,
+    required this.coreRatio,
+    required this.minimumArea,
     required this.strong,
   });
 
@@ -79,6 +82,12 @@ class Reading {
   final double dark;
   final double coverage;
   final bool strong;
+  final double? windowRatio;
+  final double? coreRatio;
+  final int minimumArea;
+  final rejected = <Mark>[];
+  Iterable<Mark> get combined =>
+      marks.where((m) => m.kind == PatternKind.fused);
 }
 
 typedef Photo = ({
@@ -98,6 +107,17 @@ const redThreshold = 3.5;
 const darkThreshold = -4.5;
 const shadowLimit = 22;
 const backgroundRadii = [3, 7, 13];
+const minimumCore = .7;
+const lightGapLimit = 10.0;
+const shadowGapLimit = .2;
+
+bool unevenLight(Map<Zone, Reading> readings) {
+  final left = readings[Zone.left];
+  final right = readings[Zone.right];
+  if (left == null || right == null) return false;
+  return (left.color.l - right.color.l).abs() >= lightGapLimit ||
+      (left.shadow - right.shadow).abs() >= shadowGapLimit;
+}
 
 Map<Zone, Reading> measure(
   Photo photo, {
@@ -106,6 +126,9 @@ Map<Zone, Reading> measure(
   bool bilateral = false,
   bool frontFacing = true,
   List<int>? expected,
+  List<int>? windowSkin,
+  List<double>? coreCoverage,
+  bool eyeSupport = true,
 }) {
   const count = gridCells;
   if (photo.rgb.length != count * 3 ||
@@ -140,6 +163,17 @@ Map<Zone, Reading> measure(
   final result = <Zone, Reading>{};
   final pigmentMask = Uint8List(count);
   final measurable = Uint8List(count);
+  final source =
+      detail != null &&
+          detail.width > 0 &&
+          detail.height > 0 &&
+          detail.eyeSpan.isFinite &&
+          detail.eyeSpan > 0
+      ? detail
+      : null;
+  final minimum = source == null
+      ? 4
+      : minimumGroupArea(source.width, source.height, source.eyeSpan);
   final bands = [0, 0];
   if (bilateral && detail != null && detail.parts.length == count) {
     for (var i = 0; i < count; i++) {
@@ -151,6 +185,7 @@ Map<Zone, Reading> measure(
   final balanced =
       !bilateral ||
       (frontFacing &&
+          eyeSupport &&
           bands.first >= 100 &&
           bands.last >= 100 &&
           math.min(bands.first, bands.last) >=
@@ -197,7 +232,9 @@ Map<Zone, Reading> measure(
     final coverage = n / area;
     final geometry = expected == null
         ? 1.0
-        : pixels.length / math.max(1, expected[zone.index]);
+        : (windowSkin?[zone.index] ?? pixels.length) /
+              math.max(1, expected[zone.index]);
+    final core = coreCoverage?[zone.index];
     if (n < 100 || coverage < .55) continue;
     final color = (l: l / n, a: a / n, b: b / n);
     var spread = 0.0;
@@ -245,11 +282,13 @@ Map<Zone, Reading> measure(
           _square(delta) + _square(s.a - color.a) + _square(s.b - color.b);
       residual += _square(delta);
       if (delta < darkThreshold) dark++;
-      if (neighbors >= 8 &&
-          delta <= -5 &&
-          s.b - yellow / weight >= 2 &&
-          chroma <= 6) {
-        pigmentMask[i] = 1;
+      if (neighbors >= 8 && !underEye && chroma <= 6) {
+        final warm = delta <= -5 && s.b - yellow / weight >= 2;
+        if (warm ||
+            (source != null &&
+                _broadPatch(i, s, source, samples, photo.zones, eyeBand))) {
+          pigmentMask[i] = 1;
+        }
       }
       final shaded = s.l < median - shadowLimit;
       final interior = x > 0 && x < grid - 1 && y > 0 && y < grid - 1;
@@ -323,6 +362,7 @@ Map<Zone, Reading> measure(
     if (centers < 40) continue;
     final strong =
         geometry >= .35 &&
+        (core == null || core >= minimumCore) &&
         coverage >= .8 &&
         shadow / pixels.length < .35 &&
         photo.focus >= 100 &&
@@ -347,11 +387,15 @@ Map<Zone, Reading> measure(
       shadow: shadow / pixels.length,
       dark: dark / n,
       coverage: coverage,
+      windowRatio: expected == null ? null : geometry,
+      coreRatio: core,
+      minimumArea: minimum,
       strong: strong,
     );
   }
   if (bilateral &&
-      (result[Zone.left]?.details.eye == null ||
+      (unevenLight(result) ||
+          result[Zone.left]?.details.eye == null ||
           result[Zone.right]?.details.eye == null)) {
     for (final side in [Zone.left, Zone.right]) {
       final reading = result[side];
@@ -372,6 +416,23 @@ Map<Zone, Reading> measure(
     )) {
       result[Zone.values[photo.zones[mark.cell!] - 1]]!.marks.add(mark);
     }
+  }
+  final rejected = <Mark>[];
+  final fused = fuseCandidates(
+    [for (final r in result.values) ...r.marks],
+    minimum,
+    rejected,
+  );
+  Reading owner(Mark m) => result[Zone.values[photo.zones[m.cell!] - 1]]!;
+  for (final m in rejected) {
+    owner(m).rejected.add(m);
+  }
+  for (final r in result.values) {
+    final excluded = r.rejected.toSet();
+    r.marks.removeWhere(excluded.contains);
+  }
+  for (final m in fused) {
+    owner(m).marks.add(m);
   }
   return result;
 }

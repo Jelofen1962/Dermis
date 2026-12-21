@@ -9,8 +9,8 @@ const detailNote =
 const methodNotes = [
   detailNote,
   'Tone consistency is the share of samples within 6 L* of nearby skin. Low red contrast counts samples at most 6 a* above nearby skin. Texture regularity counts uniform local binary patterns.',
-  'Review local contrast, texture, pigmentation and sample quality separately. Model candidates may overlap color groups. Never add the counts or interpret them as a skin grade.',
-  'Good samples need 35% region coverage, under 35% shadow, at least 80% usable parsed skin, 100 complete neighborhoods and local comparisons, focus of 100 or more and brightness from 65 to 195. Sample quality is a heuristic, not a probability.',
+  'Combined candidates count each model box once plus unmatched red and dark groups above the size floor. Do not add the source counts. Positive under-eye darkness means darker than the cheek.',
+  'Strong samples need 35% window coverage, 70% coverage of the landmark core, under 35% shadow, at least 80% usable parsed skin, 100 complete neighborhoods and local comparisons, focus of 100 or more and brightness from 65 to 195. Sample quality is a heuristic, not a probability.',
   'Lighting, focus, makeup, compression and camera processing affect these uncalibrated results. Compare areas within this photo only. No diagnosis or pore measurement is provided.',
 ];
 
@@ -90,6 +90,8 @@ class PhotoReport {
 
   String get date => time.toLocal().toString().substring(0, 16);
 
+  bool get colorLimited => unevenLight(readings);
+
   String get coverage =>
       '${readings.length} of 5 measured  /  ${scores.length} with strong samples';
 
@@ -102,6 +104,12 @@ class PhotoReport {
         .whereType<double>()
         .toList();
     return {
+      'Combined candidates': values.expand((r) => r.combined).length.toString(),
+      'Color comparison': colorLimited
+          ? 'Limited by uneven lighting'
+          : readings[Zone.left] == null || readings[Zone.right] == null
+          ? 'Missing cheek reference'
+          : 'Within this photo only',
       'Model spot candidates': values.any((r) => r.detectorAvailable)
           ? values
                 .expand((r) => r.marks)
@@ -150,8 +158,10 @@ class PhotoReport {
           '${kind.label} ${r.marks.where((mark) => mark.kind == kind).length}',
     ];
     return {
-      'Sample':
-          '${percent(r.coverage)} usable / ${r.strong ? "Good" : "Limited"}',
+      'Usable / parsed skin': percent(r.coverage),
+      if (r.windowRatio != null) 'Skin / window': percent(r.windowRatio!),
+      if (r.coreRatio != null) 'Skin / landmark core': percent(r.coreRatio!),
+      'Sampling quality': r.strong ? 'Strong' : 'Limited',
       if (score != null)
         'Tone / low red / texture':
             '${percent(score.tone)} / ${percent(score.red)} / ${percent(score.texture)}',
@@ -163,7 +173,8 @@ class PhotoReport {
           '${percent(r.dark)} / ${percent(r.shine)} / ${percent(r.shadow)}',
       'Irregularity / roughness':
           '${percent(r.texture)} / ${number(r.roughness)} L*',
-      'Pixel groups': marks.join(', '),
+      'Candidate layers': marks.join(', '),
+      'Small groups excluded': r.rejected.length.toString(),
       if (!r.details.fine) 'Pore-like dots / pits': 'Unavailable',
       'Pigmentation-like area': pigment == null
           ? 'Unavailable'
@@ -171,7 +182,7 @@ class PhotoReport {
       if (zone == Zone.left || zone == Zone.right) ...{
         'Under-eye darkness': eye == null
             ? 'Unavailable'
-            : '${number(eye.darkness)} L* below cheek median',
+            : '${number(eye.darkness)} L* (cheek minus under-eye)',
         if (eye != null) ...{
           'Dark under-eye area': percent(eye.fraction),
           'Under-eye roughness': '${number(eye.texture)} L*',

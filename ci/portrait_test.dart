@@ -36,6 +36,9 @@ void main() {
           frontFacing:
               map.frame.nose.dx.abs() <= .15 && map.frame.mouth.dx.abs() <= .16,
           expected: map.expected,
+          windowSkin: map.windowSkin!,
+          coreCoverage: map.coreCoverage!,
+          eyeSupport: map.eyeSupport,
           photo: (
             rgb: file('rgb').readAsBytesSync(),
             zones: map.zones,
@@ -67,7 +70,20 @@ void main() {
           patterns[kind.name] = found ? 1 : 0;
         }
         file('output').writeAsStringSync(
-          jsonEncode({'regions': readings.length, 'patterns': patterns}),
+          jsonEncode({
+            'regions': readings.length,
+            'patterns': patterns,
+            'boxes': [
+              for (final r in readings.values)
+                for (final m in r.combined)
+                  [
+                    m.bounds.left,
+                    m.bounds.top,
+                    m.bounds.width,
+                    m.bounds.height,
+                  ],
+            ],
+          }),
         );
       }
     },

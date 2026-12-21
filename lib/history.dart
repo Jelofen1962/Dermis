@@ -30,6 +30,8 @@ Measurements _region(Reading r, Consistency? score, double meanRed) {
   return {
     ..._scores(score),
     coverageMetric: r.coverage * 100,
+    if (r.windowRatio != null) 'Skin / window (%)': r.windowRatio! * 100,
+    if (r.coreRatio != null) 'Skin / landmark core (%)': r.coreRatio! * 100,
     'Red and dark groups per 10k usable pixels': r.density,
     'Lightness (L*)': r.color.l,
     'Red-green (a*)': r.color.a,
@@ -79,6 +81,11 @@ class Analysis {
           ..._scores(report.overall),
           'Measured regions': readings.length,
           'Strong regions': report.scores.length,
+          'Combined candidates': readings.values
+              .expand((r) => r.combined)
+              .length,
+          if (left != null && right != null)
+            'Uneven lighting flag': report.colorLimited ? 1 : 0,
           if (report.scan['detectorAvailable'] == true)
             'Model spot candidates': readings.values
                 .expand((r) => r.marks)

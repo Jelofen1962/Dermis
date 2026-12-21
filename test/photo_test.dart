@@ -17,7 +17,7 @@ void main() {
     expect(guidance(face, [44, 0]), contains('dark'));
     expect(guidance(face, [216, 0]), contains('bright'));
     expect(guidance(face, [120, 59]), contains('soft'));
-    expect(guidance(face, [120, 60]), contains('focus look good'));
+    expect(guidance(face, [120, 60]), contains('Focus may limit'));
   });
 
   testWidgets('picker cancellation allows retry after errors', (tester) async {

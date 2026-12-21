@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 import numpy as np
 
-from benchmark import check_records, metrics, skin_mask, summarize
+from benchmark import check_records, metrics, skin_mask, spatial_metrics, summarize
 
 
 def reference(i):
@@ -22,7 +22,7 @@ def example(i):
 
 
 class Benchmark(unittest.TestCase):
-    def test_segformer_skin_and_nose_only(self):
+    def test_segformer_preserves_all_labels_for_app(self):
         engine = Mock()
         labels = np.zeros((1, 1024, 1024), np.uint8)
         labels[0, 0, :19] = np.arange(19)
@@ -30,7 +30,7 @@ class Benchmark(unittest.TestCase):
         image = np.zeros((1024, 1024, 3), np.uint8)
         image[0, 0] = [255, 0, 128]
         mask = skin_mask(engine, image)
-        self.assertEqual(np.flatnonzero(mask).tolist(), [1, 2])
+        np.testing.assert_array_equal(mask, labels[0])
         tensor = engine.run.call_args.args[1]["pixel_values"]
         self.assertEqual(tensor.shape, (1, 3, 1024, 1024))
         np.testing.assert_allclose(tensor[0, :, 0, 0],
@@ -55,6 +55,24 @@ class Benchmark(unittest.TestCase):
         self.assertEqual(second["temperature"], wrinkle["temperature"])
         self.assertEqual(second["eligible"], 199)
         self.assertEqual(second["test_subjects"], 200)
+
+    def test_spatial_duplicates_and_rejected_scans(self):
+        box = [.3, .4, .1, .2]
+        rows = [dict(reference(i), split="test", boxes=[box], labels={}) for i in range(10)]
+        check_records(rows)
+        for row in rows:
+            row.update(accepted=True, predicted_boxes=[box])
+        rows[0].update(accepted=False, predicted_boxes=[])
+        rows[1]["predicted_boxes"].append(box)
+        result = spatial_metrics(rows)
+        self.assertEqual(result["eligible"], 9)
+        self.assertEqual(result["fp"], 1)
+        self.assertEqual(result["fn"], 1)
+        for key in ("precision", "recall", "f1"):
+            self.assertAlmostEqual(result[key], .9)
+        self.assertAlmostEqual(result["matched_mean_iou"], 1)
+        with self.assertRaises(ValueError):
+            check_records([dict(reference(1), boxes=[[.9, .1, .2, .2]])])
 
     def test_reject_bad_inputs(self):
         with self.assertRaises(ValueError):

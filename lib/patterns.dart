@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'grid.dart';
 
 enum PatternKind {
+  fused('Combined candidates', Color(0xff47efcf)),
   spot('Model spot candidates', Color(0xfffc319b)),
   red('Red areas', Color(0xffff677a)),
   dark('Dark spots', Color(0xffffbf48)),
@@ -29,6 +30,7 @@ class Mark {
     this.confidence,
     this.view,
     this.cell,
+    this.sources = const [],
   });
   final PatternKind kind;
   final Rect bounds;
@@ -36,6 +38,9 @@ class Mark {
   final double? confidence;
   final int? view;
   final int? cell;
+  final List<Mark> sources;
+
+  bool get colorGroup => kind == PatternKind.red || kind == PatternKind.dark;
 }
 
 const spotThreshold = .20;
@@ -99,6 +104,67 @@ List<Mark> mergeSpots(List<double> raw, bool Function(int) usable) {
     kept.add(m);
   }
   return kept;
+}
+
+// Require three decoded pixels or the area of a disk about 1% of eye
+// spacing in diameter. Upscaling a tiny input cannot create extra evidence.
+int minimumGroupArea(int width, int height, double eyeSpan) {
+  final native = math.max(3.0, math.pi * math.pow(eyeSpan / 200, 2));
+  return math.max(4, (native * gridCells / (width * height)).ceil());
+}
+
+const fusionOverlap = .5;
+
+// A color component can support only one detector box. Multiple fragments
+// inside the same box count once. Preserve the detector's original extent.
+List<Mark> fuseCandidates(List<Mark> marks, int minimum, List<Mark> rejected) {
+  final spots = {
+    for (final m in marks)
+      if (m.kind == PatternKind.spot) m: [m],
+  };
+  final combined = <Mark>[];
+  double area(Rect box) => box.width * box.height;
+  for (final group in marks.where((m) => m.colorGroup)) {
+    Mark? best;
+    var bestOverlap = 0.0;
+    for (final spot in spots.keys) {
+      final box = spot.bounds;
+      final overlap = box.intersect(group.bounds);
+      if (overlap.isEmpty || !box.contains(group.bounds.center)) continue;
+      final shared = area(overlap);
+      if (shared < fusionOverlap * area(group.bounds)) continue;
+      final iou = shared / (area(box) + area(group.bounds) - shared);
+      if (iou > bestOverlap) {
+        bestOverlap = iou;
+        best = spot;
+      }
+    }
+    if (best != null) {
+      spots[best]!.add(group);
+    } else if (group.pixels! < minimum) {
+      rejected.add(group);
+    } else {
+      combined.add(
+        Mark(
+          PatternKind.fused,
+          group.bounds,
+          cell: group.cell,
+          sources: [group],
+        ),
+      );
+    }
+  }
+  for (final entry in spots.entries) {
+    combined.add(
+      Mark(
+        PatternKind.fused,
+        entry.key.bounds,
+        cell: entry.key.cell,
+        sources: entry.value,
+      ),
+    );
+  }
+  return combined;
 }
 
 // Group only adjacent pixels of the same kind within one measured region.

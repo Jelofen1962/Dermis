@@ -37,6 +37,8 @@ class AppearancePanel extends StatelessWidget {
             Text(
               'Cheek color difference  ${number(distance(left.color, right.color))} ΔE76',
             ),
+          if (unevenLight(values))
+            const Text('Uneven lighting limits cheek color comparisons.'),
           const SizedBox(height: 8),
           const Text(
             'Lighting, makeup and camera settings affect these estimates. Compare regions within this photo only.',
@@ -77,9 +79,13 @@ class AppearancePanel extends StatelessWidget {
       leading: CircleAvatar(radius: 8, backgroundColor: zone.color),
       title: Text(zone.label),
       subtitle: Text(
-        '${percent(r.coverage)} usable · ${r.strong ? "Good" : "Limited"} sample quality',
+        '${percent(r.coverage)} usable parsed skin · ${r.strong ? "Good" : "Limited"} sample quality',
       ),
       children: [
+        if (r.windowRatio != null)
+          metric('Skin / geometric window', percent(r.windowRatio!)),
+        if (r.coreRatio != null)
+          metric('Skin / landmark core', percent(r.coreRatio!)),
         metric(
           'Color L* / a* / b*',
           '${number(c.l)} / ${number(c.a)} / ${number(c.b)}',

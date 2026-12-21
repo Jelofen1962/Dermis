@@ -96,6 +96,17 @@ void main() {
     expect(report.region(Zone.left)['Pigmentation-like area'], '1.8%');
   });
 
+  test('a brighter eye band has a negative signed difference', () {
+    final photo = sample();
+    for (var y = 40; y < 44; y++) {
+      final i = 3 * (y * grid + 40);
+      photo.rgb.fillRange(i, i + 96, 142);
+    }
+    final r = measure(photo, detail: detail())[Zone.left]!;
+    expect(r.details.eye!.darkness, lessThan(0));
+    expect(r.details.eye!.fraction, 0);
+  });
+
   test('distinguishes no matches from unavailable detail', () {
     final flat = measure(sample(), detail: detail())[Zone.left]!;
     expect(flat.marks, isEmpty);

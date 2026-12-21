@@ -40,6 +40,7 @@ class _AdvicePageState extends State<AdvicePage> {
   final previews = <HistoryEntry>{};
   bool photo = false;
   bool masks = false;
+  bool audit = true;
   bool includeProfile = false;
   bool loading = true;
   bool busy = false;
@@ -85,6 +86,8 @@ class _AdvicePageState extends State<AdvicePage> {
       history.where((entry) => entry.analysis == selected).firstOrNull;
 
   Future<AdviceInput> prepare(bool api) async {
+    final live = selected == current && widget.skin != null;
+    final complete = live && !api && audit;
     final images = <String, Uint8List>{};
     if (photo) {
       images['photos/portrait.jpg'] = selected == current
@@ -100,7 +103,7 @@ class _AdvicePageState extends State<AdvicePage> {
       final path = 'photos/${entry.analysis!.id}.jpg';
       images[path] = await entry.photo!.readAsBytes();
     }
-    for (final layer in maps) {
+    for (final layer in complete ? HeatLayer.values : maps) {
       final field = HeatField(
         widget.skin!,
         widget.report!.readings,
@@ -116,18 +119,20 @@ class _AdvicePageState extends State<AdvicePage> {
         raster.dispose();
       }
     }
-    final live = selected == current && widget.skin != null;
-    if (live && masks) {
-      images['maps/regions.png'] = await evidenceLayer(
-        widget.skin!,
-        widget.report!,
-        false,
-      );
-      if (widget.report!.scan['detectorAvailable'] == true) {
-        images['maps/model-boxes.png'] = await evidenceLayer(
+    if (live && (complete || masks)) {
+      for (final layer in Evidence.values) {
+        if (!complete && layer != Evidence.regions && layer != Evidence.model) {
+          continue;
+        }
+        if (layer == Evidence.model &&
+            widget.report!.scan['detectorAvailable'] != true) {
+          continue;
+        }
+        final name = layer == Evidence.model ? 'model-boxes' : layer.name;
+        images['maps/$name.png'] = await evidenceLayer(
           widget.skin!,
           widget.report!,
-          true,
+          layer,
         );
       }
     }
@@ -351,8 +356,14 @@ class _AdvicePageState extends State<AdvicePage> {
               'Prepare files locally, then choose where to share them. No key required.',
             ),
             if (selected == current)
-              const Text(
-                'The offline analysis includes individual detection coordinates. Portraits and overlay files are optional.',
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('All maps and boxes in offline ZIP'),
+                subtitle: const Text(
+                  'Includes masks and heatmaps plus individual coordinates. These files can reveal facial features. API requests use only your selections above. Select Portrait preview above or add the original on the next screen.',
+                ),
+                value: audit,
+                onChanged: (v) => setState(() => audit = v!),
               ),
             FilledButton.icon(
               onPressed: () => proceed(),

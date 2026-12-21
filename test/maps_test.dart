@@ -5,6 +5,8 @@ import 'package:dermis/appearance.dart';
 import 'package:dermis/grid.dart';
 import 'package:dermis/maps.dart';
 import 'package:dermis/regions.dart';
+import 'package:dermis/report.dart';
+import 'package:dermis/trace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -63,6 +65,16 @@ void main() {
       expect(view(area).mean, isNotNull, reason: area.label);
     }
     expect(HeatField(skin, {}, HeatLayer.tone, Group.all).mean, isNull);
+  });
+
+  test('evidence layers encode PNGs for the live ZIP', () async {
+    final report = PhotoReport(DateTime(2026), readings, '', {});
+    for (final layer in Evidence.values) {
+      final png = await evidenceLayer(skin, report, layer);
+      expect(png.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
+      expect(png.buffer.asByteData().getUint32(16), grid);
+      expect(png.buffer.asByteData().getUint32(20), grid);
+    }
   });
 
   testWidgets('compare and reset zoom', (tester) async {

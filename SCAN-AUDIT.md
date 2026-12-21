@@ -1,11 +1,21 @@
-# Dermis 1.7 scan audit
+# Dermis 1.8 scan audit
+
+## Schema 3 checks
+
+- The Android document picker decodes the chosen file directly in sRGB. Source and decoded dimensions appear in the report. Images up to 24 MP and 8192 pixels on either axis keep their resolution. Larger images scale down to those limits. The preview JPEG is created after analysis. If the source itself is 452 × 678, select the camera original from device storage. No processing step can recover the missing pixels.
+- Start with **Combined candidates**. Each retained YOLO box contributes once. A red or dark group whose center lies inside a box and whose rectangle overlaps it by at least 50% of the group area supports the highest-IoU qualifying box. Each other color group must cover at least four grid cells and the larger of three decoded pixels or a disk 1% of eye spacing in diameter. These are provisional filters. Counts across layers overlap.
+- Live JSON includes `sourceIds` on fused candidates and `belowSizeFloor` for rejected groups. Compare `maps/detections.png`, `maps/fused.png` and `maps/excluded.png` with the upright original. The segmentation PNG stores each parser class as grayscale 12 times its ID. Skin and nose have intensities 12 and 24. The region mask applies landmark exclusions.
+- Usability divides valid samples by assigned parsed skin. Window coverage measures parsed skin in landmark windows before semantic nose reassignment. Core coverage estimates the fraction of a smaller expected skin area actually parsed there. Below 70% limits detailed analysis. These cores are geometric approximations and require validation across poses.
+- A cheek gap of 10 L* or 20 percentage points of shadow limits color comparisons and withholds bilateral under-eye readings. Both eyes need enough segmented area near their landmarks. This is a visibility check and can miss closed eyes. Positive darkness means darker than the cheek. Wide pigmentation-like patches require warmer and darker samples than opposing neighbors on at least two axes.
+- The private benchmark accepts optional `boxes` in each labels.json record. Use an array of normalized upright [x, y, width, height] rectangles for all visible red and dark candidates. An empty array labels a negative. Omit the field for unannotated photos. Use unique subjects and split before tuning. At least ten labeled test subjects are required for aggregate metrics. Matching uses descending IoU at 0.50, each box once. Rejected captures count as misses. Public portraits measure coverage only. No private annotations are stored here.
+- Research use only. The detector card and embedded AGPL terms conflict. The face parser also has non-commercial restrictions. Do not treat successful checks as permission to distribute or commercialize these models.
 
 ## Recheck the same photograph
 
 1. Keep the source photo and previous export privately. If Android asks you to uninstall a previous research build, save needed reports first. Uninstalling erases the app's local history.
 2. Select the original using **Choose photo**. Record the displayed dimensions. Use even light, a relaxed expression and a frontal view. Wait for measurements and model results.
-3. Under **Local patterns**, inspect **Model spot candidates**, **Red areas** and **Dark spots** separately. Switch to the original to check misses and false alarms. Compare the forehead, cheeks, chin, sides of nose and upper lip first. The same mark can appear in more than one layer.
-4. Open **AI recommendations**, select **Current**, check **Region mask and model boxes**, choose the desired skin maps and optionally **Portrait preview**. Use **Get files and prompt**. On that screen, **Include original file in ZIP** copies the selected document unchanged, including any location or camera metadata. It supports JPEG, PNG, WebP, HEIC, HEIF and AVIF up to 20 MiB while the document remains accessible. Leave this off for sharing. No key is required.
+3. Under **Local patterns**, compare **Combined candidates** with **Model spot candidates**, **Red areas** and **Dark spots** separately. Switch to the original to check misses and false alarms. Compare the forehead, cheeks, chin, sides of nose and upper lip first. The same mark can appear in more than one layer.
+4. Open **AI recommendations**, select **Current**, leave **All maps and boxes in offline ZIP** on and optionally select **Portrait preview**. Use **Get files and prompt**. On that screen, **Include original file in ZIP** copies the selected document unchanged, including any location or camera metadata. It supports JPEG, PNG, WebP, HEIC, HEIF and AVIF up to 20 MiB while the document remains accessible. Leave this off for sharing. No key is required.
 5. Extract the analysis ZIP. The Android installer downloads are separate 7z archives. Use the inspection table below. Saved history entries deliberately keep compact measurements and optional JPEGs. Use a fresh scan for coordinates and masks.
 
 | Check | Where to look | What to flag |
@@ -21,7 +31,7 @@
 
 For a useful issue report, record the app version, device and ABI, source and decoded sizes, parser side, elapsed time, region, detection ID or missing center (x,y), expected behavior and observed result. Include the relevant JSON excerpt. Keep photos, GPS data, API keys and private profile fields out of public issues.
 
-## Source findings and fixes
+## Historical 1.7 findings and fixes
 
 | Priority | Finding | Change and remaining check |
 |---|---|---|

@@ -6,6 +6,7 @@ import 'package:dermis/advice.dart';
 import 'package:dermis/appearance.dart';
 import 'package:dermis/grid.dart';
 import 'package:dermis/history.dart';
+import 'package:dermis/main.dart' show guidance;
 import 'package:dermis/patterns.dart';
 import 'package:dermis/regions.dart';
 import 'package:dermis/report.dart';
@@ -70,6 +71,66 @@ void main() {
       expect(marks.last.bounds.top, closeTo(.79, .0001));
     },
   );
+
+  test('size floor tracks resolution and eye spacing', () {
+    expect(minimumGroupArea(452, 678, 120), 11);
+    expect(minimumGroupArea(1024, 1536, 250), 4);
+    expect(minimumGroupArea(1024, 1536, 500), greaterThan(10));
+  });
+
+  test('a model rescues small fragments without double counting', () {
+    final photo = sample();
+    for (final x in [46, 52, 63]) {
+      for (var y = 50; y < 53; y++) {
+        final i = (grid * y + x) * 3;
+        photo.rgb.fillRange(i, i + 9, 90);
+      }
+    }
+    final r = measure(
+      photo,
+      detail: (
+        width: 452,
+        height: 678,
+        parts: detail().parts,
+        gray: Uint8List(0),
+        eyeSpan: 120.0,
+      ),
+      detections: [50 / grid, 51 / grid, .012, .008, .22, 1],
+    )[Zone.left]!;
+    expect(r.rejected.single.pixels, 9);
+    expect(r.combined.single.sources, hasLength(3));
+    expect(r.combined.single.sources.first.confidence, .22);
+    expect(r.combined.single.confidence, isNull);
+  });
+
+  test('uneven cheeks override passing global lighting', () {
+    final photo = sample();
+    for (var y = 40; y < 72; y++) {
+      for (var x = 40; x < 72; x++) {
+        final i = y * grid + x;
+        photo.zones[i + 80] = Zone.right.index + 1;
+        if (x < 51) photo.rgb.fillRange(3 * i, 3 * i + 3, 66);
+      }
+    }
+    final r = measure(photo);
+    expect(r[Zone.left]!.shadow, closeTo(.344, .001));
+    expect(unevenLight(r), isTrue);
+    final message = guidance([.3, .2, .4, .6], [130, 120], r);
+    expect(message, contains('Asymmetric lighting'));
+    expect(message, isNot(contains('look good')));
+  });
+
+  test('a missing landmark core limits an otherwise usable region', () {
+    final r = measure(
+      sample(),
+      expected: List.filled(5, 2048),
+      coreCoverage: List.filled(5, .4),
+    )[Zone.left]!;
+    expect(r.coverage, 1);
+    expect(r.windowRatio, .5);
+    expect(r.coreRatio, .4);
+    expect(r.strong, isFalse);
+  });
 
   test('moderate shade retains support and local red groups', () {
     final photo = sample();
@@ -144,13 +205,15 @@ void main() {
       final analysis = Analysis.capture(report);
       final input = AdviceInput(analysis, [], {}, {}, trace: trace);
       final data = jsonDecode(input.documents['analysis.json']!);
-      expect(data['schemaVersion'], 2);
+      expect(data['schemaVersion'], 3);
       expect(data['grid'], [1024, 1024]);
       final region = data['regions'][Zone.left.index];
       final marks = region['detections'] as List;
       expect(marks.length, r[Zone.left]!.marks.length);
       expect(marks.singleWhere((m) => m['type'] == 'spot')['confidence'], .83);
       expect(marks.singleWhere((m) => m['type'] == 'red')['areaGridPx'], 16);
+      final combined = marks.singleWhere((m) => m['type'] == 'fused');
+      expect(combined['sourceIds'], unorderedEquals(['left_1', 'left_2']));
       expect(data['regions'][Zone.nose.index]['detections'], isNull);
       expect(data['maps'][0]['min'], -8);
       expect(jsonEncode(analysis), isNot(contains('bboxNormalized')));

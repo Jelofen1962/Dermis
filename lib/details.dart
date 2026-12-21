@@ -16,6 +16,9 @@ typedef Scan = ({
   DetailInput detail,
   Float32List? boxes,
   List<int> expected,
+  List<int> windowSkin,
+  List<double> coreCoverage,
+  bool eyeSupport,
   bool frontFacing,
 });
 
@@ -24,6 +27,9 @@ Map<Zone, Reading> measureScan(Scan scan) => measure(
   detail: scan.detail,
   detections: scan.boxes,
   expected: scan.expected,
+  windowSkin: scan.windowSkin,
+  coreCoverage: scan.coreCoverage,
+  eyeSupport: scan.eyeSupport,
   bilateral: true,
   frontFacing: scan.frontFacing,
 );
@@ -41,6 +47,43 @@ class Details {
     PatternKind.pigment => pigment != null,
     _ => true,
   };
+}
+
+// A broad patch can fill every local ring. Require warmer, darker skin
+// relative to both ends of at least two axes to resist one-sided shadows.
+bool _broadPatch(
+  int i,
+  Sample s,
+  DetailInput input,
+  List<Sample?> samples,
+  Uint8List zones,
+  bool Function(int) eyeBand,
+) {
+  final radius = .14 * input.eyeSpan;
+  final dx = (radius * grid / input.width).round();
+  final dy = (radius * grid / input.height).round();
+  if (dx <= 0 || dy <= 0) return false;
+  bool warmer(int j) {
+    final ref = samples[j];
+    return ref != null &&
+        zones[j] == zones[i] &&
+        !eyeBand(j) &&
+        ref.l - s.l >= 3 &&
+        s.b - ref.b >= 2 &&
+        (s.a - ref.a).abs() <= 6;
+  }
+
+  var votes = 0;
+  final x = i % grid;
+  final y = i ~/ grid;
+  for (final (u, v) in [(dx, 0), (0, dy), (dx, dy), (dx, -dy)]) {
+    if (x < u || x + u >= grid || y < v.abs() || y + v.abs() >= grid) {
+      continue;
+    }
+    final offset = v * grid + u;
+    if (warmer(i + offset) && warmer(i - offset) && ++votes == 2) return true;
+  }
+  return false;
 }
 
 Details _details(
@@ -122,8 +165,9 @@ bool _finePatterns(DetailInput input, List<int> skin, List<Mark> marks) {
   final gray = input.gray;
   if (w < grid ||
       h < grid ||
-      w > 3072 ||
-      h > 3072 ||
+      w > 8192 ||
+      h > 8192 ||
+      w * h > 24000000 ||
       gray.length != w * h ||
       !input.eyeSpan.isFinite ||
       input.eyeSpan < 200 ||

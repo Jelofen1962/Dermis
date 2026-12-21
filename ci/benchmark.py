@@ -81,6 +81,43 @@ def evaluate(rows, name, shared=None):
     return out
 
 
+def box_iou(a, b):
+    x, y, w, h = a
+    u, v, p, q = b
+    shared = (max(0, min(x+w, u+p) - max(x, u)) *
+              max(0, min(y+h, v+q) - max(y, v)))
+    return shared / (w*h + p*q - shared)
+
+
+def spatial_metrics(rows):
+    # Missing scans count as misses. An empty annotation is a labeled negative.
+    test = [r for r in rows if r["split"] == "test" and "boxes" in r]
+    out = dict(test_subjects=len(test), eligible=sum(r["accepted"] for r in test),
+               minimum_iou=.5, matching="greedy descending IoU, one-to-one")
+    if len(test) < MIN_GROUP:
+        return dict(out, status="insufficient annotated test subjects")
+    matches, predicted, actual = [], 0, 0
+    for row in test:
+        guesses = row.get("predicted_boxes", [])
+        truth = row["boxes"]
+        predicted += len(guesses)
+        actual += len(truth)
+        pairs = [(score, i, j) for i, a in enumerate(guesses)
+                 for j, b in enumerate(truth) if (score := box_iou(a, b)) >= .5]
+        used, assigned = set(), set()
+        for score, i, j in sorted(pairs, reverse=True):
+            if i not in used and j not in assigned:
+                used.add(i)
+                assigned.add(j)
+                matches.append(score)
+    tp = len(matches)
+    return dict(out, tp=tp, fp=predicted-tp, fn=actual-tp,
+                precision=tp/predicted if predicted else None,
+                recall=tp/actual if actual else None,
+                f1=2*tp/(predicted+actual) if predicted+actual else None,
+                matched_mean_iou=float(np.mean(matches)) if matches else None)
+
+
 def summarize(rows):
     tasks = (*MODELS, *PATTERNS)
     test = [r for r in rows if r["split"] == "test"]
@@ -94,8 +131,9 @@ def summarize(rows):
         result = dict(subjects=len(group), accepted=sum(r["accepted"] for r in group))
         for key in tasks:
             result[key] = evaluate(group, key, overall[key])
+        result['combined_boxes'] = spatial_metrics(group)
         tones[tone] = result
-    return dict(tasks=overall, by_tone=tones)
+    return dict(tasks=overall, by_tone=tones, combined_boxes=spatial_metrics(test))
 
 
 def check_records(records):
@@ -103,13 +141,23 @@ def check_records(records):
     if not isinstance(records, list) or not 1 <= len(records) <= 2000:
         raise ValueError("Invalid corpus size")
     for r in records:
-        if set(r) != {"file", "subject", "split", "tone", "labels"}:
+        if set(r) - {"boxes"} != {"file", "subject", "split", "tone", "labels"}:
             raise ValueError("Unexpected metadata")
         if (not isinstance(r["subject"], str) or not r["subject"] or r["subject"] in people
                 or r["split"] not in ("calibration", "test")
                 or type(r["tone"]) is not int or r["tone"] not in TONES
-                or not isinstance(r["labels"], dict) or not r["labels"]):
+                or not isinstance(r["labels"], dict) or not (r["labels"] or "boxes" in r)):
             raise ValueError("Invalid or repeated subject")
+        boxes = r.get("boxes", [])
+        if not isinstance(boxes, list) or len(boxes) > 1000:
+            raise ValueError("Invalid annotation count")
+        for box in boxes:
+            if (not isinstance(box, list) or len(box) != 4 or
+                    not all(type(v) in (float, int) and 0 <= v <= 1 for v in box)):
+                raise ValueError("Expected normalized boxes")
+            x, y, w, h = box
+            if min(w, h) < 1e-6 or x+w > 1 or y+h > 1:
+                raise ValueError("Invalid annotation extent")
         people.add(r["subject"])
         for task, label in r["labels"].items():
             classes = len(MODELS[task][2]) if task in MODELS else 2 if task in PATTERNS else 0
@@ -188,7 +236,7 @@ def skin_mask(skin, rgb):
     labels, = skin.run(["labels"], {"pixel_values": inspect_model.pixels(rgb)})
     if labels.shape != (1, 1024, 1024) or labels.max() >= 19:
         raise ValueError("Invalid SegFormer labels")
-    return np.where(np.isin(labels[0], inspect_model.CONTRACT["skin_labels"]), labels[0], 0).astype(np.uint8)
+    return labels[0].astype(np.uint8)
 
 
 def spot_views(session, rgb, bounds):
@@ -240,7 +288,7 @@ def prepare(root, records):
                 image = public_crop(image, faces, r)
                 if image is None:
                     continue
-            image.thumbnail((3072, 3072))
+            image.thumbnail((8192, 8192))
             rgb = np.asarray(image)
         digest = hashlib.sha256(rgb.tobytes()).hexdigest()
         if digest in seen and "source" not in r:
@@ -283,6 +331,7 @@ def prepare(root, records):
         result = json.loads((folder / "output").read_text())
         row["accepted"] = result["regions"] > 0
         row["outputs"] = result["patterns"]
+        row["predicted_boxes"] = result["boxes"]
         if result["regions"] >= 3:
             thumb = np.fromfile(folder / "rgb", np.uint8).reshape(1024, 1024, 3)
             x = cv2.resize(thumb, (384, 384)).transpose(2, 0, 1)[None].astype(np.float32)/127.5-1

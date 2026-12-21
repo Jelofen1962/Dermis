@@ -18,8 +18,25 @@ import 'report_page.dart';
 
 void main() => runApp(const Dermis());
 
-String guidance(List<double> face, [List<double> quality = const []]) =>
-    retake(face, quality) ?? 'Well framed. Lighting and focus look good.';
+String guidance(
+  List<double> face, [
+  List<double> quality = const [],
+  Map<Zone, Reading>? readings,
+]) {
+  final issue = retake(face, quality);
+  if (issue != null) return issue;
+  if (readings != null && unevenLight(readings)) {
+    return 'Framing is acceptable. Asymmetric lighting may limit color comparisons. Retake facing soft, even light.';
+  }
+  if (quality.last < 100) return 'Well framed. Focus may limit fine detail.';
+  if (quality.first < 65 || quality.first > 195) {
+    return 'Well framed. Exposure may limit color comparisons.';
+  }
+  if (readings?[Zone.left] == null || readings?[Zone.right] == null) {
+    return 'Well framed. Lighting balance could not be checked.';
+  }
+  return 'Well framed. No strong lighting imbalance detected.';
+}
 
 String? retake(List<double> face, List<double> quality) {
   if (face.isEmpty) return 'No face found. Try a brighter photo.';
@@ -190,6 +207,9 @@ class _PhotoPageState extends State<PhotoPage> {
                   ? result['spots'] as Float32List
                   : null,
               expected: map.expected,
+              windowSkin: map.windowSkin!,
+              coreCoverage: map.coreCoverage!,
+              eyeSupport: map.eyeSupport,
               frontFacing:
                   map.frame.nose.dx.abs() <= .15 &&
                   map.frame.mouth.dx.abs() <= .16,
@@ -226,12 +246,16 @@ class _PhotoPageState extends State<PhotoPage> {
       readings = measured;
       skin = map;
       preview = result['preview'] as Uint8List;
-      message = guidance(faces, quality);
+      message = guidance(faces, quality, measured);
       if (measured.isNotEmpty) {
         message +=
-            ' Decoded ${result["detailWidth"]} × ${result["detailHeight"]}. Scan 1024 × 1024. Parser ${result["parserSide"]} × ${result["parserSide"]}.';
+            ' Source ${result["originalWidth"]} × ${result["originalHeight"]}. Decoded ${result["detailWidth"]} × ${result["detailHeight"]}. Scan 1024 × 1024. Parser ${result["parserSide"]} × ${result["parserSide"]}.';
         if (result['detailWidth'] < 1024 || result['detailHeight'] < 1024) {
-          message += ' Low source resolution limits fine detail.';
+          message +=
+              ' Low resolution limits fine detail. Choose the original file from storage.';
+        }
+        if (map?.eyeSupport != true) {
+          message += ' Under-eye results withheld. Keep both eyes visible.';
         }
         if (result['detectorAvailable'] != true)
           message += ' Spot detector unavailable.';
@@ -260,6 +284,7 @@ class _PhotoPageState extends State<PhotoPage> {
                   'noseOffsetEyeDistances': map!.frame.nose.dx,
                   'eyeDistancePx':
                       map.eyeSpan * result['detailWidth'] / map.size.width,
+                  'eyeMaskSupport': map.eyeSupport,
                   'cheekLightnessGap':
                       measured[Zone.left] != null &&
                           measured[Zone.right] != null
@@ -450,7 +475,7 @@ class _PhotoPageState extends State<PhotoPage> {
                   'Use a sharp, high-resolution portrait in even light. Counts include eligible regions only. See the report for under-eye comparisons.',
                 ),
                 const Text(
-                  'Circles mark groups of similar pixels in measured skin. Counts depend on lighting and image detail. A zero means no matching groups were found.',
+                  'Combined candidates count each model box once, including matching color groups. Unmatched red and dark groups must pass a size check.',
                 ),
               ],
             ],

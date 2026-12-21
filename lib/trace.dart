@@ -23,13 +23,24 @@ Map<String, Object?> scanTrace(
   final quality = report.scan['qualityMetrics'] as Map?;
   final focus = quality?['laplacianVariance160'] as num?;
   final light = quality?['meanGray160'] as num?;
+  final ids = {
+    if (spatial)
+      for (final entry in report.readings.entries)
+        for (final (i, mark) in entry.value.marks.indexed)
+          mark: '${entry.key.name}_${i + 1}',
+  };
+  final left = report.readings[Zone.left];
+  final right = report.readings[Zone.right];
   Map<String, Object?> region(Zone zone) {
     final r = report.readings[zone];
     final area = map.areas[zone.index];
     final expected = map.expected[zone.index];
+    final window = map.windowSkin?[zone.index] ?? area;
+    final core = map.coreCoverage?[zone.index];
     final reasons = <String>[
       if (area < 100) 'insufficient segmented skin',
-      if (expected == 0 || area < .35 * expected) 'limited facial coverage',
+      if (expected == 0 || window < .35 * expected) 'limited facial coverage',
+      if (core != null && core < minimumCore) 'limited landmark core coverage',
       if (r == null && area >= 100)
         'insufficient usable skin or complete neighborhoods',
       if (r != null && r.coverage < .8) 'limited usable skin',
@@ -41,12 +52,12 @@ Map<String, Object?> scanTrace(
       reasons.add('limited neighborhoods');
     final samples = <int, Pixel>{};
     if (spatial && r != null) {
-      final keys = r.marks.map((m) => m.cell).toSet();
+      final keys = {for (final m in r.marks.followedBy(r.rejected)) m.cell};
       for (final pixel in r.pixels) {
         if (keys.contains(pixel.index)) samples[pixel.index] = pixel;
       }
     }
-    Map<String, Object?> detection(int index, Mark mark) {
+    Map<String, Object?> detection(Mark mark) {
       final b = mark.bounds;
       final center = map.frame.local(
         b.center.dx * map.size.width,
@@ -54,7 +65,9 @@ Map<String, Object?> scanTrace(
       );
       final pixel = samples[mark.cell];
       return {
-        'id': '${zone.name}_${index + 1}',
+        if (ids.containsKey(mark)) 'id': ids[mark],
+        if (mark.sources.isNotEmpty)
+          'sourceIds': [for (final source in mark.sources) ids[source]],
         'type': mark.kind.name,
         'subregion': mark.cell == null ? null : map.partAt(mark.cell!)?.name,
         'bboxNormalized': [b.left, b.top, b.width, b.height],
@@ -74,7 +87,13 @@ Map<String, Object?> scanTrace(
       'label': zone.label,
       'parsedSkinPx': area,
       'geometricWindowPx': expected,
+      'skinInWindowPx': window,
+      'skinToWindowRatio': expected == 0 ? null : window / expected,
+      'landmarkCoreCoverage': core,
       'usableSkinRatio': r?.coverage,
+      'excludedSmallGroups': r?.rejected.length,
+      if (spatial && r != null)
+        'belowSizeFloor': r.rejected.map(detection).toList(),
       'eligibleForDetailedAnalysis': r?.strong ?? false,
       'rejectionReasons': reasons,
       'unavailable': [
@@ -85,16 +104,23 @@ Map<String, Object?> scanTrace(
         for (final a in Area.values)
           if (a.zone == zone) a.name: counts[a.index + 1],
       },
-      if (spatial)
-        'detections': r == null
-            ? null
-            : [for (final item in r.marks.indexed) detection(item.$1, item.$2)],
+      if (spatial) 'detections': r?.marks.map(detection).toList(),
     };
   }
 
   return {
     ...report.scan,
+    'schemaVersion': 3,
     'grid': [grid, grid],
+    'qualityMetrics': {
+      ...?quality?.cast<String, Object?>(),
+      'eyeMaskSupport': map.eyeSupport,
+      'asymmetricLighting': left == null || right == null
+          ? null
+          : report.colorLimited,
+      if (left != null && right != null)
+        'cheekShadowGap': (left.shadow - right.shadow).abs(),
+    },
     'models': {
       'bundle': manifest['version'],
       'faceLocator': {'model': 'YuNet', 'revision': manifest['revision']},
@@ -103,6 +129,13 @@ Map<String, Object?> scanTrace(
       'classifiers': manifest['classifiers'],
     },
     'thresholds': {
+      'minimumCoreCoverage': minimumCore,
+      'cheekLightnessGap': lightGapLimit,
+      'cheekShadowGap': shadowGapLimit,
+      'minimumEyeAreaInEyeDistancesSquared': .012,
+      'unmatchedColorMinGridPx':
+          report.readings.values.firstOrNull?.minimumArea,
+      'fusionMinColorBoxFraction': fusionOverlap,
       'modelMinimum': spotThreshold,
       'nmsIoU': overlapLimit,
       'redDeltaAAbove': redThreshold,
@@ -117,6 +150,13 @@ Map<String, Object?> scanTrace(
         'circle': 12,
       },
       'pigment': {'maxDeltaL': -5, 'minDeltaB': 2, 'maxDeltaA': 6},
+      'broadPigment': {
+        'offsetEyeDistances': .14,
+        'minOpposingPairs': 2,
+        'maxDeltaL': -3,
+        'minDeltaB': 2,
+        'maxAbsDeltaA': 6,
+      },
       'minimumUsableFraction': .55,
     },
     'regions': [for (final z in Zone.values) region(z)],
@@ -131,6 +171,14 @@ Map<String, Object?> scanTrace(
             'unit': layer.unit,
           },
     ],
+    'visualFiles': files.toList(),
+    if (files.contains('maps/segmentation.png'))
+      'segmentationMask': 'Grayscale intensity = 12 times parser class ID',
+    if (files.contains('maps/detections.png'))
+      'boxColors': {
+        for (final k in overlayKinds)
+          k.name: (k.color.toARGB32() & 0xffffff).toRadixString(16),
+      },
     if (files.contains('maps/regions.png'))
       'regionMask': {
         'file': 'maps/regions.png',
@@ -143,7 +191,9 @@ Map<String, Object?> scanTrace(
       },
     'limitations': [
       'Experimental visual candidates. Scores are uncalibrated. Null means unavailable.',
-      'Counts overlap across methods. Missing skin and low input resolution can hide marks.',
+      'Use fused counts only for combined candidates. Source layers overlap. Missing skin and low resolution can hide marks.',
+      'Under-eye darkness is cheek median L* minus band mean L*. Eye mask area cannot establish that eyes are open.',
+      'Landmark cores are approximate expected skin areas. Their coverage is not segmentation accuracy.',
       if (spatial)
         'Boxes are x,y,width,height fractions of the upright image. Samples use one representative grid cell. Eye coordinates are 2D offsets from the eye midpoint.',
       if (spatial)
@@ -153,20 +203,52 @@ Map<String, Object?> scanTrace(
   };
 }
 
+const overlayKinds = {
+  PatternKind.red,
+  PatternKind.dark,
+  PatternKind.spot,
+  PatternKind.pigment,
+  PatternKind.circle,
+};
+
+enum Evidence { regions, segmentation, model, detections, fused, excluded }
+
 Future<Uint8List> evidenceLayer(
   SkinMap map,
   PhotoReport report,
-  bool boxes,
+  Evidence layer,
 ) async {
   final recorder = PictureRecorder();
   final canvas = Canvas(recorder);
   final paint = Paint()..isAntiAlias = false;
-  if (boxes) {
+  if (layer == Evidence.segmentation) {
+    final labels = map.labels!;
+    for (var y = 0; y < grid; y++) {
+      var x = 0;
+      while (x < grid) {
+        final start = x;
+        final id = labels[y * grid + x++];
+        while (x < grid && labels[y * grid + x] == id) {
+          x++;
+        }
+        final v = id * 12;
+        canvas.drawRect(
+          Rect.fromLTWH(start.toDouble(), y.toDouble(), (x - start) * 1.0, 1),
+          paint..color = Color.fromARGB(255, v, v, v),
+        );
+      }
+    }
+  } else if (layer != Evidence.regions) {
     paint.style = PaintingStyle.stroke;
-    paint.strokeWidth = 2;
+    paint.strokeWidth = 1;
     for (final r in report.readings.values) {
-      for (final mark in r.marks) {
-        if (mark.kind != PatternKind.spot) continue;
+      final marks = layer == Evidence.excluded ? r.rejected : r.marks;
+      for (final mark in marks) {
+        if (layer == Evidence.model && mark.kind != PatternKind.spot) continue;
+        if (layer == Evidence.fused && mark.kind != PatternKind.fused) continue;
+        if (layer == Evidence.detections && !overlayKinds.contains(mark.kind)) {
+          continue;
+        }
         final b = mark.bounds;
         canvas.drawRect(
           Rect.fromLTRB(

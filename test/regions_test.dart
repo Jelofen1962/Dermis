@@ -44,6 +44,23 @@ void main() {
     expect(map.paths[Zone.chin]!.contains(const Offset(128, 183)), true);
   });
 
+  test('both parser eyes must have area and stay outside skin', () {
+    final mask = Uint8List(gridCells)..fillRange(0, gridCells, 1);
+    void eye(int center, int id) {
+      for (var y = 388; y < 412; y++) {
+        mask.fillRange(y * grid + center - 30, y * grid + center + 30, id);
+      }
+    }
+
+    eye(392, 4);
+    expect(SkinMap.extract(size, points, mask)!.eyeSupport, isFalse);
+    eye(632, 5);
+    mask[240 * grid + 512] = 17;
+    final map = SkinMap.extract(size, points, mask)!;
+    expect(map.eyeSupport, isTrue);
+    expect(map.partAt(240 * grid + 512), isNull);
+  });
+
   test('omits eyes, brows and lips and rejects invalid geometry', () {
     final frame = FaceFrame.fromPoints(points)!;
     expect(frame.zone(98, 100), isNull);
