@@ -88,7 +88,19 @@ class BloomPhoto extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image(image: image, fit: BoxFit.cover,errorBuilder:(_,_,_)=>const ColoredBox(color:ink,child:Center(child:Text('عکس باز نشد',style:TextStyle(color:Colors.white))))),
+                  Image(
+                    image: image,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const ColoredBox(
+                      color: ink,
+                      child: Center(
+                        child: Text(
+                          'عکس باز نشد',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
                   if (!original && overlay != null) overlay!,
                   const DecoratedBox(
                     decoration: BoxDecoration(
@@ -101,102 +113,105 @@ class BloomPhoto extends StatelessWidget {
                     ),
                   ),
                   if (!original && overlay == null)
-                    TweenAnimationBuilder<double>(tween:Tween(begin:0,end:1),duration:motion(context,280),curve:const Interval(.24,1,curve:Curves.easeOut),builder:(_,v,c)=>Opacity(opacity:v,child:c),
-                    child:LayoutBuilder(
-                      builder: (_, box) {
-                        final size = box.biggest;
-                        final pos = points[selected];
-                        final above =
-                            pos != null &&
-                            pos.dy * size.height > size.height - 92;
-                        final caption = math.min(150.0, size.width);
-                        return Stack(
-                          children: [
-                            for (final e in points.entries)
-                              Positioned(
-                                left: e.value.dx * size.width - 22,
-                                top: e.value.dy * size.height - 22,
-                                child: Press(
-                                  label: zonesFa[e.key.index],
-                                  selected: e.key == selected,
-                                  onTap: () => selectZone(e.key),
-                                  child: Center(
-                                    child: AnimatedContainer(
-                                      duration: motion(context, 200),
-                                      width: 13,
-                                      height: 13,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: e.key == selected
-                                            ? violet
-                                            : Colors.white,
-                                        boxShadow: const [
-                                          BoxShadow(
-                                            color: Color(0x55ffffff),
-                                            spreadRadius: 5,
-                                          ),
-                                          BoxShadow(
-                                            color: Color(0x63322436),
-                                            offset: Offset(0, 2),
-                                            blurRadius: 8,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (pos != null) ...[
-                              Positioned(
-                                left: pos.dx * size.width,
-                                top: pos.dy * size.height + (above ? -30 : 8),
-                                width: 1,
-                                height: 22,
-                                child: const IgnorePointer(
-                                  child: ColoredBox(color: Colors.white),
-                                ),
-                              ),
-                              Positioned(
-                                left: (pos.dx * size.width - caption / 2).clamp(
-                                  0.0,
-                                  size.width - caption,
-                                ),
-                                width: caption,
-                                top: above ? null : pos.dy * size.height + 30,
-                                bottom: above
-                                    ? size.height - pos.dy * size.height + 30
-                                    : null,
-                                child: IgnorePointer(
-                                  child: Center(
-                                    child: AnimatedSwitcher(
-                                      duration: motion(context, 200),
-                                      child: Container(
-                                        key: ValueKey((selected, metric)),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: motion(context, 280),
+                      curve: const Interval(.24, 1, curve: Curves.easeOut),
+                      builder: (_, v, c) => Opacity(opacity: v, child: c),
+                      child: LayoutBuilder(
+                        builder: (_, box) {
+                          final size = box.biggest;
+                          final pos = points[selected];
+                          final above =
+                              pos != null &&
+                              pos.dy * size.height > size.height - 92;
+                          final caption = math.min(150.0, size.width);
+                          return Stack(
+                            children: [
+                              for (final e in points.entries)
+                                Positioned(
+                                  left: e.value.dx * size.width - 22,
+                                  top: e.value.dy * size.height - 22,
+                                  child: Press(
+                                    label: zonesFa[e.key.index],
+                                    selected: e.key == selected,
+                                    onTap: () => selectZone(e.key),
+                                    child: Center(
+                                      child: AnimatedContainer(
+                                        duration: motion(context, 200),
+                                        width: 13,
+                                        height: 13,
                                         decoration: BoxDecoration(
-                                          color: const Color(0xdb25192e),
-                                          borderRadius: BorderRadius.circular(
-                                            18,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          '${value.label} ‌·‌ ${value.value}',
-                                          textAlign: TextAlign.center,
-                                          style: type(12, 550, Colors.white),
+                                          shape: BoxShape.circle,
+                                          color: e.key == selected
+                                              ? violet
+                                              : Colors.white,
+                                          boxShadow: const [
+                                            BoxShadow(
+                                              color: Color(0x55ffffff),
+                                              spreadRadius: 5,
+                                            ),
+                                            BoxShadow(
+                                              color: Color(0x63322436),
+                                              offset: Offset(0, 2),
+                                              blurRadius: 8,
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
+                              if (pos != null) ...[
+                                Positioned(
+                                  left: pos.dx * size.width,
+                                  top: pos.dy * size.height + (above ? -30 : 8),
+                                  width: 1,
+                                  height: 22,
+                                  child: const IgnorePointer(
+                                    child: ColoredBox(color: Colors.white),
+                                  ),
+                                ),
+                                Positioned(
+                                  left: (pos.dx * size.width - caption / 2)
+                                      .clamp(0.0, size.width - caption),
+                                  width: caption,
+                                  top: above ? null : pos.dy * size.height + 30,
+                                  bottom: above
+                                      ? size.height - pos.dy * size.height + 30
+                                      : null,
+                                  child: IgnorePointer(
+                                    child: Center(
+                                      child: AnimatedSwitcher(
+                                        duration: motion(context, 200),
+                                        child: Container(
+                                          key: ValueKey((selected, metric)),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xdb25192e),
+                                            borderRadius: BorderRadius.circular(
+                                              18,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '${value.label} ‌·‌ ${value.value}',
+                                            textAlign: TextAlign.center,
+                                            style: type(12, 550, Colors.white),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
-                        );
-                      },
-                    )),
+                          );
+                        },
+                      ),
+                    ),
                   Align(
                     alignment: Alignment.topCenter,
                     child: Padding(

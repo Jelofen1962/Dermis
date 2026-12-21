@@ -767,19 +767,35 @@ class _PhotoPageState extends State<PhotoPage> {
                           },
                   ),
                 ], pad: 6),
-                if (!saved) TextButton(
-                  onPressed: () async {
-                    final discard=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-                     title:const Text('این بررسی ذخیره‌نشده پاک بشه؟'),
-                     actions:[
-                      TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('برگشت')),
-                      FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حذف')),
-                     ]));
-                    if(!mounted||discard!=true||report!=r)return;
-                    channel.invokeMethod<void>('forgetPhoto');
-                    setState((){clear();answers.clear();});
-                    navigate(0);
-                  }, child:const Text('پاک کردن بررسی ذخیره‌نشده')),
+                if (!saved)
+                  TextButton(
+                    onPressed: () async {
+                      final discard = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('این بررسی ذخیره‌نشده پاک بشه؟'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('برگشت'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('حذف'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (!mounted || discard != true || report != r) return;
+                      channel.invokeMethod<void>('forgetPhoto');
+                      setState(() {
+                        clear();
+                        answers.clear();
+                      });
+                      navigate(0);
+                    },
+                    child: const Text('پاک کردن بررسی ذخیره‌نشده'),
+                  ),
               ],
             ],
           ),
@@ -922,7 +938,13 @@ class _PhotoPageState extends State<PhotoPage> {
                             child: SlideTransition(
                               textDirection: TextDirection.rtl,
                               position: Tween(
-                                begin: Offset((item.key==ValueKey(tab)?direction:-direction)*.06,0),
+                                begin: Offset(
+                                  (item.key == ValueKey(tab)
+                                          ? direction
+                                          : -direction) *
+                                      .06,
+                                  0,
+                                ),
                                 end: Offset.zero,
                               ).animate(a),
                               child: item,

@@ -87,135 +87,137 @@ void main() {
     final previous = debugDisableShadows;
     debugDisableShadows = false;
     try {
-    final today = DateTime(2025, 12, 9);
-    final care = Care.shared;
-    await tester.runAsync(() async {
-      for (final name in ['Vazirmatn', 'Alexandria']) {
-        await (FontLoader(
-          name,
-        )..addFont(rootBundle.load('fonts/$name.ttf'))).load();
-      }
-      care.avatar = await File('art/portrait.png').readAsBytes();
-    });
-    care.name = 'باران';
-    care.steps = const [
-      StepItem(0, 'شوینده', 'شست‌وشوی ملایم', kind: 'cleanser', minute: 480),
-      StepItem(0, 'مرطوب‌کننده', 'کرم سبک روز', kind: 'cream', minute: 485),
-      StepItem(0, 'ضدآفتاب', 'محافظت روزانه', kind: 'spf', minute: 490),
-      StepItem(
-        1,
-        'پاک‌کننده',
-        'پاک کردن آرایش',
-        kind: 'cleanser',
-        minute: 1260,
-      ),
-      StepItem(1, 'سرم', 'سرم شب', kind: 'serum', minute: 1265),
-    ];
-    for (int i = 0; i <= 3; i++) {
-      care.done[dayKey(today.subtract(Duration(days: i)))] = {0, 1};
-    }
-    final portrait = MemoryImage(care.avatar!);
-    final key = GlobalKey();
-    void tap() {}
-    final pages = <Widget>[
-      Today(
-        date: today,
-        calendar: tap,
-        profile: tap,
-        photo: tap,
-        reminders: tap,
-        portrait: Image(
-          image: portrait,
-          fit: BoxFit.cover,
-          alignment: const Alignment(0, -.12),
+      final today = DateTime(2025, 12, 9);
+      final care = Care.shared;
+      await tester.runAsync(() async {
+        for (final name in ['Vazirmatn', 'Alexandria']) {
+          await (FontLoader(
+            name,
+          )..addFont(rootBundle.load('fonts/$name.ttf'))).load();
+        }
+        care.avatar = await File('art/portrait.png').readAsBytes();
+      });
+      care.name = 'باران';
+      care.steps = const [
+        StepItem(0, 'شوینده', 'شست‌وشوی ملایم', kind: 'cleanser', minute: 480),
+        StepItem(0, 'مرطوب‌کننده', 'کرم سبک روز', kind: 'cream', minute: 485),
+        StepItem(0, 'ضدآفتاب', 'محافظت روزانه', kind: 'spf', minute: 490),
+        StepItem(
+          1,
+          'پاک‌کننده',
+          'پاک کردن آرایش',
+          kind: 'cleanser',
+          minute: 1260,
         ),
-        last: DateTime(2025, 12, 7),
-      ),
-      Routine(initial: 0, today: today),
-      ListView(
-        children: [
-          BloomPhoto(
+        StepItem(1, 'سرم', 'سرم شب', kind: 'serum', minute: 1265),
+      ];
+      for (int i = 0; i <= 3; i++) {
+        care.done[dayKey(today.subtract(Duration(days: i)))] = {0, 1};
+      }
+      final portrait = MemoryImage(care.avatar!);
+      final key = GlobalKey();
+      void tap() {}
+      final pages = <Widget>[
+        Today(
+          date: today,
+          calendar: tap,
+          profile: tap,
+          photo: tap,
+          reminders: tap,
+          portrait: Image(
             image: portrait,
-            date: DateTime(2025, 12, 7),
-            points: const {
-              Zone.forehead: Offset(.6, .24),
-              Zone.left: Offset(.33, .46),
-              Zone.nose: Offset(.63, .53),
-              Zone.right: Offset(.81, .46),
-              Zone.chin: Offset(.16, .63),
-            },
-            selected: Zone.left,
-            metrics: const [
-              (label: 'یکنواختی', value: '۷۸٪', note: ''),
-              (
-                label: 'بافت',
-                value: '۸۲٪',
-                note: 'روی گونه چند نقطه با بافت متفاوت دیده می‌شه.',
-              ),
-              (label: 'درخشندگی', value: '۶۳٪', note: ''),
-              (label: 'سرخی', value: '۱۲٪', note: ''),
-              (label: 'لکه‌ها', value: '۴ نقطه', note: ''),
-            ],
-            metric: 1,
-            original: false,
-            back: tap,
-            toggle: tap,
-            selectZone: (_) {},
-            selectMetric: (_) {},
+            fit: BoxFit.cover,
+            alignment: const Alignment(0, -.12),
           ),
-        ],
-      ),
-    ];
-    for (final size in [const Size(390, 806), const Size(320, 700)]) {
-      tester.view.physicalSize = size;
-      for (final (i, page) in pages.indexed) {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: studioTheme(),
-            home: Directionality(
-              textDirection: TextDirection.rtl,
-              child: RepaintBoundary(
-                key: key,
-                child: CanvasPage(
-                  Scaffold(
-                    body: Stack(
-                      children: [
-                        Positioned.fill(bottom: 84, child: page),
-                        PositionedDirectional(
-                          bottom: size.height < 780 ? 10 : 18,
-                          start: 0,
-                          end: 0,
-                          child: Center(child: BloomNav(i, (_) {})),
-                        ),
-                      ],
+          last: DateTime(2025, 12, 7),
+        ),
+        Routine(initial: 0, today: today),
+        ListView(
+          children: [
+            BloomPhoto(
+              image: portrait,
+              date: DateTime(2025, 12, 7),
+              points: const {
+                Zone.forehead: Offset(.6, .24),
+                Zone.left: Offset(.33, .46),
+                Zone.nose: Offset(.63, .53),
+                Zone.right: Offset(.81, .46),
+                Zone.chin: Offset(.16, .63),
+              },
+              selected: Zone.left,
+              metrics: const [
+                (label: 'یکنواختی', value: '۷۸٪', note: ''),
+                (
+                  label: 'بافت',
+                  value: '۸۲٪',
+                  note: 'روی گونه چند نقطه با بافت متفاوت دیده می‌شه.',
+                ),
+                (label: 'درخشندگی', value: '۶۳٪', note: ''),
+                (label: 'سرخی', value: '۱۲٪', note: ''),
+                (label: 'لکه‌ها', value: '۴ نقطه', note: ''),
+              ],
+              metric: 1,
+              original: false,
+              back: tap,
+              toggle: tap,
+              selectZone: (_) {},
+              selectMetric: (_) {},
+            ),
+          ],
+        ),
+      ];
+      for (final size in [const Size(390, 806), const Size(320, 700)]) {
+        tester.view.physicalSize = size;
+        for (final (i, page) in pages.indexed) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: studioTheme(),
+              home: Directionality(
+                textDirection: TextDirection.rtl,
+                child: RepaintBoundary(
+                  key: key,
+                  child: CanvasPage(
+                    Scaffold(
+                      body: Stack(
+                        children: [
+                          Positioned.fill(bottom: 84, child: page),
+                          PositionedDirectional(
+                            bottom: size.height < 780 ? 10 : 18,
+                            start: 0,
+                            end: 0,
+                            child: Center(child: BloomNav(i, (_) {})),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.runAsync(
-          () => precacheImage(portrait, key.currentContext!),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        expect(find.text(BloomNav.labels[i]), findsWidgets);
-        if (Platform.environment['BLOOM_PREVIEW'] == 'true') {
-          await tester.runAsync(() async {
-            final boundary =
-                key.currentContext!.findRenderObject()!
-                    as RenderRepaintBoundary;
-            final image = await boundary.toImage();
-            final data = await image.toByteData(format: ui.ImageByteFormat.png);
-            await File(
-              'bloom-${size.width.toInt()}-$i.png',
-            ).writeAsBytes(data!.buffer.asUint8List());
-            image.dispose();
-          });
+          );
+          await tester.runAsync(
+            () => precacheImage(portrait, key.currentContext!),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.text(BloomNav.labels[i]), findsWidgets);
+          if (Platform.environment['BLOOM_PREVIEW'] == 'true') {
+            await tester.runAsync(() async {
+              final boundary =
+                  key.currentContext!.findRenderObject()!
+                      as RenderRepaintBoundary;
+              final image = await boundary.toImage();
+              final data = await image.toByteData(
+                format: ui.ImageByteFormat.png,
+              );
+              await File(
+                'bloom-${size.width.toInt()}-$i.png',
+              ).writeAsBytes(data!.buffer.asUint8List());
+              image.dispose();
+            });
+          }
         }
       }
-    }
     } finally {
       debugDisableShadows = previous;
     }
