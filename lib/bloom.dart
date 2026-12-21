@@ -165,8 +165,7 @@ class BloomNav extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(56),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: RepaintBoundary(
           child: ColoredBox(
             color: const Color(0xc9ffffff),
             child: Padding(

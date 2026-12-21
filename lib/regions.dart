@@ -7,11 +7,11 @@ import 'grid.dart';
 import 'patterns.dart';
 
 enum Zone {
-  forehead('Forehead', Color(0xffdecafa)),
-  left('Left cheek', Color(0xffdbb9ec)),
-  right('Right cheek', Color(0xffb5a6e5)),
-  nose('Nose', Color(0xfff8e4ff)),
-  chin('Chin', Color(0xffa29acd));
+  forehead('Forehead', Color(0xffffb000)),
+  left('Left cheek', Color(0xff00e5df)),
+  right('Right cheek', Color(0xffff488f)),
+  nose('Nose', Color(0xff58e35e)),
+  chin('Chin', Color(0xff8571ff));
 
   const Zone(this.label, this.color);
   final String label;
@@ -130,18 +130,19 @@ class FaceFrame {
 class SkinMap {
   SkinMap(
     this.size,
-    this.paths,
+    Map<Zone,Path>? paths,
     this.zones,
     this.areas,
     this.parts,
     this.eyeSpan,
     this.expected,
     this.frame, {
+    Map<Zone,List<Rect>> runs=const {},
     this.labels,
     this.windowSkin,
     this.coreCoverage,
     this.eyeSupport = false,
-  });
+  }):_paths=paths,_runs=runs;
 
   final Uint8List? labels;
   final List<int>? windowSkin;
@@ -164,7 +165,14 @@ class SkinMap {
   final List<int> areas;
 
   final Size size;
-  final Map<Zone, Path> paths;
+  final Map<Zone,List<Rect>> _runs;
+  Map<Zone,Path>? _paths;
+  // Path is engine-owned. Only materialize it on the receiving UI isolate.
+  Map<Zone,Path> get paths=>_paths??=_runs.map((zone,runs){
+   final path=Path();
+   for(final rect in runs)path.addRect(rect);
+   return MapEntry(zone,path);
+  });
 
   static SkinMap? extract(Size size, List<double> points, Uint8List mask) {
     final frame = FaceFrame.fromPoints(points);
@@ -173,7 +181,7 @@ class SkinMap {
     final zones = Uint8List(mask.length);
     final areas = List.filled(Zone.values.length, 0);
     final expected = List.filled(Zone.values.length, 0);
-    final paths = <Zone, Path>{};
+    final runs=<Zone,List<Rect>>{};
     final windowSkin = List.filled(Zone.values.length, 0);
     final core = List.filled(Zone.values.length, 0);
     final covered = List.filled(Zone.values.length, 0);
@@ -237,24 +245,25 @@ class SkinMap {
         }
         if (next == previous) continue;
         if (previous != null) {
-          final path = paths.putIfAbsent(previous, Path.new);
-          path.addRect(Rect.fromLTWH(start * dx, y * dy, (x - start) * dx, dy));
+          final path=runs.putIfAbsent(previous,()=>[]);
+          path.add(Rect.fromLTWH(start * dx, y * dy, (x - start) * dx, dy));
         }
         start = x;
         previous = next;
       }
     }
-    return paths.isEmpty
+    return runs.isEmpty
         ? null
         : SkinMap(
             size,
-            paths,
+            null,
             zones,
             areas,
             parts,
             frame.axis.distance,
             expected,
             frame,
+            runs:runs,
             labels: mask,
             windowSkin: windowSkin,
             coreCoverage: [
@@ -266,6 +275,8 @@ class SkinMap {
           );
   }
 }
+
+SkinMap? extractSkin((Size,List<double>,Uint8List) input)=>SkinMap.extract(input.$1,input.$2,input.$3);
 
 class SkinOverlay extends CustomPainter {
   SkinOverlay(this.map, this.selected, this.marks);
@@ -306,10 +317,9 @@ class SkinOverlay extends CustomPainter {
       return;
     }
     for (final entry in map.paths.entries) {
-      if (selected != null && selected != entry.key) continue;
+
       final paint = Paint()
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 1.7 / scale)
-        ..color = entry.key.color.withAlpha(110);
+        ..color = entry.key.color.withAlpha(selected==null?145:selected==entry.key?182:52);
       canvas.drawPath(entry.value, paint);
     }
     canvas.restore();

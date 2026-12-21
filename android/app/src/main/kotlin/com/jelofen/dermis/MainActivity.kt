@@ -141,6 +141,19 @@ class MainActivity : FlutterActivity() {
                     }
                     call.method == "powerSaver" -> result.success(savingPower)
                     pending != null -> result.error("busy", null, null)
+                    call.method == "dialCreator" || call.method == "telegramCreator" -> {
+                        val target = if (call.method == "dialCreator") {
+                            Intent(Intent.ACTION_DIAL, Uri.parse("tel:+989109721962"))
+                        } else {
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/Jelofen1962"))
+                        }
+                        try {
+                            startActivity(target)
+                            result.success(null)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            result.error("unavailable", null, null)
+                        }
+                    }
                     call.method == "reminders" -> {
                         val times = (call.arguments as List<*>).map { it as Int }
                         require(times.size == 2 && times.all { it in -1..1439 })

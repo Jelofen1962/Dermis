@@ -12,7 +12,8 @@ import 'history.dart';
 class AdvicePage extends StatefulWidget {
   final Analysis? analysis;
   final Map<int, String>? answers;
-  const AdvicePage({this.analysis, this.answers, super.key});
+  final bool rememberAnswers;
+  const AdvicePage({this.analysis,this.answers,this.rememberAnswers=true,super.key});
   @override
   State<AdvicePage> createState() => _AdvicePageState();
 }
@@ -20,7 +21,24 @@ class AdvicePage extends StatefulWidget {
 class _AdvicePageState extends State<AdvicePage> {
   final care = Care.shared;
   final ai = AiPreferences.shared;
-  late final answers = Map<int, String>.of(widget.answers ?? {});
+  final answers=<int,String>{};
+  void restoreAnswers(){
+    final id=analysis?.id;
+    answers.clear();
+    if(id==null)return;
+    care.resume.guideId=id;
+    if(analysis==widget.analysis&&!widget.rememberAnswers)answers.addAll(widget.answers??{});
+    answers.addAll(care.resume.answers(id));
+    care.resume.checkpoint();
+  }
+  void remember(){
+   if(analysis==widget.analysis&&!widget.rememberAnswers){
+     widget.answers?..clear()..addAll(answers);
+     return;
+   }
+   care.resume.record(analysis!.id,answers);
+   care.resume.checkpoint();
+  }
   Analysis? analysis;
   List<Analysis> entries = [];
   bool loading = true, busy = false, editing = false, saving = false;
@@ -46,8 +64,10 @@ class _AdvicePageState extends State<AdvicePage> {
       ];
       analysis =
           widget.analysis ??
+          entries.where((a)=>a.id==care.resume.guideId).firstOrNull??
           entries.where((a) => a.id == care.active).firstOrNull ??
           entries.firstOrNull;
+      if(mounted)restoreAnswers();
     } catch (_) {
       error = 'تاریخچه باز نشد. دوباره امتحان کن.';
     }
@@ -259,7 +279,7 @@ class _AdvicePageState extends State<AdvicePage> {
         body: SafeArea(
           child: loading
               ? const Center(child: CircularProgressIndicator())
-              : ListView(
+              : ResumeScroll(busy?"generation":"guide",ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
                     if (error != null) ...[Text(error!, style: sub), gap],
@@ -301,9 +321,7 @@ class _AdvicePageState extends State<AdvicePage> {
                           onChanged: (val) => setState(() {
                             analysis = val;
                             editing = false;
-                            answers.clear();
-                            if (val == widget.analysis)
-                              answers.addAll(widget.answers ?? {});
+                            restoreAnswers();
                             error = null;
                           }),
                         )
@@ -324,7 +342,7 @@ class _AdvicePageState extends State<AdvicePage> {
                           child: const Text('دریافت برنامه‌ی تازه'),
                         ),
                       ] else ...[
-                        Questions(answers),
+                        Questions(answers,key:ValueKey(analysis!.id),onChange:remember),
                         gap,
                         panel([const AiLink()], pad: 4),
                         gap,
@@ -394,7 +412,7 @@ class _AdvicePageState extends State<AdvicePage> {
                       ),
                     ],
                   ],
-                ),
+                )),
         ),
       ),
     );

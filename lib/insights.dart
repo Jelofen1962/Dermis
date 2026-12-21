@@ -58,6 +58,7 @@ class BloomPhoto extends StatelessWidget {
   final ValueChanged<Zone> selectZone;
   final ValueChanged<int> selectMetric;
   final Widget? overlay;
+  final Widget? controls;
   const BloomPhoto({
     required this.image,
     required this.date,
@@ -70,7 +71,7 @@ class BloomPhoto extends StatelessWidget {
     required this.toggle,
     required this.selectZone,
     required this.selectMetric,
-    this.overlay,
+    this.overlay,this.controls,
     super.key,
   });
   @override
@@ -101,7 +102,7 @@ class BloomPhoto extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!original && overlay != null) overlay!,
+                  if (!original && overlay != null) RepaintBoundary(child:overlay!),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -112,7 +113,7 @@ class BloomPhoto extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!original && overlay == null)
+                  if(!original && (overlay==null || controls!=null))
                     TweenAnimationBuilder<double>(
                       tween: Tween(begin: 0, end: 1),
                       duration: motion(context, 280),
@@ -212,6 +213,7 @@ class BloomPhoto extends StatelessWidget {
                         },
                       ),
                     ),
+                  if(!original&&controls!=null)PositionedDirectional(start:8,top:narrow?72:92,bottom:34,width:84,child:controls!),
                   Align(
                     alignment: Alignment.topCenter,
                     child: Padding(
@@ -280,8 +282,7 @@ class BloomPhoto extends StatelessWidget {
                 decoration: surface(color: Colors.transparent),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(30),
-                  child: BackdropFilter(
-                    filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: RepaintBoundary(
                     child: Container(
                       color: glass,
                       padding: const EdgeInsets.symmetric(
@@ -381,4 +382,46 @@ class BloomPhoto extends StatelessWidget {
       ],
     );
   }
+}
+
+class LayerPicker extends StatefulWidget{
+ final List<Zone> zones;
+ final Zone? selected;
+ final PatternKind? pattern;
+ final Map<PatternKind,int?> counts;
+ final ValueChanged<Zone?> selectZone;
+ final ValueChanged<PatternKind?> selectPattern;
+ const LayerPicker({super.key,required this.zones,required this.selected,required this.pattern,required this.counts,required this.selectZone,required this.selectPattern});
+ @override State<LayerPicker> createState()=>_LayerPickerState();
+}
+class _LayerPickerState extends State<LayerPicker>{
+ bool details=false;
+ @override Widget build(BuildContext context){
+  Widget item(String label,Color color,bool active,VoidCallback? tap)=>Press(onTap:tap,selected:active,
+   child:AnimatedContainer(duration:motion(context,160),constraints:const BoxConstraints(minHeight:44),
+    padding:const EdgeInsets.symmetric(horizontal:4),alignment:Alignment.center,
+    decoration:BoxDecoration(color:active?Colors.white:Colors.transparent,borderRadius:BorderRadius.circular(18)),
+    child:Row(children:[
+     Container(width:9,height:9,decoration:BoxDecoration(shape:BoxShape.circle,color:color)),
+     const SizedBox(width:3),Expanded(child:Text(label,textAlign:TextAlign.center,style:type(11,600,active?ink:tap==null?Colors.white60:Colors.white))),
+    ])));
+  return Align(alignment:AlignmentDirectional.topStart,child:Container(padding:const EdgeInsets.all(3),
+    decoration:BoxDecoration(color:const Color(0xd824202a),borderRadius:BorderRadius.circular(22)),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+     if(widget.counts.isNotEmpty)Press(onTap:()=>setState(()=>details=!details),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+      Icon(details?CupertinoIcons.chevron_right:CupertinoIcons.square_stack_3d_up,size:15,color:Colors.white),
+      const SizedBox(width:4),Text(details?'ناحیه‌ها':'لایه‌ها',style:type(12,600,Colors.white)),
+     ])),
+     Flexible(child:AnimatedSwitcher(duration:motion(context,190),child:ListView(
+      key:ValueKey(details),primary:false,padding:EdgeInsets.zero,shrinkWrap:true,
+      children:details?[
+       item('رنگ ناحیه‌ها',violet,widget.pattern==null,()=>widget.selectPattern(null)),
+       for(final e in widget.counts.entries)item('${patternNames[e.key.index]} ‌${e.value==null?'—':fa(e.value!)}',e.key.color,widget.pattern==e.key,e.value==null?null:()=>widget.selectPattern(e.key)),
+      ]:[
+       item('همه',violet,widget.selected==null,()=>widget.selectZone(null)),
+       for(final z in widget.zones)item(zonesFa[z.index],z.color,z==widget.selected,()=>widget.selectZone(z==widget.selected?null:z)),
+      ],
+     ))),
+    ])));
+ }
 }

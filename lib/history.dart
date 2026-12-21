@@ -192,32 +192,53 @@ class HistoryStore {
     }
   }
 
-  Future<List<HistoryEntry>> load() async {
-    if (!await root.exists()) return [];
-    final entries = <HistoryEntry>[];
-    await for (final folder in root.list(followLinks: false)) {
-      if (folder is! Directory) continue;
-      final id = folder.path.split(Platform.pathSeparator).last;
-      try {
-        final file = File('${folder.path}/analysis.json');
-        final data = Analysis.decode(await file.readAsString());
-        if (data.id != id) throw const FormatException();
-        final title = await File('${folder.path}/name').readAsString();
-        final photo = File('${folder.path}/preview.jpg');
-        final preview = await photo.exists() ? photo : null;
-        entries.add(HistoryEntry(folder, data, title, preview));
-      } catch (_) {
-        // Keep damaged or interrupted records deletable without losing others.
-        entries.add(HistoryEntry(folder, null, 'Unreadable entry', null));
-      }
+  // Enumerate cheap timestamp names before opening any analysis JSON.
+  Future<List<Directory>> _folders() async {
+    if(!await root.exists())return [];
+    final folders=<Directory>[];
+    await for(final folder in root.list(followLinks:false)){
+     if(folder is Directory)folders.add(folder);
     }
-    entries.sort((a, b) {
-      final x = a.analysis?.time;
-      final y = b.analysis?.time;
-      if (x == null) return y == null ? 0 : 1;
-      return y == null ? -1 : y.compareTo(x);
-    });
-    return entries;
+    int time(Directory folder)=>int.tryParse(folder.path.split(Platform.pathSeparator).last)??-1;
+    folders.sort((a,b)=>time(b).compareTo(time(a)));
+    return folders;
+  }
+
+  Future<HistoryEntry> _read(Directory folder)async{
+    try{
+     final data=Analysis.decode(await File('${folder.path}/analysis.json').readAsString());
+     if(data.id!=folder.path.split(Platform.pathSeparator).last)throw const FormatException();
+     final title=await File('${folder.path}/name').readAsString();
+     final photo=File('${folder.path}/preview.jpg');
+     return HistoryEntry(folder,data,title,await photo.exists()?photo:null);
+    }catch(_){
+     return HistoryEntry(folder,null,'Unreadable entry',null);
+    }
+  }
+
+  Future<HistoryEntry?> latest({bool withPhoto=false})async{
+   for(final folder in await _folders()){
+    if(withPhoto&&!await File('${folder.path}/preview.jpg').exists())continue;
+    final entry=await _read(folder);
+    if(entry.analysis!=null&&(!withPhoto||entry.photo!=null))return entry;
+   }
+   return null;
+  }
+
+  Future<HistoryEntry?> replaceCandidate(DateTime now)async{
+   final previous=await latest();
+   if(previous==null)return null;
+   final gap=now.difference(previous.analysis!.time);
+   return gap>Duration.zero&&gap<const Duration(hours:3)?previous:null;
+  }
+
+  Future<List<HistoryEntry>> load()async{
+    final entries=<HistoryEntry>[],damaged=<HistoryEntry>[];
+    for(final folder in await _folders()){
+     final item=await _read(folder);
+     (item.analysis==null?damaged:entries).add(item);
+    }
+    return entries..addAll(damaged);
   }
 
   Future<void> rename(HistoryEntry entry, String name) async {

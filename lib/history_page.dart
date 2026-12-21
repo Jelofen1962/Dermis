@@ -1,3 +1,4 @@
+import 'elements.dart' show ResumeScroll;
 import 'care.dart';
 import 'advice_page.dart';
 import 'dart:typed_data';
@@ -170,10 +171,7 @@ class _HistoryPageState extends State<HistoryPage> {
     if (!mounted || confirm != true) return;
     await change(() async {
       for (final item in entry == null ? entries : [entry]) {
-        await widget.store.remove(item);
-        if (item.analysis != null)
-          await Care.shared.removeGuide(item.analysis!.id);
-        if (item.photo != null) await FileImage(item.photo!).evict();
+        await Care.shared.deleteScan(widget.store,item);
       }
     });
   }
@@ -220,7 +218,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 label: Text(fa('مقایسه (${selected.length}/2)')),
               ),
             ),
-      body: SafeArea(child: body(valid)),
+      body: SafeArea(child: ResumeScroll('history',body(valid))),
     );
   }
 

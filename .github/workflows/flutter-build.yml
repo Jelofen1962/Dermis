@@ -72,6 +72,7 @@ jobs:
           echo '-keep class ai.onnxruntime.** { *; }' >> "$host/android/app/proguard-rules.pro"
           sed -i '/signingConfig = signingConfigs.getByName("debug")/a\            proguardFiles("proguard-rules.pro")' "$gradle"
           cp -rn "$host/android" .
+          install -Dm644 icon.png android/app/src/main/res/drawable-nodpi/creator_icon.png
       - run: flutter pub get
       - name: Check Dart formatting
         run: |

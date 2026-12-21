@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'history.dart';
+import 'resume.dart';
 
 const bridge = MethodChannel('dermis/photo');
 const lilac = Color(0xffe8dff4),
@@ -90,6 +91,7 @@ Widget panel(List<Widget> children, {Color color = glass, double pad = 16}) =>
 
 class Care extends ChangeNotifier {
   static final shared = Care();
+  final resume=ResumeState();
   String name = '';
   Uint8List? avatar;
   bool autoSave = true;
@@ -129,6 +131,20 @@ class Care extends ChangeNotifier {
     }
   }
 
+  Future<void> deleteScan(HistoryStore store, HistoryEntry entry)async{
+   await store.remove(entry);
+   final id=entry.analysis?.id;
+   if(id!=null){
+    resume.forget(id);
+    await resume.persist();
+    await removeGuide(id);
+   }
+   if(entry.photo!=null){
+     final image=FileImage(entry.photo!);
+     await image.evict();
+     await ResizeImage.resizeIfNeeded(460,null,image).evict();
+   }
+  }
   Future<void> removeGuide(String id) async {
     if (guides.remove(id) == null) return;
     if (active == id) {
@@ -172,6 +188,7 @@ class Care extends ChangeNotifier {
   Future<void> load() async {
     final store = await HistoryStore.open();
     file = File('${store.root.parent.path}/care.json');
+    await resume.load(File('${store.root.parent.path}/resume.json'));
     if (!await file.exists()) return;
     final j = jsonDecode(await file.readAsString());
     name = j['name'];
