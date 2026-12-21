@@ -302,7 +302,11 @@ class _HistoryPageState extends State<HistoryPage> {
                         ? (_) => select(a.id)
                         : null,
                   ),
-            title: Text(a!=null&&entry.name.isEmpty?moment(a.time):fa(entry.title)),
+            title: Text(
+              a != null && entry.name.isEmpty
+                  ? moment(a.time)
+                  : fa(entry.title),
+            ),
             subtitle: a == null
                 ? const Text('این نتیجه باز نمی‌شه')
                 : Column(

@@ -13,40 +13,80 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
- test('display dates leave storage keys intact and missing metrics stay unavailable',(){
-  final date=DateTime(2025,12,9);
-  expect(dayKey(date),'2025-12-09');
-  expect(persianDate(date),'۱۸ آذر');
-  final analysis=Analysis(date,{whole:{'Texture regularity (%)':82,'Low red contrast (%)':88},Zone.left.label:{'Possible shine (%)':63}}, {}, {});
-  expect(skinMetrics(analysis,null).map((m)=>m.value),['—','۸۲٪','۶۳٪','۱۲٪','—']);
- });
- testWidgets('reduced motion switches instantly and the profile keeps secondary actions accessible',(tester)async{
-  tester.view.devicePixelRatio=1;
-  tester.view.physicalSize=const Size(320,700);
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(theme:studioTheme(),builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(disableAnimations:true,textScaler:TextScaler.linear(1.25)),child:child!),home:const Directionality(textDirection:TextDirection.rtl,child:PhotoPage())));
-  await tester.pumpAndSettle();
-  await tester.tap(find.bySemanticsLabel('فضای من'));
-  await tester.pumpAndSettle();
-  expect(find.text('تنظیمات هوش مصنوعی'),findsOneWidget);
-  expect(find.text('تاریخچه'),findsOneWidget);
-  await tester.pageBack();
-  await tester.pumpAndSettle();
-  await tester.tap(find.descendant(of:find.byType(BloomNav),matching:find.bySemanticsLabel('تقویم')));
-  await tester.pump();
-  await tester.pump();
-  expect(find.byType(Routine),findsOneWidget);
-  expect(find.byType(Today),findsNothing);
- });
+  test(
+    'display dates leave storage keys intact and missing metrics stay unavailable',
+    () {
+      final date = DateTime(2025, 12, 9);
+      expect(dayKey(date), '2025-12-09');
+      expect(persianDate(date), '۱۸ آذر');
+      final analysis = Analysis(
+        date,
+        {
+          whole: {'Texture regularity (%)': 82, 'Low red contrast (%)': 88},
+          Zone.left.label: {'Possible shine (%)': 63},
+        },
+        {},
+        {},
+      );
+      expect(skinMetrics(analysis, null).map((m) => m.value), [
+        '—',
+        '۸۲٪',
+        '۶۳٪',
+        '۱۲٪',
+        '—',
+      ]);
+    },
+  );
+  testWidgets(
+    'reduced motion switches instantly and the profile keeps secondary actions accessible',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 700);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: studioTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              disableAnimations: true,
+              textScaler: TextScaler.linear(1.25),
+            ),
+            child: child!,
+          ),
+          home: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: PhotoPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('فضای من'));
+      await tester.pumpAndSettle();
+      expect(find.text('تنظیمات هوش مصنوعی'), findsOneWidget);
+      expect(find.text('تاریخچه'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BloomNav),
+          matching: find.bySemanticsLabel('تقویم'),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(Routine), findsOneWidget);
+      expect(find.byType(Today), findsNothing);
+    },
+  );
   testWidgets('Bloom views render in RTL with the approved sample', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 806);
     addTearDown(tester.view.reset);
-    final previous=debugDisableShadows;
-    debugDisableShadows=false;
-    addTearDown(()=>debugDisableShadows=previous);
+    final previous = debugDisableShadows;
+    debugDisableShadows = false;
+    try {
     final today = DateTime(2025, 12, 9);
     final care = Care.shared;
     await tester.runAsync(() async {
@@ -175,6 +215,9 @@ void main() {
           });
         }
       }
+    }
+    } finally {
+      debugDisableShadows = previous;
     }
   });
   testWidgets('rapid RTL navigation keeps only the latest page interactive', (

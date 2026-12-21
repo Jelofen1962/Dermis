@@ -230,6 +230,7 @@ class _PhotoPageState extends State<PhotoPage> {
       final store = await HistoryStore.open();
       await store.save(Analysis.capture(report!), '', preview);
       saved = true;
+      await refreshLatest();
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
@@ -424,10 +425,7 @@ class _PhotoPageState extends State<PhotoPage> {
         stage = 'آماده شد';
         fraction = 1;
       });
-      if (care.autoSave) {
-        await saveCurrent();
-        if (saved) await refreshLatest();
-      }
+      if (care.autoSave) await saveCurrent();
       selected = readings.containsKey(Zone.left)
           ? Zone.left
           : readings.keys.first;
@@ -494,24 +492,39 @@ class _PhotoPageState extends State<PhotoPage> {
       ),
     ),
   );
-  Widget scanActions({bool inCard=false}) => Column(
-    mainAxisSize:MainAxisSize.min,
+  Widget scanActions({bool inCard = false}) => Column(
+    mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if(inCard)...[
-       TextButton(onPressed:()=>choose(true),style:TextButton.styleFrom(backgroundColor:lilac,foregroundColor:ink,minimumSize:const Size(44,44)),child:Text('عکس بگیر',style:type(13))),
-       TextButton(onPressed:()=>choose(),style:TextButton.styleFrom(padding:EdgeInsets.zero,minimumSize:const Size(44,44)),child:Text('انتخاب از گالری',style:type(13))),
-      ]else...[
-      FilledButton.icon(
-        onPressed: () => choose(true),
-        icon: const Icon(CupertinoIcons.camera),
-        label: const Text('عکس بگیر'),
-      ),
-      TextButton.icon(
-        onPressed: () => choose(),
-        icon: const Icon(CupertinoIcons.photo),
-        label: const Text('انتخاب از گالری'),
-      ),
+      if (inCard) ...[
+        TextButton(
+          onPressed: () => choose(true),
+          style: TextButton.styleFrom(
+            backgroundColor: lilac,
+            foregroundColor: ink,
+            minimumSize: const Size(44, 44),
+          ),
+          child: Text('عکس بگیر', style: type(13)),
+        ),
+        TextButton(
+          onPressed: () => choose(),
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(44, 44),
+          ),
+          child: Text('انتخاب از گالری', style: type(13)),
+        ),
+      ] else ...[
+        FilledButton.icon(
+          onPressed: () => choose(true),
+          icon: const Icon(CupertinoIcons.camera),
+          label: const Text('عکس بگیر'),
+        ),
+        TextButton.icon(
+          onPressed: () => choose(),
+          icon: const Icon(CupertinoIcons.photo),
+          label: const Text('انتخاب از گالری'),
+        ),
       ],
     ],
   );
@@ -540,7 +553,7 @@ class _PhotoPageState extends State<PhotoPage> {
       ),
       last: report?.time ?? latest?.analysis?.time,
       problem: problem,
-      actions: lastImage == null ? scanActions(inCard:true) : null,
+      actions: lastImage == null ? scanActions(inCard: true) : null,
     );
   }
 
@@ -586,38 +599,47 @@ class _PhotoPageState extends State<PhotoPage> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
       children: [
-        ConstrainedBox(constraints:BoxConstraints(minHeight:math.max(0.0,MediaQuery.sizeOf(context).height-84-MediaQuery.paddingOf(context).vertical)),
-        child:BloomPhoto(
-          image: image,
-          date: analysis.time,
-          points: points,
-          selected: selected,
-          metrics: skinMetrics(analysis, selected),
-          metric: metric,
-          original: original,
-          back: () => navigate(0),
-          toggle: map == null
-              ? null
-              : () => setState(() => original = !original),
-          selectZone: (z) =>
-              setState(() => selected = selected == z ? null : z),
-          selectMetric: (i) => setState(() {
-            metric = i;
-            original = false;
-            pattern = null;
-          }),
-          overlay: pattern == null || map == null
-              ? null
-              : FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox.fromSize(
-                    size: map.size,
-                    child: CustomPaint(
-                      painter: SkinOverlay(map, selected, matching(pattern!)),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(
+              0.0,
+              MediaQuery.sizeOf(context).height -
+                  84 -
+                  MediaQuery.paddingOf(context).vertical,
+            ),
+          ),
+          child: BloomPhoto(
+            image: image,
+            date: analysis.time,
+            points: points,
+            selected: selected,
+            metrics: skinMetrics(analysis, selected),
+            metric: metric,
+            original: original,
+            back: () => navigate(0),
+            toggle: map == null
+                ? null
+                : () => setState(() => original = !original),
+            selectZone: (z) =>
+                setState(() => selected = selected == z ? null : z),
+            selectMetric: (i) => setState(() {
+              metric = i;
+              original = false;
+              pattern = null;
+            }),
+            overlay: pattern == null || map == null
+                ? null
+                : FittedBox(
+                    fit: BoxFit.cover,
+                    child: SizedBox.fromSize(
+                      size: map.size,
+                      child: CustomPaint(
+                        painter: SkinOverlay(map, selected, matching(pattern!)),
+                      ),
                     ),
                   ),
-                ),
-        )),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
@@ -745,6 +767,19 @@ class _PhotoPageState extends State<PhotoPage> {
                           },
                   ),
                 ], pad: 6),
+                if (!saved) TextButton(
+                  onPressed: () async {
+                    final discard=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+                     title:const Text('این بررسی ذخیره‌نشده پاک بشه؟'),
+                     actions:[
+                      TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('برگشت')),
+                      FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حذف')),
+                     ]));
+                    if(!mounted||discard!=true||report!=r)return;
+                    channel.invokeMethod<void>('forgetPhoto');
+                    setState((){clear();answers.clear();});
+                    navigate(0);
+                  }, child:const Text('پاک کردن بررسی ذخیره‌نشده')),
               ],
             ],
           ),
@@ -887,7 +922,7 @@ class _PhotoPageState extends State<PhotoPage> {
                             child: SlideTransition(
                               textDirection: TextDirection.rtl,
                               position: Tween(
-                                begin: Offset(direction * .06, 0),
+                                begin: Offset((item.key==ValueKey(tab)?direction:-direction)*.06,0),
                                 end: Offset.zero,
                               ).animate(a),
                               child: item,

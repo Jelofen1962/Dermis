@@ -22,15 +22,21 @@ Only the model export and Flutter build workflows belong in this repository.
 
 ## Android 2.1 • Jelofen
 
+The native interface follows **شکوفه**, the third design. [style.md](style.md) defines the reference layouts, product artwork, RTL behavior and motion. The floating pill opens Home, Calendar and Photo Analysis. Tap the avatar for profile editing, history, provider settings and saved plans. Scroll below the analysis sheet to start another scan, request guidance, inspect layers or export the detailed report.
+
 | Surface | Behavior |
 | --- | --- |
-| Home | The ring measures completed daily steps. The editorial portrait is an illustration. Tap a product icon to toggle its step. |
+| Home | The percentage measures completed daily steps. Tap a product icon to toggle its step. Before the first scan, the portrait is an illustration and the adjacent card offers camera and gallery. |
 | Scan | Face location, segmentation, local measurements and classifiers run on device. A cancellation discards the current session after any in-flight native operation finishes. |
 | Guide | One authenticated, text-only streamed response. No prompt clipboard, ZIP sharing, file imports or arbitrary provider selection. |
-| Calendar | Persian interface and digits, Gregorian dates, morning/evening schedules. Reminders start off. Android may defer notifications in idle mode. |
+| Calendar | Solar Hijri display with Persian digits. The date picker and existing storage keys remain Gregorian. Tap the heading for another date and the bell for the selected period. Reminders start off. Android may defer notifications in idle mode. |
 | History | Saves previews and measurements privately when enabled. The technical PDF stays English. |
 
 ### Compare the interface concepts
+
+The reference site uses illustrative numbers. The app uses measured tone consistency, texture regularity, possible shine, local red contrast and dark spot counts. A dash indicates a missing measurement. Live scans can show region markers. Saved history keeps the image and measurements without face coordinates, so reopening a stored photo after restart gives a summary without markers.
+
+The [Flutter rendering test](test/bloom_test.dart) uses the reference portrait and sample data to check both 390 × 806 and 320 × 700 layouts. Setting `BLOOM_PREVIEW=true` on the GitHub Actions runner also produces PNGs. The app uses `path_drawing` to render the original icon paths and `shamsi_date` to convert displayed dates.
 
 [The Persian preview](design/index.html) shares the sample portrait and routine across three designs. **مروارید** emphasizes daily progress, **دفترچه** pairs large portraits with Markazi Text, and **شکوفه** uses dimensional product illustrations. On a wide screen the three views appear side by side. Use the floating navigation to focus on one view and «کنار هم» to return. On a phone, switch views with the floating navigation. Try checking a step, changing the day, or selecting a photo marker. The sample data resets on reload. The bell simulates a reminder and never schedules notifications.
 

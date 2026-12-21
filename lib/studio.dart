@@ -51,11 +51,22 @@ ThemeData studioTheme() {
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       centerTitle: true,
-      titleTextStyle:titleStyle,
+      titleTextStyle: titleStyle,
     ),
-    bottomSheetTheme:const BottomSheetThemeData(backgroundColor:Color(0xfff8f6fa),showDragHandle:true,shape:RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(30)))),
-    dialogTheme:DialogThemeData(backgroundColor:const Color(0xfff8f6fa),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(30))),
-    listTileTheme:ListTileThemeData(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(22))),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: Color(0xfff8f6fa),
+      showDragHandle: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: const Color(0xfff8f6fa),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+    ),
+    listTileTheme: ListTileThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    ),
     cardTheme: CardThemeData(
       elevation: 0,
       color: glass,

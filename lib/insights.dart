@@ -15,7 +15,7 @@ List<SkinMetric> skinMetrics(Analysis analysis, Zone? zone) {
   String percent(num? value) => value == null ? '—' : '${fa(value.round())}٪';
   final red = values['Low red contrast (%)'];
   final spots = regional('${PatternKind.dark.label} (count)', sum: true);
-  final area=zone==null?'عکس':zonesFa[zone.index];
+  final area = zone == null ? 'عکس' : zonesFa[zone.index];
   return [
     (
       label: 'یکنواختی',
@@ -88,7 +88,7 @@ class BloomPhoto extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image(image: image, fit: BoxFit.cover, gaplessPlayback: true),
+                  Image(image: image, fit: BoxFit.cover,errorBuilder:(_,_,_)=>const ColoredBox(color:ink,child:Center(child:Text('عکس باز نشد',style:TextStyle(color:Colors.white))))),
                   if (!original && overlay != null) overlay!,
                   const DecoratedBox(
                     decoration: BoxDecoration(
@@ -101,7 +101,8 @@ class BloomPhoto extends StatelessWidget {
                     ),
                   ),
                   if (!original && overlay == null)
-                    LayoutBuilder(
+                    TweenAnimationBuilder<double>(tween:Tween(begin:0,end:1),duration:motion(context,280),curve:const Interval(.24,1,curve:Curves.easeOut),builder:(_,v,c)=>Opacity(opacity:v,child:c),
+                    child:LayoutBuilder(
                       builder: (_, box) {
                         final size = box.biggest;
                         final pos = points[selected];
@@ -195,7 +196,7 @@ class BloomPhoto extends StatelessWidget {
                           ],
                         );
                       },
-                    ),
+                    )),
                   Align(
                     alignment: Alignment.topCenter,
                     child: Padding(

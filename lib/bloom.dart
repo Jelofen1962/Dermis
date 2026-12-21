@@ -60,6 +60,7 @@ final small = type(12, 470, quiet);
 const space10 = SizedBox(width: 10, height: 10);
 const space6 = SizedBox(width: 6, height: 6);
 bool compact(BuildContext context) => MediaQuery.sizeOf(context).height < 780;
+
 class Press extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -289,7 +290,7 @@ class Stage extends StatelessWidget {
                 horizontal: mini && tight ? 16 : 20,
                 vertical: mini ? 10 : 24,
               ),
-              alignment:AlignmentDirectional.centerStart,
+              alignment: AlignmentDirectional.centerStart,
               child: FractionallySizedBox(
                 alignment: AlignmentDirectional.centerStart,
                 widthFactor: mini ? 0.52 : .5,
@@ -577,14 +578,8 @@ class Today extends StatelessWidget {
                   ),
                 ),
                 space10,
-                if(actions!=null)Expanded(child:Container(
-                 decoration:surface(gradient:const LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Colors.white,Color(0xfff5e9d6)])),
-                 alignment:Alignment.center,
-                 padding:const EdgeInsets.symmetric(horizontal:6),
-                 child:actions,
-                )) else Expanded(
-                  child: Press(
-                    onTap: calendar,
+                if (actions != null)
+                  Expanded(
                     child: Container(
                       decoration: surface(
                         gradient: const LinearGradient(
@@ -593,45 +588,61 @@ class Today extends StatelessWidget {
                           colors: [Colors.white, Color(0xfff5e9d6)],
                         ),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
                       alignment: Alignment.center,
-                      child: AnimatedSwitcher(
-                        duration: motion(context, 220),
-                        child: Column(
-                          key: ValueKey(next),
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (next != null)
-                              Bottle(next.kind)
-                            else
-                              glyph('check'),
-                            const SizedBox(height: 6),
-                            Text(
-                              next == null
-                                  ? 'امروز'
-                                  : 'قدم بعدی ‌·‌ ${clock(stepMinute(steps, next))}',
-                              style: small,
-                            ),
-                            Text(
-                              next == null
-                                  ? 'روتینت کامل شد'
-                                  : fa(next.product),
-                              style: type(15, 680),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: actions,
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: Press(
+                      onTap: calendar,
+                      child: Container(
+                        decoration: surface(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                            colors: [Colors.white, Color(0xfff5e9d6)],
+                          ),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        alignment: Alignment.center,
+                        child: AnimatedSwitcher(
+                          duration: motion(context, 220),
+                          child: Column(
+                            key: ValueKey(next),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (next != null)
+                                Bottle(next.kind)
+                              else
+                                glyph('check'),
+                              const SizedBox(height: 6),
+                              Text(
+                                next == null
+                                    ? 'امروز'
+                                    : 'قدم بعدی ‌·‌ ${clock(stepMinute(steps, next))}',
+                                style: small,
+                              ),
+                              Text(
+                                next == null
+                                    ? 'روتینت کامل شد'
+                                    : fa(next.product),
+                                style: type(15, 680),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
           delay: 40,
         ),
-
       ],
     );
   }
