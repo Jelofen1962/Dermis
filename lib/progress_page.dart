@@ -1,4 +1,4 @@
-import 'care.dart' show fa, moment, panel, hint, lilac;
+import 'care.dart' show fa, moment, panel, hint, lilac,Care;
 import 'advice_page.dart';
 import 'elements.dart' show motion;
 import 'labels.dart';
@@ -11,7 +11,7 @@ import 'history.dart';
 import 'regions.dart';
 
 const _caution =
-    'نور، فاصله و زاویه‌ی عکس‌ها رو یکسان نگه دار. تفاوت عکس‌ها یا نسخه‌ی برنامه می‌تونه روی نتیجه اثر بذاره.';
+    'نور، فاصله و زاویه‌ی عکس‌ها را یکسان نگه دارید. تفاوت عکس‌ها یا نسخه‌ی برنامه می‌تواند بر نتیجه اثر بگذارد.';
 
 String valueText(num? value) {
   if (value == null) return 'نامشخص';
@@ -67,6 +67,13 @@ class ProgressPage extends StatefulWidget {
 class _ProgressPageState extends State<ProgressPage> {
   String area = whole;
   String? metric;
+  final resume=Care.shared.resume;
+  @override void initState(){
+    super.initState();
+    final items=widget.entries.map((e)=>e.analysis!);
+    if(areasFor(items).contains(resume.chartArea))area=resume.chartArea!;
+    if(metricsFor(items,area).contains(resume.chartMetric))metric=resume.chartMetric;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +105,9 @@ class _ProgressPageState extends State<ProgressPage> {
                     setState(() {
                       area = next;
                       metric = null;
+                      resume.chartArea=area;
+                      resume.chartMetric=null;
+                      resume.checkpoint();
                     });
                   }),
                   const SizedBox(height: 16),
@@ -115,7 +125,11 @@ class _ProgressPageState extends State<ProgressPage> {
                           child: Text(labelFa(name)),
                         ),
                     ],
-                    onChanged: (next) => setState(() => metric = next),
+                    onChanged: (next) {
+                     setState(()=>metric=next);
+                     resume.chartMetric=next;
+                     resume.checkpoint();
+                    },
                   ),
                   const SizedBox(height: 16),
                   panel([
@@ -125,7 +139,7 @@ class _ProgressPageState extends State<ProgressPage> {
                     ),
                     Text(
                       available.length < 2
-                          ? 'دو بررسی لازمه'
+                          ? 'دو بررسی لازم است'
                           : fa(changeText(available.first, available.last)),
                       style: text.headlineMedium,
                     ),
@@ -137,7 +151,7 @@ class _ProgressPageState extends State<ProgressPage> {
                   ]),
                   const SizedBox(height: 12),
                   const Text(
-                    'ستون‌ها از صفر شروع می‌شن. تغییر درصدها برحسب واحد درصده.',
+                    'ستون‌ها از صفر شروع می‌شوند. تغییر درصدها برحسب واحد درصد است.',
                   ),
                   const Text(_caution, style: hint),
                   const Divider(height: 32),
@@ -236,6 +250,12 @@ class AnalysisPage extends StatefulWidget {
 class _AnalysisPageState extends State<AnalysisPage> {
   String area = whole;
 
+  final resume=Care.shared.resume;
+  @override void initState(){
+    super.initState();
+    if(areasFor(widget.entries.map((e)=>e.analysis!)).contains(resume.detailArea))area=resume.detailArea!;
+  }
+
   Widget preview(File? file, String label) {
     if (file == null) {
       return const Center(child: Text('عکسی ذخیره نشده'));
@@ -285,7 +305,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 ),
               ),
             if (entries.any((e) => e.photo != null))
-              const Text('با دو انگشت بزرگ کن و با کشیدن جابه‌جا شو.'),
+              const Text('برای بزرگ‌نمایی از دو انگشت استفاده کنید و برای جابه‌جایی عکس را بکشید.'),
             const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -326,7 +346,11 @@ class _AnalysisPageState extends State<AnalysisPage> {
             _Areas(
               areasFor(items),
               area,
-              (next) => setState(() => area = next),
+              (next) {
+                setState(()=>area=next);
+                resume.detailArea=next;
+                resume.checkpoint();
+              },
             ),
             const SizedBox(height: 12),
             for (final a in items)

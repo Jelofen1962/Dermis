@@ -7,6 +7,7 @@ import 'package:dermis/elements.dart';
 import 'package:dermis/main.dart';
 import 'package:dermis/history.dart';
 import 'package:dermis/regions.dart';
+import 'package:dermis/patterns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -144,13 +145,14 @@ void main() {
                 Zone.right: Offset(.81, .46),
                 Zone.chin: Offset(.16, .63),
               },
+              controls:LayerPicker(zones:Zone.values,selected:Zone.left,pattern:null,counts:{for(final k in PatternKind.values)k:2},selectZone:(_){},selectPattern:(_){}),
               selected: Zone.left,
               metrics: const [
                 (label: 'یکنواختی', value: '۷۸٪', note: ''),
                 (
                   label: 'بافت',
                   value: '۸۲٪',
-                  note: 'روی گونه چند نقطه با بافت متفاوت دیده می‌شه.',
+                  note: 'روی گونه چند نقطه با بافت متفاوت دیده می‌شود.',
                 ),
                 (label: 'درخشندگی', value: '۶۳٪', note: ''),
                 (label: 'سرخی', value: '۱۲٪', note: ''),
@@ -248,7 +250,7 @@ void main() {
     await tester.tap(nav('بررسی عکس'));
     await tester.pumpAndSettle();
     expect(find.byType(Routine), findsNothing);
-    expect(find.text('عکس بگیر'), findsOneWidget);
+    expect(find.text('گرفتن عکس'), findsOneWidget);
     await tester.tap(nav('خانه'));
     await tester.pumpAndSettle();
     expect(find.byType(Today), findsOneWidget);

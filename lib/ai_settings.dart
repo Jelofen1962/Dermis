@@ -173,7 +173,7 @@ class _AiSettingsState extends State<AiSettings> {
         ? existing
         : typed;
     if (!offline && !remove && key == null) {
-      setState(() => error = 'کلید رو وارد کن.');
+      setState(() => error = 'لطفاً کلید را وارد کنید.');
       return;
     }
     setState(() {
@@ -215,7 +215,7 @@ class _AiSettingsState extends State<AiSettings> {
               ? e.message
               : checking
               ? 'اتصال تأیید نشد. کلید قبلی تغییری نکرد.'
-              : 'ذخیره انجام نشد. تنظیمات امنیتی گوشی رو بررسی کن.';
+              : 'ذخیره انجام نشد. تنظیمات امنیتی گوشی را بررسی کنید.';
         });
     }
   }
@@ -232,11 +232,11 @@ class _AiSettingsState extends State<AiSettings> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 34),
           children: [
-            const Text('راهنمات رو انتخاب کن', style: titleStyle),
+            const Text('انتخاب راهنمای شما', style: titleStyle),
             gap,
             if (settings.unreadable)
               const Text(
-                'دسترسی به کلیدها ممکن نشد. ذخیره‌ی دوباره، تنظیمات قبلی رو جایگزین می‌کنه.',
+                'دسترسی به کلیدها ممکن نشد. ذخیره‌ی دوباره، جایگزین تنظیمات قبلی می‌شود.',
               ),
             panel([
               for (final mode in AssistantMode.available)
@@ -273,7 +273,7 @@ class _AiSettingsState extends State<AiSettings> {
                 ),
                 if (existing != null)
                   const Text(
-                    'برای نگه داشتن کلید قبلی این قسمت رو خالی بذار.',
+                    'برای حفظ کلید قبلی، این بخش را خالی بگذارید.',
                     style: hint,
                   ),
                 gap,
@@ -296,11 +296,11 @@ class _AiSettingsState extends State<AiSettings> {
                 ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('روی این گوشی بمونه'),
+                  title: const Text('ذخیره روی این گوشی'),
                   subtitle: Text(
                     remember
                         ? 'ذخیره‌ی رمزگذاری‌شده روی گوشی'
-                        : 'فقط تا وقتی برنامه در حافظه‌ست',
+                        : 'فقط تا زمانی که برنامه باز است',
                     style: hint,
                   ),
                   value: remember,
@@ -314,9 +314,9 @@ class _AiSettingsState extends State<AiSettings> {
                             final ok = await showDialog<bool>(
                               context: context,
                               builder: (ctx) => AlertDialog(
-                                title: Text('کلید ${choice.title} پاک بشه؟'),
+                                title: Text('کلید ${choice.title} حذف شود؟'),
                                 content: const Text(
-                                  'برنامه‌های ذخیره‌شده باقی می‌مونن.',
+                                  'برنامه‌های ذخیره‌شده باقی می‌مانند.',
                                 ),
                                 actions: [
                                   TextButton(
@@ -338,7 +338,7 @@ class _AiSettingsState extends State<AiSettings> {
             else
               panel([
                 const Text(
-                  'بررسی عکس، تاریخچه و تقویم همچنان در دسترسن. درخواست تازه‌ای برای راهنمای آنلاین فرستاده نمی‌شه. کلیدهای قبلی رو می‌تونی از بخش هر سرویس پاک کنی.',
+                  'بررسی عکس، تاریخچه و تقویم همچنان در دسترس‌اند. درخواستی به راهنمای آنلاین ارسال نمی‌شود. می‌توانید کلیدهای قبلی را در بخش هر سرویس حذف کنید.',
                   style: hint,
                 ),
               ]),
@@ -348,7 +348,7 @@ class _AiSettingsState extends State<AiSettings> {
                     choice == AssistantMode.gemini ||
                     existing == null)) ...[
               const Text(
-                'برای آزمایش اتصال فقط یک پیام کوتاه می‌فرستیم. عکس و نتیجه‌ی بررسی ارسال نمی‌شن. ممکنه سرویس هزینه بگیره.',
+                'برای آزمایش اتصال فقط یک پیام کوتاه می‌فرستیم. عکس و نتیجه‌ی بررسی ارسال نمی‌شوند. آزمایش ممکن است هزینه داشته باشد.',
                 style: hint,
               ),
               gap,
@@ -361,7 +361,7 @@ class _AiSettingsState extends State<AiSettings> {
               onPressed: busy ? null : () => save(),
               child: Text(
                 busy
-                    ? 'کمی صبر کن…'
+                    ? 'لطفاً کمی صبر کنید…'
                     : offline ||
                           (existing != null &&
                               input.text.trim().isEmpty &&

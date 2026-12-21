@@ -69,7 +69,7 @@ class _AdvicePageState extends State<AdvicePage> {
           entries.firstOrNull;
       if(mounted)restoreAnswers();
     } catch (_) {
-      error = 'تاریخچه باز نشد. دوباره امتحان کن.';
+      error = 'تاریخچه باز نشد. دوباره امتحان کنید.';
     }
     if (mounted) setState(() => loading = false);
   }
@@ -87,7 +87,7 @@ class _AdvicePageState extends State<AdvicePage> {
       busy = false;
       parts = {};
       error =
-          'درخواست متوقف شد. ممکنه سرویس هزینه‌ی بخش ارسال‌شده رو حساب کنه.';
+          'درخواست متوقف شد. ممکن است هزینه‌ی بخش ارسال‌شده محاسبه شود.';
     });
   }
 
@@ -115,9 +115,9 @@ class _AdvicePageState extends State<AdvicePage> {
                   final yes = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
-                      title: const Text('این برنامه پاک بشه؟'),
+                      title: const Text('این برنامه حذف شود؟'),
                       content: const Text(
-                        'با حذف برنامه‌ی فعال، تقویم به روتین اولیه برمی‌گرده.',
+                        'با حذف برنامه‌ی فعال، تقویم به روتین اولیه بازمی‌گردد.',
                       ),
                       actions: [
                         TextButton(
@@ -178,14 +178,14 @@ class _AdvicePageState extends State<AdvicePage> {
     } catch (e) {
       if (current())
         error = saving
-            ? 'ذخیره نشد. فضای گوشی رو بررسی کن.'
+            ? 'ذخیره نشد. فضای گوشی را بررسی کنید.'
             : switch (e) {
                 ProviderError() => e.message,
                 TimeoutException() =>
-                  'زمان پاسخ تموم شد. قبل از تلاش دوباره، مصرف حسابت رو ببین.',
+                  'زمان انتظار پایان یافت. پیش از تلاش دوباره، مصرف حسابتان را بررسی کنید.',
                 FormatException() ||
-                TypeError() => 'ساختار پاسخ کامل نبود. برنامه‌ات تغییر نکرد.',
-                _ => 'اتصال کامل نشد. اینترنت و دسترسی مدل رو بررسی کن.',
+                TypeError() => 'ساختار پاسخ کامل نبود. برنامه‌ی شما تغییری نکرد.',
+                _ => 'اتصال کامل نشد. اینترنت و دسترسی مدل را بررسی کنید.',
               };
     } finally {
       client.close();
@@ -207,7 +207,7 @@ class _AdvicePageState extends State<AdvicePage> {
       children: [
         if (info != null) ...[
           panel([
-            const Text('پوستت در این عکس', style: sub),
+            const Text('پوست شما در این عکس', style: sub),
             gap,
             Text(
               fa(info['summary']),
@@ -291,7 +291,7 @@ class _AdvicePageState extends State<AdvicePage> {
                         const Icon(CupertinoIcons.camera, size: 38),
                         gap,
                         const Text(
-                          'اول یک عکس رو بررسی کن تا پیشنهادها با پوستت هماهنگ باشن.',
+                          'ابتدا عکسی برای بررسی انتخاب کنید تا پیشنهادها با پوستتان هماهنگ باشند.',
                           textAlign: TextAlign.center,
                         ),
                         gap,
@@ -354,12 +354,12 @@ class _AdvicePageState extends State<AdvicePage> {
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     Text(
-                                      'با تأیید تو، اندازه‌گیری‌های این بررسی و جواب‌هات به ${ai.mode.title} می‌ره. عکس، اسم و تاریخچه فرستاده نمی‌شن. سرویس ممکنه داده‌ها رو نگه داره و هزینه بگیره.',
+                                      'با تأیید شما، اندازه‌گیری‌های این بررسی و پاسخ‌هایتان به ${ai.mode.title} ارسال می‌شود. عکس، نام و تاریخچه ارسال نمی‌شوند. ممکن است سرویس اطلاعات را نگه دارد و هزینه دریافت کند.',
                                       style: hint,
                                     ),
                                     gap,
                                     const Text(
-                                      'برنامه‌ی تازه جایگزین روتین و تیک‌های امروز می‌شه. ساعت یادآورها عوض نمی‌شه. این راهنما تشخیص پزشکی نیست.',
+                                      'برنامه‌ی تازه جایگزین روتین امروز می‌شود و علامت‌های امروز را پاک می‌کند. ساعت یادآورها تغییر نمی‌کند. این راهنما تشخیص پزشکی نیست.',
                                       style: hint,
                                     ),
                                     gap,
@@ -370,7 +370,7 @@ class _AdvicePageState extends State<AdvicePage> {
                                   ],
                                 )
                               : const Text(
-                                  'برای دریافت برنامه، سرویس و کلیدت رو در تنظیمات هوش مصنوعی انتخاب کن.',
+                                  'برای دریافت برنامه، سرویس و کلید خود را در تنظیمات هوش مصنوعی ثبت کنید.',
                                   style: hint,
                                 ),
                         ),
@@ -389,7 +389,7 @@ class _AdvicePageState extends State<AdvicePage> {
                         child: Text(
                           saving
                               ? 'ذخیره روی گوشی'
-                              : '${fa(parts.length)} از ۳ بخش آماده‌ست',
+                              : '${fa(parts.length)} از ۳ بخش آماده است',
                           style: sub,
                         ),
                       ),

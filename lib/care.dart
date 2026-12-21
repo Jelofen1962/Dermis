@@ -91,9 +91,15 @@ Widget panel(List<Widget> children, {Color color = glass, double pad = 16}) =>
 
 class Care extends ChangeNotifier {
   static final shared = Care();
-  final resume=ResumeState();
+  ResumeState resume=ResumeState();
   String name = '';
-  Uint8List? avatar;
+  Uint8List? _avatar;
+  String? _encodedAvatar;
+  Uint8List? get avatar=>_avatar;
+  set avatar(Uint8List? value){
+    _avatar=value;
+    _encodedAvatar=null;
+  }
   bool autoSave = true;
   Map<String, Guide> guides = {};
   String? active;
@@ -160,26 +166,26 @@ class Care extends ChangeNotifier {
     const StepItem(
       0,
       'شوینده‌ی ملایم',
-      'صورتت رو با آب ولرم بشور.',
+      'صورتتان را با آب ولرم بشویید.',
       kind: 'cleanser',
     ),
-    const StepItem(0, 'مرطوب‌کننده', 'روی پوست کمی نم‌دار بزن.', kind: 'cream'),
+    const StepItem(0, 'مرطوب‌کننده', 'روی پوست کمی نم‌دار بزنید.', kind: 'cream'),
     const StepItem(
       0,
       'ضدآفتاب',
-      'پیش از بیرون رفتن، طبق راهنمای محصول استفاده کن.',
+      'پیش از بیرون رفتن، طبق راهنمای محصول استفاده کنید.',
       kind: 'spf',
     ),
     const StepItem(
       1,
       'پاک‌کننده',
-      'آرایش و ضدآفتاب رو به‌آرومی پاک کن.',
+      'آرایش و ضدآفتاب را به‌آرامی پاک کنید.',
       kind: 'cleanser',
     ),
     const StepItem(
       1,
       'مرطوب‌کننده',
-      'با یک لایه‌ی سبک، روزت رو تموم کن.',
+      'پیش از خواب، لایه‌ای نازک روی پوست بزنید.',
       kind: 'cream',
     ),
   ];
@@ -188,11 +194,18 @@ class Care extends ChangeNotifier {
   Future<void> load() async {
     final store = await HistoryStore.open();
     file = File('${store.root.parent.path}/care.json');
-    await resume.load(File('${store.root.parent.path}/resume.json'));
+    final checkpoint=File('${store.root.parent.path}/resume.json');
+    try{
+      await resume.load(checkpoint);
+    }catch(_){
+      // A broken checkpoint must not prevent access to the profile or history.
+      resume=ResumeState.fresh(checkpoint);
+    }
     if (!await file.exists()) return;
     final j = jsonDecode(await file.readAsString());
     name = j['name'];
-    avatar = j['avatar'] == null ? null : base64Decode(j['avatar']);
+    _encodedAvatar=j['avatar'];
+    _avatar=_encodedAvatar==null?null:base64Decode(_encodedAvatar!);
     active = j['active'];
     for (final e in (j['guides'] as Map? ?? {}).entries) {
       try {
@@ -217,7 +230,7 @@ class Care extends ChangeNotifier {
   Future<void> persist() {
     final data = jsonEncode({
       'name': name,
-      'avatar': avatar == null ? null : base64Encode(avatar!),
+      'avatar': avatar == null ? null : (_encodedAvatar??=base64Encode(avatar!)),
       'active': active,
       'guides': guides.map((id, g) => MapEntry(id, g.data)),
       'past': past,
@@ -242,7 +255,7 @@ class Care extends ChangeNotifier {
     } catch (_) {
       if (context.mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ذخیره نشد. فضای گوشی رو بررسی کن.')),
+          const SnackBar(content: Text('ذخیره نشد. فضای گوشی را بررسی کنید.')),
         );
     }
   }

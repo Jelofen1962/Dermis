@@ -5,11 +5,16 @@ import 'advice.dart';
 
 // Small, independent checkpoints avoid encoding the avatar and all plans on each tap.
 class ResumeState {
+ ResumeState();
+ ResumeState.fresh(File file):_file=file;
  File? _file;
  Future<void> _writes=Future.value();
  int tab=0,metric=1;
- int? period,zone,pattern;
- bool original=false;
+ int? period,zone;
+ final comparison=<String>{};
+ String historyPage='';
+ String? detailId;
+ String? chartArea,chartMetric,detailArea;
  DateTime? day;
  String? photoId,guideId;
  String route='';
@@ -35,8 +40,12 @@ class ResumeState {
   if(period!=0&&period!=1)period=null;
   day=DateTime.tryParse(j['day']??'');
   zone=j['zone'];
-  pattern=j['pattern'];
-  original=j['original']==true;
+  comparison.addAll(List<String>.from(j['comparison']??[]).take(2));
+  historyPage=j['historyPage']??'';
+  detailId=j['detailId'];
+  chartArea=j['chartArea'];
+  chartMetric=j['chartMetric'];
+  detailArea=j['detailArea'];
   photoId=j['photo'];
   guideId=j['guide'];
   route=j['route']??'';
@@ -70,14 +79,17 @@ class ResumeState {
  }
  void forget(String id){
   _answers.remove(id);
-  if(guideId==id)guideId=null;
-  if(photoId==id){photoId=null;zone=null;pattern=null;original=false;metric=1;offsets.remove('photo');}
+  if(guideId==id){guideId=null;offsets.remove('guide');}
+  if(detailId==id){detailId=null;detailArea=null;offsets.remove('detail');}
+  comparison.remove(id);
+  if(photoId==id){photoId=null;zone=null;metric=1;offsets.remove('photo');}
  }
  Future<void> persist(){
   final file=_file;
   if(file==null)return Future.value();
   final text=jsonEncode({
-   'tab':tab,'day':day?.toIso8601String(),'period':period,'metric':metric,'zone':zone,'pattern':pattern,'original':original,
+   'tab':tab,'day':day?.toIso8601String(),'period':period,'metric':metric,'zone':zone,'historyPage':historyPage,'detailId':detailId,
+   'comparison':comparison.toList(),'chartArea':chartArea,'chartMetric':chartMetric,'detailArea':detailArea,
    'photo':photoId,'guide':guideId,'route':route,'offsets':offsets,
    'remaining':_remaining,'last':_last,
    'answers':{for(final e in _answers.entries)e.key:{for(final a in e.value.entries)'${a.key}':a.value}},

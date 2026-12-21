@@ -249,23 +249,23 @@ class _WelcomeState extends State<Welcome> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Rise(Text('برای تو و پوستت', style: titleStyle)),
+                const Rise(Text('برای شما و پوستتان', style: titleStyle)),
                 gap,
                 for (final (i, e) in const [
                   (
                     CupertinoIcons.viewfinder,
-                    'پوستت رو بهتر بشناس',
-                    'با یک عکس، از نزدیک به بافت و رنگ پوستت نگاه کن.',
+                    'شناخت بهتر پوست',
+                    'با یک عکس، رنگ و بافت پوستتان را از نزدیک ببینید.',
                   ),
                   (
                     CupertinoIcons.calendar,
-                    'قدم به قدم پیش برو',
-                    'مراقبت صبح و شبت رو توی تقویم دنبال کن.',
+                    'مراقبت گام‌به‌گام',
+                    'برنامه‌ی صبح و شب خود را در تقویم دنبال کنید.',
                   ),
                   (
                     CupertinoIcons.lock,
-                    'انتخاب با خودته',
-                    'بررسی عکس روی گوشیته. فقط با اجازه‌ی تو چیزی فرستاده می‌شه.',
+                    'انتخاب با شماست',
+                    'بررسی عکس روی گوشی شما انجام می‌شود. ارسال نتیجه فقط با اجازه‌ی شماست.',
                   ),
                 ].indexed)
                   Rise(
@@ -343,7 +343,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('انجام نشد. دوباره امتحان کن.')),
+          const SnackBar(content: Text('انجام نشد. دوباره امتحان کنید.')),
         );
     } finally {
       if (mounted) setState(() => waiting = false);
@@ -362,7 +362,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
             children: [
               if (widget.first) ...[
                 const Text(
-                  'اسمت رو بنویس تا مسیر مراقبت و بهبود رو شروع کنیم ;)',
+                  'با نام شما، مسیر مراقبت را آغاز می‌کنیم.',
                   style: titleStyle,
                 ),
                 gap,
@@ -398,12 +398,12 @@ class _ProfileEditorState extends State<ProfileEditor> {
                 initialValue: name,
                 maxLength: 32,
                 decoration: const InputDecoration(
-                  labelText: 'دوست داری چی صدات کنیم؟',
+                  labelText: 'دوست دارید شما را چه صدا کنیم؟',
                 ),
                 onChanged: (v) => setState(() => name = v),
               ),
               const Text(
-                'اسم، عکس پروفایل و تاریخچه‌ات فقط روی همین گوشی می‌مونن. هر وقت بخوای می‌تونی پاکشون کنی.',
+                'نام، عکس پروفایل و تاریخچه‌ی شما فقط روی این گوشی می‌مانند. هر زمان بخواهید می‌توانید آن‌ها را تغییر دهید یا حذف کنید.',
                 style: hint,
               ),
               gap,
@@ -418,7 +418,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
                 onPressed: waiting || name.trim().isEmpty
                     ? null
                     : () => act(false),
-                child: Text(widget.first ? 'بریم شروع کنیم' : 'ذخیره'),
+                child: Text(widget.first ? 'شروع مراقبت' : 'ذخیره'),
               ),
             ],
           ),
@@ -474,7 +474,7 @@ class _RoutineState extends State<Routine> {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('یادآور تنظیم نشد. اجازه‌ی اعلان‌ها رو بررسی کن.'),
+            content: Text('یادآور تنظیم نشد. اجازه‌ی اعلان‌ها را بررسی کنید.'),
           ),
         );
     }
@@ -748,7 +748,7 @@ class _RoutineState extends State<Routine> {
                   key: ValueKey((key, period)),
                   children: [
                     if (rows.isEmpty)
-                      const Text('برای این بخش هنوز مرحله‌ای نداری.'),
+                      const Text('برای این بخش هنوز مرحله‌ای ثبت نشده است.'),
                     for (final (n, (index, step)) in rows.indexed)
                       Padding(
                         padding: EdgeInsets.only(bottom: tight ? 6 : 10),
@@ -823,7 +823,7 @@ class _RoutineState extends State<Routine> {
                   ],
                 ),
               ),
-              if (future) const Text('وقتی این روز رسید، قدم‌هات رو تیک بزن.'),
+              if (future) const Text('در این روز می‌توانید قدم‌های انجام‌شده را علامت بزنید.'),
             ],
           ),
         ),

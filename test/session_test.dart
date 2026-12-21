@@ -4,7 +4,6 @@ import 'package:dermis/advice.dart';
 import 'package:dermis/history.dart';
 import 'package:dermis/main.dart';
 import 'package:dermis/regions.dart';
-import 'package:dermis/report.dart';
 import 'package:dermis/resume.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

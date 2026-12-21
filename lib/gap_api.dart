@@ -23,7 +23,7 @@ class GuideApi {
     bool probe = false,
   }) async {
     if (key.length < 4 || key.length > 1024 || RegExp(r'[^!-~]').hasMatch(key))
-      throw const ProviderError('کلید دسترسی رو بررسی کن.');
+      throw const ProviderError('کلید دسترسی را بررسی کنید.');
     if (gemini && !devMode) throw const ProviderError('فقط برای نسخه‌ی توسعه.');
     final op = probe ? 'generateContent' : 'streamGenerateContent';
     final uri = gemini
@@ -69,11 +69,11 @@ class GuideApi {
     if (r.statusCode != 200) {
       await r.stream.listen(null).cancel();
       throw ProviderError(switch (r.statusCode) {
-        401 || 403 => 'کلید یا دسترسی به مدل رو بررسی کن.',
+        401 || 403 => 'کلید یا دسترسی به مدل را بررسی کنید.',
         402 => 'اعتبار حسابت کافی نیست.',
         404 => 'مدل در این سرویس در دسترس نیست.',
-        429 => 'تعداد درخواست‌ها زیاده. کمی بعد دوباره امتحان کن.',
-        _ => 'اتصال به مدل برقرار نشد. تنظیمات و دسترسی مدل رو بررسی کن.',
+        429 => 'تعداد درخواست‌ها زیاد است. کمی بعد دوباره امتحان کنید.',
+        _ => 'اتصال به مدل برقرار نشد. تنظیمات و دسترسی مدل را بررسی کنید.',
       });
     }
     return r;

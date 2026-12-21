@@ -147,7 +147,7 @@ void main() {
     await tester.tap(find.text('حذف همه'));
     await tester.pumpAndSettle();
     expect(store.items, isEmpty);
-    expect(find.text('هنوز بررسی ذخیره‌شده‌ای نداری'), findsOneWidget);
+    expect(find.text('هنوز بررسی‌ای ذخیره نشده است'), findsOneWidget);
   });
 
   testWidgets('chart skips gaps and shows negative data', (tester) async {

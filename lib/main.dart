@@ -127,9 +127,7 @@ class _PhotoPageState extends State<PhotoPage> {
    if(report!=null&&!saved)return;
    state.photoId=captured?.id??latest?.analysis?.id;
    state.zone=selected?.index;
-   state.pattern=pattern?.index;
    state.metric=metric;
-   state.original=original;
    state.checkpoint();
   }
   Widget layers(Analysis analysis){
@@ -180,6 +178,10 @@ class _PhotoPageState extends State<PhotoPage> {
     if(!mounted||request!=latestRequest)return;
     setState((){
      latest=entry;
+     if(report==null){
+      selected=null;
+      metric=1;
+     }
      if(report==null&&entry!=null&&care.resume.photoId==entry.analysis!.id){
       metric=care.resume.metric;
       selected=Zone.values.where((z)=>z.index==care.resume.zone&&entry!.analysis!.values.containsKey(z.label)).firstOrNull;
@@ -205,6 +207,7 @@ class _PhotoPageState extends State<PhotoPage> {
      WidgetsBinding.instance.addPostFrameCallback((_){
        if(!mounted)return;
        if(route=='settings')openSettings();
+       if(route=='profile')edit();
        if(route=='history')history();
        if(route=='guide')recommendations();
      });
@@ -220,10 +223,10 @@ class _PhotoPageState extends State<PhotoPage> {
         setState(() {
           fraction = part / 100;
           stage = part < 30
-              ? 'دارم نور و زاویه رو بررسی می‌کنم'
+              ? 'در حال بررسی نور و زاویه‌ی عکس'
               : part < 50
-              ? 'دارم ناحیه‌های پوستت رو پیدا می‌کنم'
-              : 'دارم جزئیات رو از نزدیک می‌بینم';
+              ? 'در حال شناسایی نواحی پوست'
+              : 'در حال بررسی جزئیات عکس';
         });
       }
     });
@@ -284,7 +287,7 @@ class _PhotoPageState extends State<PhotoPage> {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('ذخیره نشد. فضای آزاد گوشی رو بررسی کن.'),
+            content: Text('ذخیره نشد. فضای آزاد گوشی را بررسی کنید.'),
           ),
         );
     }
@@ -311,11 +314,9 @@ class _PhotoPageState extends State<PhotoPage> {
 
   Future<void> history() async {
     if (busy) return;
-    setState(() => stage = 'در حال باز کردن تاریخچه…');
     try {
       final store = await HistoryStore.open();
       if (!mounted) return;
-      setState(() => stage = null);
       await openSection('history',HistoryPage(store));
       await refreshLatest();
       final current = report;
@@ -347,7 +348,7 @@ class _PhotoPageState extends State<PhotoPage> {
       problem = null;
       scanning = true;
       fraction = .05;
-      stage = 'منتظر عکس توام';
+      stage = 'در انتظار انتخاب عکس';
     });
     try {
       final result = await channel.invokeMapMethod<String, dynamic>(
@@ -370,7 +371,7 @@ class _PhotoPageState extends State<PhotoPage> {
       if (map != null && issue == null) {
         setState(() {
           fraction = .72;
-          stage = 'دارم رنگ و بافت پوستت رو می‌سنجم';
+          stage = 'در حال بررسی رنگ و بافت پوست';
         });
       }
       final measured = map != null && issue == null
@@ -406,7 +407,7 @@ class _PhotoPageState extends State<PhotoPage> {
       if (measured.length >= 3) {
         setState(() {
           fraction = .9;
-          stage = 'نتیجه‌ات داره آماده می‌شه';
+          stage = 'نتیجه‌ی شما به‌زودی آماده می‌شود';
         });
       }
       final scores = measured.length >= 3
@@ -492,9 +493,9 @@ class _PhotoPageState extends State<PhotoPage> {
       if (!cancelled)
         problem = e.code == 'power'
             ? powerNote
-            : 'عکس باز نشد. یک عکس دیگه انتخاب کن.';
+            : 'عکس باز نشد. لطفاً عکس دیگری انتخاب کنید.';
     } catch (_) {
-      if (!cancelled) problem = 'این بار نشد. یک عکس روشن و واضح امتحان کن.';
+      if (!cancelled) problem = 'بررسی کامل نشد. لطفاً با عکسی روشن و واضح دوباره تلاش کنید.';
     } finally {
       if (cancelled || problem != null) {
         clear();
@@ -515,7 +516,7 @@ class _PhotoPageState extends State<PhotoPage> {
 
   void showPage(Widget page) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
-  void edit() => showPage(ProfileEditor(finish: () => Navigator.pop(context)));
+  void edit() => openSection('profile',ProfileEditor(finish: () => Navigator.pop(context)));
   Widget avatar() => GestureDetector(
     onTap: edit,
     child: CircleAvatar(
@@ -535,6 +536,11 @@ class _PhotoPageState extends State<PhotoPage> {
       direction = target > tab ? 1 : -1;
       tab = target;
       care.resume.tab=target;
+      if(target==1&&period!=null){
+        care.resume.day=DateUtils.dateOnly(DateTime.now());
+        care.resume.period=period;
+        care.resume.offsets.remove('routine');
+      }
       care.resume.checkpoint();
       startPeriod = period;
       reminders = alarm;
@@ -565,7 +571,7 @@ class _PhotoPageState extends State<PhotoPage> {
             foregroundColor: ink,
             minimumSize: const Size(44, 44),
           ),
-          child: Text('عکس بگیر', style: type(13)),
+          child: Text('گرفتن عکس', style: type(13)),
         ),
         TextButton(
           onPressed: () => choose(),
@@ -579,7 +585,7 @@ class _PhotoPageState extends State<PhotoPage> {
         FilledButton.icon(
           onPressed: () => choose(true),
           icon: const Icon(CupertinoIcons.camera),
-          label: const Text('عکس بگیر'),
+          label: const Text('گرفتن عکس'),
         ),
         TextButton.icon(
           onPressed: () => choose(),
@@ -627,7 +633,7 @@ class _PhotoPageState extends State<PhotoPage> {
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('یه شروع قشنگ', style: titleStyle),
+          const Text('شروعی دلنشین', style: titleStyle),
           gap,
           ClipRRect(
             borderRadius: BorderRadius.circular(34),
@@ -713,12 +719,12 @@ class _PhotoPageState extends State<PhotoPage> {
                 ),
               ] else ...[
                 Text(
-                  'از ۵ ناحیه، ${fa(usable)} ناحیه قابل بررسی بود. این تصویر برای شناخت ظاهری پوستته و تشخیص پزشکی نیست.',
+                  'از ۵ ناحیه، ${fa(usable)} ناحیه قابل بررسی بود. این برآورد به شناخت ظاهر پوست کمک می‌کند و جای تشخیص پزشکی را نمی‌گیرد.',
                   style: hint,
                 ),
                 if (r.colorLimited)
                   const Text(
-                    'نور دو طرف صورت یکسان نیست. برای مقایسه‌ی رنگ دوباره در نور یکدست عکس بگیر.',
+                    'نور دو طرف صورت یکسان نیست. برای مقایسه‌ی رنگ دوباره در نور یکدست عکس بگیرید.',
                   ),
                 if (r.scan['detectorAvailable'] != true)
                   const Text('این بار تشخیص نقاط در دسترس نبود.'),
@@ -764,7 +770,7 @@ class _PhotoPageState extends State<PhotoPage> {
                       final discard = await showDialog<bool>(
                         context: context,
                         builder: (ctx) => AlertDialog(
-                          title: const Text('این بررسی ذخیره‌نشده پاک بشه؟'),
+                          title: const Text('این بررسی ذخیره‌نشده حذف شود؟'),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(ctx),
@@ -802,7 +808,7 @@ class _PhotoPageState extends State<PhotoPage> {
         ListTile(
           leading: avatar(),
           title: Text(care.name, style: sub),
-          subtitle: const Text('ویرایش اسم و عکس'),
+          subtitle: const Text('ویرایش نام و عکس'),
           onTap: edit,
         ),
         ListTile(
@@ -813,7 +819,7 @@ class _PhotoPageState extends State<PhotoPage> {
         const AiLink(),
         SwitchListTile(
           title: const Text('ذخیره‌ی خودکار تاریخچه'),
-          subtitle: const Text('عکس و نتیجه روی این گوشی'),
+          subtitle: const Text('عکس، نتیجه و پاسخ‌های اختیاری روی این گوشی'),
           value: care.autoSave,
           onChanged: (v) {
             care.autoSave = v;
@@ -992,7 +998,7 @@ Future<bool> askReplace(BuildContext context, HistoryEntry previous,bool hasPlan
   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('خیر، هر دو بمانند')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('بله، جایگزین شود'))],
  ))??false;
 
-const powerNote = 'برای بررسی عکس، اول حالت ذخیره‌ی باتری رو خاموش کن.';
+const powerNote = 'برای بررسی عکس، لطفاً حالت ذخیره‌ی باتری را خاموش کنید.';
 const zonesFa = ['پیشانی', 'گونه‌ی چپ', 'گونه‌ی راست', 'بینی', 'چانه'];
 const patternNames = [
   'نقاط ترکیبی',
@@ -1009,14 +1015,14 @@ const patternNames = [
 ];
 String photoHelp(String? issue) {
   if (issue == null)
-    return 'عکس واضح‌تری از روبه‌رو، بدون سایه و با چشم‌های باز بگیر.';
+    return 'عکس واضح‌تری از روبه‌رو، بدون سایه و با چشم‌های باز بگیرید.';
   if (issue.startsWith('No face'))
-    return 'صورت پیدا نشد. یک عکس روشن از روبه‌رو بگیر.';
+    return 'چهره در تصویر مشخص نیست. یک عکس روشن از روبه‌رو بگیرید.';
   if (issue.contains('one person'))
-    return 'عکسی انتخاب کن که فقط خودت توش باشی.';
+    return 'لطفاً عکسی انتخاب کنید که فقط چهره‌ی شما در آن باشد.';
   if (issue.contains('soft'))
-    return 'عکس کمی تاره. دوربین رو ثابت نگه دار و روی صورتت فوکوس کن.';
+    return 'عکس کمی تار است. دوربین را ثابت نگه دارید و برای وضوح بیشتر روی چهره بزنید.';
   if (issue.contains('dark') || issue.contains('bright'))
-    return 'کنار پنجره و دور از نور مستقیم دوباره امتحان کن.';
-  return 'صورتت رو وسط قاب جا بده، طوری که پیشانی و چانه دیده بشن.';
+    return 'کنار پنجره و دور از نور مستقیم دوباره امتحان کنید.';
+  return 'چهره را در مرکز قاب قرار دهید تا پیشانی و چانه‌تان دیده شوند.';
 }

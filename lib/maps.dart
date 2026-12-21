@@ -303,7 +303,7 @@ class _MapViewerState extends State<MapViewer> {
                 if (original)
                   const Text('عکس اصلی')
                 else if (field.mean == null)
-                  const Text('ناحیه‌ی واضح‌تری انتخاب کن.'),
+                  const Text('ناحیه‌ی واضح‌تری انتخاب کنید.'),
                 if (!original && field.mean != null) ...[
                   Text(
                     fa(
@@ -337,7 +337,7 @@ class _MapViewerState extends State<MapViewer> {
                   control('مقایسه', split, (v) => setState(() => split = v)),
                 ],
                 const Text(
-                  'برای بزرگ‌نمایی از دو انگشت استفاده کن. با لمس هر قسمت، نقشه‌ی همون ناحیه رو ببین.',
+                  'برای بزرگ‌نمایی از دو انگشت استفاده کنید. با لمس هر بخش، نقشه‌ی آن ناحیه را ببینید.',
                 ),
                 const SizedBox(height: 8),
                 const Text(

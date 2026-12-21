@@ -553,12 +553,12 @@ class Today extends StatelessWidget {
                               children: [
                                 Text(
                                   last == null
-                                      ? 'یه شروع قشنگ'
+                                      ? 'شروعی دلنشین'
                                       : 'آخرین بررسی ‌·‌ ${persianDate(last!)}',
                                   style: small.copyWith(color: Colors.white),
                                 ),
                                 Text(
-                                  last == null ? 'بررسی عکس' : 'پوستت از نزدیک',
+                                  last == null ? 'بررسی عکس' : 'پوست شما از نزدیک',
                                   style: titleStyle.copyWith(
                                     fontSize: 14,
                                     height: 1.6,
@@ -625,7 +625,7 @@ class Today extends StatelessWidget {
                               ),
                               Text(
                                 next == null
-                                    ? 'روتینت کامل شد'
+                                    ? 'مراقبت امروز کامل شد'
                                     : fa(next.product),
                                 style: type(15, 680),
                                 maxLines: 1,

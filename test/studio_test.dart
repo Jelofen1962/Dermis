@@ -107,7 +107,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('عکس بگیر'));
+      await tester.tap(find.text('گرفتن عکس'));
       await tester.pumpAndSettle();
       expect(find.text('انتخاب از گالری'), findsNothing);
       await tester.tap(find.text('لغو و پاک کردن این بررسی'));

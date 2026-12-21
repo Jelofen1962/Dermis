@@ -31,7 +31,7 @@ class _ReportPageState extends State<ReportPage> {
       final saved = await channel.invokeMethod<bool>('saveReport', bytes);
       if (saved == true) message = 'گزارش ذخیره شد.';
     } catch (error) {
-      message = 'گزارش ذخیره نشد. جای دیگه‌ای انتخاب کن.';
+      message = 'گزارش ذخیره نشد. محل دیگری برای ذخیره انتخاب کنید.';
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -77,7 +77,7 @@ class _ReportPageState extends State<ReportPage> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'هر ناحیه‌ی قابل بررسی سهم یکسانی داره. نشانه‌ها ممکنه همپوشانی داشته باشن و معیار سلامت نیستن.',
+              'سهم ناحیه‌ها برابر است. نشانه‌ها ممکن است همپوشانی داشته باشند و معیاری برای سلامت نیستند.',
             ),
             const SizedBox(height: 16),
 
@@ -86,7 +86,7 @@ class _ReportPageState extends State<ReportPage> {
               icon: const Icon(Icons.picture_as_pdf_outlined),
               label: Text(saving ? 'در حال ذخیره' : 'ذخیره‌ی PDF'),
             ),
-            const Text('گزارش فنی به انگلیسی و بدون عکس ذخیره می‌شه.'),
+            const Text('گزارش فنی به انگلیسی و بدون عکس ذخیره می‌شود.'),
             const SizedBox(height: 24),
             Text('بررسی ناحیه‌ها', style: text.titleLarge),
             const Text('چپ و راست مطابق عکسه.'),
@@ -118,7 +118,7 @@ class _ReportPageState extends State<ReportPage> {
                 subtitle: Text(labelFa(item.value)),
               ),
             const Text(
-              'این اعداد میزان شباهت به الگوهای مدل رو نشون می‌دن و تشخیص پزشکی نیستن.',
+              'این اعداد میزان شباهت به الگوهای مدل را نشان می‌دهند و تشخیص پزشکی نیستند.',
             ),
           ],
         ),

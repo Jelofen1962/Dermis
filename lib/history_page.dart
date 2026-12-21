@@ -49,7 +49,7 @@ class _EntryDialogState extends State<_EntryDialog> {
             subtitle: const Text('برای مقایسه‌ی تغییرات'),
           ),
           const Text(
-            'نتیجه روی این گوشی ذخیره می‌شه و با حذف برنامه پاک می‌شه.',
+            'نتیجه روی همین گوشی ذخیره و با حذف برنامه پاک می‌شود.',
           ),
         ],
       ],
@@ -97,14 +97,24 @@ class HistoryPage extends StatefulWidget {
 
 class _HistoryPageState extends State<HistoryPage> {
   List<HistoryEntry> entries = [];
-  final selected = <String>{};
+  final resume=Care.shared.resume;
+  Set<String> get selected=>resume.comparison;
   bool busy = true;
   String? error;
 
   @override
   void initState() {
     super.initState();
-    refresh();
+    refresh().then((_){
+      if(!mounted||error!=null)return;
+      final valid=entries.where((e)=>e.analysis!=null).toList();
+      final page=resume.historyPage;
+      final entry=valid.where((e)=>e.analysis!.id==resume.detailId).firstOrNull;
+      if(entry!=null&&page=='detail')open(page,AnalysisPage([entry]));
+      if(entry!=null&&page=='advice')open(page,AdvicePage(analysis:entry.analysis));
+      if(page=='chart'&&valid.length>=2)open(page,ProgressPage(valid));
+      if(page=='compare'&&selected.length==2)open(page,AnalysisPage(valid.reversed.where((e)=>selected.contains(e.analysis!.id)).toList()));
+    });
   }
 
   Future<void> refresh() async {
@@ -115,7 +125,7 @@ class _HistoryPageState extends State<HistoryPage> {
       );
       error = null;
     } catch (_) {
-      error = 'تاریخچه باز نشد. دوباره امتحان کن.';
+      error = 'تاریخچه باز نشد. دوباره امتحان کنید.';
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -152,9 +162,9 @@ class _HistoryPageState extends State<HistoryPage> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: Text(all ? 'حذف کل تاریخچه؟' : 'این بررسی پاک بشه؟'),
+        title: Text(all ? 'حذف کل تاریخچه؟' : 'این بررسی حذف شود؟'),
         content: Text(
-          '${fa(target)} همراه عکس و برنامه‌ی مربوط بهش پاک می‌شه. اگر این برنامه فعاله، تقویم به روتین اولیه برمی‌گرده. عکس گالری و گزارش‌های خروجی باقی می‌مونن.',
+          '${fa(target)} همراه عکس و برنامه‌ی مرتبط حذف می‌شود. با حذف برنامه‌ی فعال، تقویم به روال اولیه برمی‌گردد. عکس گالری و گزارش‌های خروجی باقی می‌مانند.',
         ),
         actions: [
           TextButton(
@@ -176,17 +186,26 @@ class _HistoryPageState extends State<HistoryPage> {
     });
   }
 
-  void open(Widget page) {
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page)).then(
-      (_) {
-        if (mounted) setState(() {});
-      },
-    );
+  Future<void> open(String name,Widget page,{String? id})async{
+    if(id!=null&&id!=resume.detailId){
+     resume.detailId=id;
+     resume.detailArea=null;
+     resume.offsets.remove('detail');
+    }
+    resume.historyPage=name;
+    resume.checkpoint();
+    await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ResumeScroll(name,page)));
+    if(!mounted)return;
+    resume.historyPage='';
+    resume.checkpoint();
+    setState((){});
   }
 
   void select(String id) {
     setState(() {
       if (!selected.remove(id) && selected.length < 2) selected.add(id);
+      resume.offsets.remove('compare');
+      resume.checkpoint();
     });
   }
 
@@ -212,7 +231,7 @@ class _HistoryPageState extends State<HistoryPage> {
               minimum: const EdgeInsets.all(16),
               child: FilledButton.icon(
                 onPressed: selected.length == 2
-                    ? () => open(AnalysisPage(pair.toList()))
+                    ? () => open('compare',AnalysisPage(pair.toList()))
                     : null,
                 icon: const Icon(Icons.compare_outlined),
                 label: Text(fa('مقایسه (${selected.length}/2)')),
@@ -244,10 +263,10 @@ class _HistoryPageState extends State<HistoryPage> {
             children: [
               Icon(Icons.history, size: 48),
               SizedBox(height: 12),
-              Text('هنوز بررسی ذخیره‌شده‌ای نداری'),
+              Text('هنوز بررسی‌ای ذخیره نشده است'),
               SizedBox(height: 8),
               Text(
-                'یک عکس بگیر و نتیجه رو روی گوشی نگه دار تا دفعه‌ی بعد تغییرات رو ببینی.',
+                'با ذخیره‌ی اولین بررسی، می‌توانید تغییرات را در عکس‌های بعدی دنبال کنید.',
                 textAlign: TextAlign.center,
               ),
             ],
@@ -265,15 +284,15 @@ class _HistoryPageState extends State<HistoryPage> {
             children: [
               if (valid.isNotEmpty)
                 FilledButton.tonalIcon(
-                  onPressed: () => open(ProgressPage(valid)),
+                  onPressed: () => open('chart',ProgressPage(valid)),
                   icon: const Icon(Icons.bar_chart),
                   label: const Text('روند تغییرات'),
                 ),
               const SizedBox(height: 12),
               Text(
                 valid.length >= 2
-                    ? 'برای مقایسه، دو بررسی رو انتخاب کن.'
-                    : 'با دو بررسی می‌تونی تغییرات رو ببینی.',
+                    ? 'برای مقایسه، دو بررسی را انتخاب کنید.'
+                    : 'با ثبت دو بررسی می‌توانید تغییرات را ببینید.',
               ),
               const SizedBox(height: 12),
             ],
@@ -288,7 +307,7 @@ class _HistoryPageState extends State<HistoryPage> {
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 6),
             selected: checked,
-            onTap: a == null ? null : () => open(AnalysisPage([entry])),
+            onTap: a == null ? null : () => open('detail',AnalysisPage([entry]),id:a.id),
             leading: a == null
                 ? const Icon(Icons.warning_amber)
                 : valid.length < 2
@@ -306,7 +325,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   : fa(entry.title),
             ),
             subtitle: a == null
-                ? const Text('این نتیجه باز نمی‌شه')
+                ? const Text('این نتیجه باز نمی‌شود')
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -330,7 +349,7 @@ class _HistoryPageState extends State<HistoryPage> {
                       else
                         const Text('فقط نتیجه'),
                       TextButton.icon(
-                        onPressed: () => open(AdvicePage(analysis: a)),
+                        onPressed: () => open('advice',AdvicePage(analysis: a),id:a.id),
                         icon: const Icon(Icons.auto_awesome_outlined, size: 18),
                         label: Text(
                           Care.shared.guides.containsKey(a.id)

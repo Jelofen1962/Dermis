@@ -20,22 +20,22 @@ List<SkinMetric> skinMetrics(Analysis analysis, Zone? zone) {
     (
       label: 'یکنواختی',
       value: percent(values['Tone consistency (%)']),
-      note: 'این عدد یکدستی رنگ رو در $area نشون می‌ده.',
+      note: 'این عدد یکدستی رنگ را در $area نشان می‌دهد.',
     ),
     (
       label: 'بافت',
       value: percent(values['Texture regularity (%)']),
-      note: 'این عدد یکدستی بافت رو در $area نشون می‌ده.',
+      note: 'این عدد یکدستی بافت را در $area نشان می‌دهد.',
     ),
     (
       label: 'درخشندگی',
       value: percent(regional('Possible shine (%)')),
-      note: 'سهم نقاط روشن در $area رو می‌بینی.',
+      note: 'سهم نقاط روشن در $area را نشان می‌دهد.',
     ),
     (
       label: 'سرخی',
       value: percent(red == null ? null : 100 - red),
-      note: 'سهم سرخی موضعی در $area رو می‌بینی.',
+      note: 'سهم سرخی موضعی در $area را نشان می‌دهد.',
     ),
     (
       label: 'لکه‌ها',
@@ -244,7 +244,7 @@ class BloomPhoto extends StatelessWidget {
                                       ),
                                     ),
                                     Text(
-                                      'پوستت از نزدیک',
+                                      'پوست شما از نزدیک',
                                       style: titleStyle.copyWith(
                                         color: Colors.white,
                                         fontSize: narrow ? 19 : 21,
@@ -366,7 +366,7 @@ class BloomPhoto extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'نور و زاویه روی این برآورد اثر دارن.',
+                            'نور و زاویه‌ی عکس بر این برآورد اثر دارند.',
                             style: small,
                           ),
                         ],
