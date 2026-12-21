@@ -1,4 +1,7 @@
-import 'dart:typed_data' show Float32List;
+import 'dart:ui' as ui;
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'care.dart';
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
@@ -6,8 +9,7 @@ import 'package:flutter/services.dart';
 
 import 'advice_page.dart';
 import 'appearance.dart';
-import 'appearance_panel.dart';
-import 'classifiers.dart';
+
 import 'history.dart';
 import 'history_page.dart';
 import 'maps.dart';
@@ -15,6 +17,8 @@ import 'patterns.dart';
 import 'regions.dart';
 import 'report.dart';
 import 'report_page.dart';
+
+part 'studio.dart';
 
 void main() => runApp(const Dermis());
 
@@ -66,8 +70,11 @@ class Dermis extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorSchemeSeed: const Color(0xff176252)),
-    home: const PhotoPage(),
+    theme: studioTheme(),
+    locale: const Locale('fa'),
+    supportedLocales: const [Locale('fa')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    home: const Welcome(),
   );
 }
 
@@ -87,7 +94,6 @@ class _PhotoPageState extends State<PhotoPage> {
   Zone? selected;
   bool original = false;
   PatternKind? pattern;
-  Map<String, List<double>> outputs = {};
 
   List<Mark> matching(PatternKind kind) => [
     for (final entry in readings.entries)
@@ -100,9 +106,9 @@ class _PhotoPageState extends State<PhotoPage> {
     final available = readings.entries.any(
       (e) => (selected == null || selected == e.key) && e.value.available(kind),
     );
-    final count = available ? matching(kind).length.toString() : 'Unavailable';
+    final count = available ? matching(kind).length.toString() : '—';
     return ChoiceChip(
-      label: Text('${kind.label} ($count)'),
+      label: Text('${patternNames[kind.index]} (${fa(count)})'),
       selected: pattern == kind && available,
       onSelected: available
           ? (active) => setState(() => pattern = active ? kind : null)
@@ -128,25 +134,47 @@ class _PhotoPageState extends State<PhotoPage> {
 
   bool saved = false;
 
-  Future<void> save() async {
-    if (busy || saved || report == null) return;
-    setState(() => stage = 'Saving analysis…');
-    try {
-      saved = await saveAnalysis(context, report!, preview!);
-      if (mounted && saved) {
-        const bar = SnackBar(content: Text('Saved to history.'));
-        ScaffoldMessenger.of(context).showSnackBar(bar);
-      }
-    } catch (_) {
-      if (mounted) {
-        const bar = SnackBar(content: Text('Could not save this analysis.'));
-        ScaffoldMessenger.of(context).showSnackBar(bar);
-      }
-    } finally {
-      if (mounted) setState(() => stage = null);
-    }
+  int tab=0;
+  final care=Care.shared;
+  bool cancelled=false;
+  bool scanning=false;
+  double fraction=0;
+  String? problem;
+  bool committing=false;
+  @override void initState(){
+   super.initState();
+   channel.setMethodCallHandler((call)async{
+     if(!mounted||!scanning||cancelled)return;
+     if(call.method=='powerStop'){cancel(true);return;}
+     if(call.method=='progress'){
+       final part=call.arguments as int;
+       setState((){
+         fraction=part/100;
+         stage=part<30?'دارم نور و زاویه رو بررسی می‌کنم':part<50?'دارم ناحیه‌های پوستت رو پیدا می‌کنم':'دارم جزئیات رو از نزدیک می‌بینم';
+       });
+     }
+   });
   }
-
+  @override void dispose(){
+    channel.setMethodCallHandler(null);
+    super.dispose();
+  }
+  void clear(){
+   preview=null;report=null;readings={};selected=null;skin=null;pattern=null;original=false;saved=false;
+  }
+  void cancel([bool power=false]){
+    if(committing||cancelled)return;
+    setState((){cancelled=true;clear();stage='در حال پاک کردن این بررسی…';if(power)problem=powerNote;});
+    channel.invokeMethod<void>('cancelScan');
+  }
+  Future<void> saveCurrent()async{
+    if(saved||report==null)return;
+    try{
+      final store=await HistoryStore.open();
+      await store.save(Analysis.capture(report!),'',preview);
+      saved=true;
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('ذخیره نشد. فضای آزاد گوشی رو بررسی کن.')));}
+  }
   void recommendations() {
     final page = AdvicePage(report: report, skin: skin, preview: preview);
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
@@ -154,7 +182,7 @@ class _PhotoPageState extends State<PhotoPage> {
 
   Future<void> history() async {
     if (busy) return;
-    setState(() => stage = 'Opening history…');
+    setState(() => stage = 'در حال باز کردن تاریخچه…');
     try {
       final store = await HistoryStore.open();
       if (!mounted) return;
@@ -169,24 +197,22 @@ class _PhotoPageState extends State<PhotoPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() => stage = null);
-      const bar = SnackBar(content: Text('Could not access history.'));
+      const bar = SnackBar(content: Text('تاریخچه باز نشد.'));
       ScaffoldMessenger.of(context).showSnackBar(bar);
     }
   }
 
-  bool singleFace = false;
-  String message = 'Check framing, light and focus.';
   String? stage;
-  bool get busy => stage != null;
-
-  Future<void> choose() async {
-    setState(
-      () => stage =
-          'Checking the portrait, mapping skin and scanning five overlapping views…',
-    );
-    try {
-      final result = await channel.invokeMapMethod<String, dynamic>('choose');
-      if (!mounted || result == null) return;
+  bool get busy=>stage!=null;
+  Future<void> choose([bool camera=false])async{
+    if(busy)return;
+    setState((){
+      cancelled=false;problem=null;scanning=true;fraction=.05;stage='منتظر عکس توام';
+    });
+    try{
+      final result=await channel.invokeMapMethod<String,dynamic>(camera?'camera':'choose');
+      if(!mounted||cancelled||result==null)return;
+      clear();
       final faces = (result['faces'] as List).cast<double>();
       final quality = (result['quality'] as List).cast<double>();
       final issue = retake(faces, quality);
@@ -199,7 +225,7 @@ class _PhotoPageState extends State<PhotoPage> {
             )
           : null;
       if (map != null && issue == null) {
-        setState(() => stage = 'Measuring color, texture and fine detail…');
+        setState(() {fraction=.72;stage='دارم رنگ و بافت پوستت رو می‌سنجم';});
       }
       final measured = map != null && issue == null
           ? await compute(measureScan, (
@@ -230,21 +256,22 @@ class _PhotoPageState extends State<PhotoPage> {
               ),
             ))
           : <Zone, Reading>{};
-      if (!mounted) return;
+      if (!mounted||cancelled) return;
       if (measured.length >= 3) {
-        setState(() => stage = 'Comparing patterns at two resolutions…');
+        setState(() {fraction=.9;stage='نتیجه‌ات داره آماده می‌شه';});
       }
       final scores = measured.length >= 3
           ? await classify(result['rgb'] as Uint8List)
           : <String, List<double>>{};
-      if (!mounted) return;
-      saved = false;
-      outputs = scores;
-      pattern = null;
-      readings = measured;
-      skin = map;
-      preview = result['preview'] as Uint8List;
-      message = guidance(faces, quality, measured);
+      if(!mounted||cancelled)return;
+      if(measured.isEmpty){
+        problem=photoHelp(issue);
+        return;
+      }
+      readings=measured;
+      skin=map;
+      preview=result['preview'] as Uint8List;
+      var message = guidance(faces, quality, measured);
       if (measured.isNotEmpty) {
         message +=
             ' Source ${result["originalWidth"]} × ${result["originalHeight"]}. Decoded ${result["detailWidth"]} × ${result["detailHeight"]}. Scan 1024 × 1024. Parser ${result["parserSide"]} × ${result["parserSide"]}.';
@@ -298,228 +325,123 @@ class _PhotoPageState extends State<PhotoPage> {
                     workerTimer.elapsedMilliseconds,
               },
             );
-      singleFace = faces.length == 4;
-      selected = null;
-      original = false;
-    } on PlatformException {
-      saved = false;
-      preview = null;
-      report = null;
-      skin = null;
-      readings = {};
-      outputs = {};
-      pattern = null;
-      singleFace = false;
-      message = 'Could not check this photo. Try another image.';
-    } finally {
-      if (mounted) setState(() => stage = null);
+      if(await channel.invokeMethod<bool>('powerSaver')==true){
+        cancel(true);return;
+      }
+      if(!mounted||cancelled)return;
+      setState((){committing=true;stage='آماده شد';fraction=1;});
+      if(care.autoSave)await saveCurrent();
+      tab=0;
+    }on PlatformException catch(e){
+      if(!cancelled)problem=e.code=='power'?powerNote:'عکس باز نشد. یک عکس دیگه انتخاب کن.';
+    }catch(_){if(!cancelled)problem='این بار نشد. یک عکس روشن و واضح امتحان کن.';}
+    finally{
+      if(cancelled||problem!=null)clear();
+      try{await channel.invokeMethod('endScan',preview==null);}on PlatformException catch(_){}
+      if(mounted)setState((){stage=null;scanning=false;committing=false;});
     }
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Dermis'),
-      actions: [
-        TextButton.icon(
-          onPressed: busy ? null : recommendations,
-          icon: const Icon(Icons.auto_awesome_outlined),
-          label: const Text('AI'),
-        ),
-        TextButton.icon(
-          onPressed: busy ? null : history,
-          icon: const Icon(Icons.history),
-          label: const Text('History'),
-        ),
-      ],
-    ),
-    bottomNavigationBar: stage == null
-        ? null
-        : SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const LinearProgressIndicator(),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Semantics(liveRegion: true, child: Text(stage!)),
-                ),
-              ],
-            ),
-          ),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text(
-            'Portrait check',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-          const Text('Private research and evaluation only.'),
-          const SizedBox(height: 20),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: ColoredBox(
-                color: const Color(0xffe1eee9),
-                child: preview == null
-                    ? const Icon(Icons.portrait_outlined, size: 96)
-                    : CustomPaint(
-                        foregroundPainter: skin == null || original
-                            ? null
-                            : SkinOverlay(
-                                skin!,
-                                selected,
-                                pattern == null ? null : matching(pattern!),
-                              ),
-                        child: Image.memory(preview!, fit: BoxFit.contain),
-                      ),
-              ),
-            ),
-          ),
-          if (report != null)
-            FilledButton.tonalIcon(
-              onPressed: busy ? null : (saved ? history : save),
-              icon: Icon(saved ? Icons.check : Icons.bookmark_add_outlined),
-              label: Text(saved ? 'Saved · Open history' : 'Save to history'),
-            ),
-          if (report != null)
-            FilledButton.icon(
-              onPressed: busy
-                  ? null
-                  : () {
-                      final page = ReportPage(report!);
-                      Navigator.of(
-                        context,
-                      ).push(MaterialPageRoute<void>(builder: (_) => page));
-                    },
-              icon: const Icon(Icons.assessment_outlined),
-              label: const Text('View report and save PDF'),
-            ),
-          if (report != null)
-            OutlinedButton.icon(
-              onPressed: busy ? null : recommendations,
-              icon: const Icon(Icons.auto_awesome_outlined),
-              label: const Text('AI recommendations'),
-            ),
-          if (readings.isNotEmpty)
-            FilledButton.tonalIcon(
-              onPressed: busy
-                  ? null
-                  : () {
-                      final viewer = MapViewer(preview!, skin!, readings);
-                      Navigator.of(
-                        context,
-                      ).push(MaterialPageRoute<void>(builder: (_) => viewer));
-                    },
-              icon: const Icon(Icons.layers_outlined),
-              label: const Text('Explore skin maps'),
-            ),
-          if (skin != null) ...[
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Show overlay'),
-              value: !original,
-              onChanged: (value) => setState(() => original = !value),
-            ),
-            if (!original) ...[
-              Wrap(
-                spacing: 8,
-                children: [
-                  ChoiceChip(
-                    label: const Text('All'),
-                    selected: selected == null,
-                    onSelected: (_) => setState(() => selected = null),
-                  ),
-                  for (final zone in Zone.values)
-                    if (skin!.paths.containsKey(zone))
-                      ChoiceChip(
-                        avatar: CircleAvatar(backgroundColor: zone.color),
-                        label: Text(zone.label),
-                        selected: selected == zone,
-                        onSelected: (active) => setState(() {
-                          selected = active ? zone : null;
-                          final detail = readings[zone];
-                          if (active &&
-                              pattern != null &&
-                              detail?.available(pattern!) != true) {
-                            pattern = null;
-                          }
-                        }),
-                      ),
-                ],
-              ),
-              const Text('Estimates only. Left and right follow the photo.'),
-              if (readings.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  'Local patterns',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Region colors'),
-                      selected: pattern == null,
-                      onSelected: (_) => setState(() => pattern = null),
-                    ),
-                    for (final kind in PatternKind.values) patternChip(kind),
-                  ],
-                ),
-                const Text(detailNote),
-                const Text(
-                  'Use a sharp, high-resolution portrait in even light. Counts include eligible regions only. See the report for under-eye comparisons.',
-                ),
-                const Text(
-                  'Combined candidates count each model box once, including matching color groups. Unmatched red and dark groups must pass a size check.',
-                ),
-              ],
-            ],
-          ] else if (singleFace)
-            const Text('Try a clear front-facing photo for the skin map.'),
-          const SizedBox(height: 24),
-          Semantics(
-            liveRegion: true,
-            child: Text(message, style: Theme.of(context).textTheme.titleLarge),
-          ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: busy ? null : choose,
-            icon: const Icon(Icons.photo_outlined),
-            label: Text(busy ? 'Checking…' : 'Choose photo'),
-          ),
-          if (preview != null)
-            TextButton(
-              onPressed: busy
-                  ? null
-                  : () => setState(() {
-                      channel.invokeMethod<void>('forgetPhoto');
-                      saved = false;
-                      preview = null;
-                      report = null;
-                      skin = null;
-                      readings = {};
-                      outputs = {};
-                      pattern = null;
-                      singleFace = false;
-                      message = 'Check framing, light and focus.';
-                    }),
-              child: const Text('Clear photo'),
-            ),
-          if (readings.length >= 3)
-            ClassifierPanel(outputs)
-          else if (readings.isNotEmpty)
-            const Text('Whole-photo results need three usable regions.'),
-          if (skin != null)
-            AppearancePanel(readings, original ? null : selected),
-          const SizedBox(height: 12),
-          const Text(
-            'Photo analysis runs on this device. Optional AI requests send only the data you select and confirm.',
-          ),
-        ],
-      ),
-    ),
-  );
+ void showPage(Widget page)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>page));
+ void edit()=>showPage(ProfileEditor(finish:()=>Navigator.pop(context)));
+ Widget avatar()=>GestureDetector(onTap:edit,child:CircleAvatar(radius:26,backgroundColor:lilac,backgroundImage:care.avatar==null?null:MemoryImage(care.avatar!),child:care.avatar==null?const Icon(CupertinoIcons.person,color:ink):null));
+ Widget home(){
+ final done=care.done[dayKey(DateTime.now())]?.length??0;
+ final progress=care.steps.isEmpty?0.0:done/care.steps.length;
+ return ListView(padding:const EdgeInsets.fromLTRB(20,18,20,124),children:[
+ Rise(Row(children:[Expanded(child:Text('سلام، ${care.name}',style:titleStyle,maxLines:2,overflow:TextOverflow.ellipsis)),IconButton(tooltip:'یادآورها',onPressed:()=>setState(()=>tab=1),icon:Icon(care.reminders.any((e)=>e>=0)?CupertinoIcons.bell_fill:CupertinoIcons.bell)),avatar()])),gap,
+ if(problem!=null)...[panel([Text(problem!,style:sub)],color:lilac),gap],
+ Rise(ClipRRect(borderRadius:BorderRadius.circular(32),child:Stack(alignment:Alignment.bottomCenter,children:[
+ Positioned.fill(child:Image.asset('art/portrait.png',fit:BoxFit.cover,alignment:const Alignment(0,-.45))),
+ const Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0x19000000),Color(0xd7000000)])))),
+ Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ const SizedBox(height:135),
+ const Text('یه شروع قشنگ',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:30)),
+ const Text('رو به نور، بدون فیلتر و با صورت راحت.',style:TextStyle(color:Colors.white,height:1.7)),gap,
+ FilledButton.icon(onPressed:()=>choose(true),icon:const Icon(CupertinoIcons.camera),label:const Text('عکس بگیر')),
+ const SizedBox(height:9),
+ OutlinedButton.icon(onPressed:()=>choose(),icon:const Icon(CupertinoIcons.photo),label:const Text('انتخاب از گالری')),
+ ]))])),delay:110),gap,
+ Rise(panel([Row(children:[SizedBox.square(dimension:84,child:Stack(alignment:Alignment.center,children:[
+ Positioned.fill(child:TweenAnimationBuilder<double>(duration:const Duration(milliseconds:750),tween:Tween(begin:0,end:progress),builder:(_,v,child)=>CircularProgressIndicator(value:v,strokeWidth:9,strokeCap:StrokeCap.round,color:violet,backgroundColor:paper))),
+ Text('${fa((progress*100).round())}٪',style:sub)])),
+ const SizedBox(width:24),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+ const Text('مراقبت امروز',style:sub),Text('${fa(done)} از ${fa(care.steps.length)} قدم انجام شده',style:hint),
+ TextButton.icon(onPressed:()=>setState(()=>tab=1),icon:const Icon(CupertinoIcons.arrow_left,size:18),label:const Text('دیدن برنامه')),
+ ]))])]),delay:210),gap,
+ Rise(panel([const Text('درمیس چطور می‌بینه؟',style:sub),const Text('هوش مصنوعی، عکس رو از پنج قاب نگاه می‌کنه تا جزئیاتی مثل تفاوت رنگ و بافت رو بهتر ببینی. بررسی روی گوشی انجام می‌شه.',style:hint),Align(alignment:Alignment.centerLeft,child:TextButton(onPressed:()=>setState(()=>tab=2),child:const Text('آشنایی با درمیس')))],color:lilac),delay:310)
+ ]);
+ }
+ Widget result(){
+ final r=report!;
+ final usable=readings.length;
+ return ListView(padding:const EdgeInsets.only(bottom:125),children:[
+ ClipRRect(borderRadius:const BorderRadius.vertical(bottom:Radius.circular(36)),child:ColoredBox(color:ink,child:Stack(children:[
+ AspectRatio(aspectRatio:skin!.size.aspectRatio.clamp(.65,1.4),child:CustomPaint(foregroundPainter:original?null:SkinOverlay(skin!,selected,pattern==null?null:matching(pattern!)),child:Image.memory(preview!,fit:BoxFit.contain))),
+ Positioned(top:14,left:14,right:14,child:Row(children:[
+ IconButton.filled(tooltip:'برگشت به خانه',onPressed:(){channel.invokeMethod('forgetPhoto');setState(clear);},icon:const Icon(CupertinoIcons.arrow_right)),
+ const Spacer(),FilledButton.tonalIcon(onPressed:()=>setState(()=>original=!original),icon:const Icon(CupertinoIcons.eye),label:Text(original?'نمایش نقشه':'عکس اصلی'))]))
+ ]))),Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ Text('نگاهی به پوستت',style:titleStyle),Text('از ۵ ناحیه، ${fa(usable)} ناحیه قابل بررسی بود. این تصویر برای شناخت ظاهری پوستته و تشخیص پزشکی نیست.',style:hint),
+ if(r.colorLimited)const Text('نور دو طرف صورت یکسان نیست. برای مقایسه‌ی رنگ دوباره در نور یکدست عکس بگیر.'),
+ if(r.scan['detectorAvailable']!=true)const Text('این بار تشخیص نقاط در دسترس نبود.'),
+ gap,if(!original)...[
+ SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+ ChoiceChip(label:const Text('همه'),selected:selected==null,onSelected:(_)=>setState(()=>selected=null)),
+ for(final zone in readings.keys)Padding(padding:const EdgeInsetsDirectional.only(start:6),child:ChoiceChip(label:Text(zonesFa[zone.index]),avatar:CircleAvatar(backgroundColor:zone.color),selected:selected==zone,onSelected:(on)=>setState((){selected=on?zone:null;pattern=null;}))) ])),gap,
+ panel([const Text('روی عکس چی ببینم؟',style:sub),Wrap(spacing:6,children:[for(final k in [PatternKind.fused,PatternKind.red,PatternKind.pigment,PatternKind.texture])patternChip(k)]),
+ ExpansionTile(tilePadding:EdgeInsets.zero,title:const Text('لایه‌های بیشتر'),children:[Wrap(spacing:6,children:[for(final k in PatternKind.values)if(![PatternKind.fused,PatternKind.red,PatternKind.pigment,PatternKind.texture].contains(k))patternChip(k)])]),
+ const Text('عددها تعداد نشانه‌های روی عکس هستن. ممکنه یک نشونه توی چند لایه دیده بشه.',style:hint)]),gap],
+ FilledButton.icon(onPressed:recommendations,icon:const Icon(CupertinoIcons.wand_stars),label:const Text('راهنمای هوش مصنوعی')),gap,
+ panel([ListTile(leading:const Icon(CupertinoIcons.square_stack_3d_up),title:const Text('نقشه‌ها و مقایسه با عکس'),onTap:()=>showPage(MapViewer(preview!,skin!,readings))),
+ ListTile(leading:const Icon(CupertinoIcons.doc_text),title:const Text('جزئیات بررسی و گزارش PDF'),onTap:()=>showPage(ReportPage(r))),
+ ListTile(leading:Icon(saved?CupertinoIcons.check_mark:CupertinoIcons.bookmark),title:Text(saved?'ذخیره شد • دیدن تاریخچه':'ذخیره‌ی عکس و نتیجه'),onTap:saved?history:()async{setState(()=>stage='در حال ذخیره');await saveCurrent();if(mounted)setState(()=>stage=null);})],pad:6)
+ ]))]);
+ }
+ Widget settings()=>ListView(padding:const EdgeInsets.fromLTRB(20,20,20,130),children:[
+ const Text('فضای من',style:titleStyle),gap,panel([ListTile(leading:avatar(),title:Text(care.name,style:sub),subtitle:const Text('ویرایش اسم و عکس'),onTap:edit),
+ SwitchListTile(title:const Text('ذخیره‌ی خودکار تاریخچه'),subtitle:const Text('عکس و نتیجه روی این گوشی'),value:care.autoSave,onChanged:(v){care.autoSave=v;care.save(context);}),
+ SwitchListTile(title:const Text('اتصال به GapGPT'),subtitle:const Text('با کلید شخصی و تأیید هر ارسال. ممکنه هزینه داشته باشه.'),value:care.api,onChanged:(v){care.api=v;care.save(context);}),
+ ListTile(onTap:recommendations,title:const Text('پروفایل پوستی و پیشنهادها'),trailing:const Icon(CupertinoIcons.chevron_left))],pad:6),gap,
+ panel([const Text('پشت آینه‌ی درمیس',style:sub),gap,const Text('اول مدل تشخیص چهره، جای چشم‌ها و زاویه‌ی صورتت رو پیدا می‌کنه. مدل بعدی که با نمونه‌های برچسب‌خورده آموزش دیده، پوست رو از مو، چشم و لب جدا می‌کنه. بعد یک نمای کامل و چهار نمای نزدیک بررسی می‌شن تا یک نقطه چند بار شمرده نشه.\n\nدرمیس رنگ هر بخش رو با اطراف خودش می‌سنجه. نور، آرایش و کیفیت دوربین می‌تونن نتیجه رو تغییر بدن. این مدل‌ها آزمایشی‌ان و جای نظر پزشک رو نمی‌گیرن.',style:hint)]),gap,
+ panel([const Text('از طرف من، برای تو',style:sub),gap,const Text('درمیس رو ساختم تا نگاه کردن به پوستت، لحظه‌ای برای رسیدگی به خودت باشه. قرار نیست هر روز شبیه دیروز باشی. با خودت مهربون باش.',style:hint),gap,const Text('با مهر، Jelofen',style:sub)],color:lilac)
+ ]);
+ Widget processing()=>Center(child:SingleChildScrollView(padding:const EdgeInsets.all(30),child:Column(children:[
+ const Icon(CupertinoIcons.viewfinder,size:76),gap,Semantics(liveRegion:true,child:Text(stage!,style:sub,textAlign:TextAlign.center)),gap,
+ TweenAnimationBuilder<double>(tween:Tween(begin:0,end:fraction),duration:const Duration(milliseconds:600),builder:(_,v,child)=>LinearProgressIndicator(value:scanning?v:null,minHeight:11,borderRadius:BorderRadius.circular(20),color:violet,backgroundColor:Colors.white)),
+ if(scanning)...[gap,Text('${fa((fraction*100).round())}٪',style:titleStyle),
+ const Text('کمی صبر کن. بررسی روی همین گوشی انجام می‌شه.',style:hint,textAlign:TextAlign.center),gap,
+ if(!committing)TextButton(onPressed:cancelled?null:()=>cancel(),child:const Text('لغو و پاک کردن این بررسی'))]
+ ])));
+ @override Widget build(BuildContext context)=>ListenableBuilder(listenable:care,builder:(_,child){
+ final current=tab==0&&report!=null;
+ return PopScope(canPop:!busy&&tab==0&&!current,onPopInvokedWithResult:(didPop,_){
+ if(didPop||busy)return;
+ if(tab!=0){setState(()=>tab=0);}else{channel.invokeMethod('forgetPhoto');setState(clear);}
+ },child:Scaffold(body:SafeArea(child:busy?processing():Stack(children:[
+ Positioned.fill(child:AnimatedSwitcher(duration:const Duration(milliseconds:340),child:KeyedSubtree(key:ValueKey((tab,current)),child:tab==1?const Routine():tab==2?settings():current?result():home()))),
+ Positioned(bottom:14,left:18,right:18,child:Center(child:Container(constraints:const BoxConstraints(maxWidth:420),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(48),boxShadow:const [BoxShadow(color:Color(0x18000000),blurRadius:32,offset:Offset(0,9))]),padding:const EdgeInsets.all(7),child:Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+ for(final (i,e) in const [(CupertinoIcons.house,'خانه'),(CupertinoIcons.calendar,'تقویم'),(CupertinoIcons.clock,'تاریخچه'),(CupertinoIcons.wand_stars,'راهنما'),(CupertinoIcons.person,'من')].indexed)
+ Flexible(flex:(i==0&&tab==0||i==1&&tab==1||i==4&&tab==2)?2:1,child:Builder(builder:(_){
+ final active=i==0&&tab==0||i==1&&tab==1||i==4&&tab==2;
+ return Tooltip(message:e.$2,child:InkWell(borderRadius:BorderRadius.circular(40),onTap:(){
+ HapticFeedback.selectionClick();
+ if(i==2){history();}else if(i==3){recommendations();}else{setState(()=>tab=i==4?2:i);}
+ },child:AnimatedContainer(duration:const Duration(milliseconds:230),height:50,decoration:BoxDecoration(borderRadius:BorderRadius.circular(40),color:active?ink:Colors.white),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(e.$1,size:22,color:active?Colors.white:ink),if(active)Flexible(child:Text(' ${e.$2}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white)))]))));
+ }))
+ ])))))
+ ]))));
+ });
+}
+
+const powerNote='برای بررسی عکس، اول حالت ذخیره‌ی باتری رو خاموش کن.';
+const zonesFa=['پیشانی','گونه‌ی چپ','گونه‌ی راست','بینی','چانه'];
+const patternNames=['نقاط ترکیبی','نقاط مدل','قرمزی','نقاط تیره','خطوط','بافت','درخشش','منافذ','فرورفتگی','تغییر رنگ','زیر چشم'];
+String photoHelp(String? issue){
+ if(issue==null)return 'عکس واضح‌تری از روبه‌رو، بدون سایه و با چشم‌های باز بگیر.';
+ if(issue.startsWith('No face'))return 'صورت پیدا نشد. یک عکس روشن از روبه‌رو بگیر.';
+ if(issue.contains('one person'))return 'عکسی انتخاب کن که فقط خودت توش باشی.';
+ if(issue.contains('soft'))return 'عکس کمی تاره. دوربین رو ثابت نگه دار و روی صورتت فوکوس کن.';
+ if(issue.contains('dark')||issue.contains('bright'))return 'کنار پنجره و دور از نور مستقیم دوباره امتحان کن.';
+ return 'صورتت رو وسط قاب جا بده، طوری که پیشانی و چانه دیده بشن.';
 }
