@@ -43,7 +43,7 @@ Vazirmatn is bundled with its OFL. [ci/fonts.sh](ci/fonts.sh) fetches Alexandria
 
 ### Network and privacy
 
-Regular builds offer on-device analysis and optional GapGPT guidance through `gapgpt-gemma-26b-a4b` at `https://api.gapgpt.ir/v1/chat/completions`. Open Settings → AI settings from the profile or guide. Entering or replacing a key sends a short connection probe when you tap save. A failed check preserves the previous configuration. A plan requires separate confirmation. Both requests may incur charges. Only the plan request includes measurements, quality, model pattern descriptions and optional answers. The app excludes the image, local name, avatar, archive and precise face coordinates. Remote providers may retain submitted data.
+Regular builds offer on-device analysis and optional GapGPT guidance through `gapgpt/deepseek-v4.1-flash` by default at `https://api.gapgpt.ir/v1/chat/completions`. Open Settings → AI settings from the profile or guide. Choose DeepSeek, Gemma or a custom model ID that supports streaming chat completions and JSON responses. Testing uses the selected model. GapGPT settings also support saving without a probe. A failed check preserves the previous configuration. A plan requires separate confirmation. Both requests may incur charges. Only the plan request includes measurements, quality, model pattern descriptions and optional answers. The app excludes the image, local name, avatar, archive and precise face coordinates. Remote providers may retain submitted data.
 
 Provider choice persists. Each key stays in memory unless you enable encrypted storage for that provider. To change retention without replacing a key, leave the field blank and save. Offline mode disables online requests while preserving stored keys. Deleting the active key switches to offline mode and leaves existing plans, history and reminders intact. Credentials stay out of the plan store, logs and build arguments. Rotate exposed credentials. A cloud vault binding does not provision Android clients.
 
@@ -103,9 +103,9 @@ Dermis uses skin (1) and nose (2), and excludes glasses, brows, eyes, hair,
 lips and other labels. The contours are semantic masks with approximate
 landmark-relative subdivisions. See [scan audit and retest guide](SCAN-AUDIT.md).
 
-GitHub Actions publishes one standalone 7z archive per ABI and another for
-the AAB and build report. Extract the arm64-v8a APK for most phones.
-Each archive uses LZMA2 at level 9 and is checked against the signed files.
+GitHub Actions uploads each signed APK, the AAB and the JSON build report directly.
+The release workflow checks the hashes against the report before publishing.
+Choose the arm64-v8a APK for most phones.
 The Flutter workflow accepts a successful main model export run ID.
 Builds use temporary debug keys, so installing over a previous build may
 fail. Uninstalling erases local history and recommendations.

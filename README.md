@@ -43,10 +43,10 @@ Dermis helps you compare photos over time and follow a morning and evening routi
 
 ### Install
 
-[Download for most Android phones (ARM64)](https://github.com/Jelofen1962/Dermis/releases/latest/download/dermis-release-arm64-v8a.apk.7z) · [All packages and checksums](https://github.com/Jelofen1962/Dermis/releases/latest)
+[Download for most Android phones (ARM64)](https://github.com/Jelofen1962/Dermis/releases/latest/download/dermis-release-arm64-v8a.apk) · [All packages and checksums](https://github.com/Jelofen1962/Dermis/releases/latest)
 
-1. Download the archive for your device. Choose `armeabi-v7a` for 32-bit ARM or `x86_64` for an Intel emulator.
-2. Extract the `.7z` archive and open the APK on Android 9 or newer. The AAB is for distribution tooling.
+1. Download the APK for your device. Choose `armeabi-v7a` for 32-bit ARM or `x86_64` for an Intel emulator.
+2. Open the downloaded APK on Android 9 or newer. The AAB is for distribution tooling.
 3. Create your local profile. A photo and an online AI key are both optional.
 
 > **Before updating** — Evaluation builds use temporary signing keys. Android may reject an update signed with a different key. Uninstalling clears local photos, history and plans. Export any reports you need first. PDFs cannot restore the journal.
@@ -61,7 +61,7 @@ Dermis helps you compare photos over time and follow a morning and evening routi
 
 History auto-save is on by default. Turn it off under **فضای من** to save scans individually. Photo previews, your profile and saved routines stay on the device. Live face coordinates are excluded from history.
 
-For a suggested plan, choose GapGPT in **فضای من ← تنظیمات هوش مصنوعی**. Saving a key tests the connection. Generating a plan requires separate confirmation and sends measurements and optional answers to the provider. Your photo, name and archive stay on the phone. Requests may cost money and the provider may retain submitted data. Encrypted key storage is optional.
+For a suggested plan, choose GapGPT in **فضای من ← تنظیمات هوش مصنوعی**. The default model is `gapgpt/deepseek-v4.1-flash`. Choose Gemma or enter a custom GapGPT chat model ID. Enable **ذخیره‌ی کلید روی این گوشی** to remember the key across restarts. You can test and save together or save without a network request. Generating a plan requires separate confirmation and sends measurements and optional answers to the provider. Your photo, name and archive stay on the phone. Requests may cost money and the provider may retain submitted data. Encrypted key storage is optional.
 
 <a id="fa"></a>
 <div dir="rtl" lang="fa">
@@ -72,11 +72,11 @@ For a suggested plan, choose GapGPT in **فضای من ← تنظیمات هوش
 
 <h3>نصب برنامه</h3>
 
-<p><a href="https://github.com/Jelofen1962/Dermis/releases/latest/download/dermis-release-arm64-v8a.apk.7z">دانلود برای بیشتر گوشی‌های اندرویدی</a> · <a href="https://github.com/Jelofen1962/Dermis/releases/latest">همه‌ی نسخه‌ها و فایل‌های بررسی صحت دانلود</a></p>
+<p><a href="https://github.com/Jelofen1962/Dermis/releases/latest/download/dermis-release-arm64-v8a.apk">دانلود برای بیشتر گوشی‌های اندرویدی</a> · <a href="https://github.com/Jelofen1962/Dermis/releases/latest">همه‌ی نسخه‌ها و فایل‌های بررسی صحت دانلود</a></p>
 
 <ol>
 <li>برای بیشتر گوشی‌ها نسخه‌ی <bdi>ARM64</bdi> مناسب است. برای گوشی‌های ۳۲ بیتی نسخه‌ی <bdi>armeabi-v7a</bdi> را انتخاب کنید.</li>
-<li>فایل <bdi>‎.7z</bdi> را از حالت فشرده خارج کنید و فایل <bdi>APK</bdi> را روی اندروید ۹ یا بالاتر باز کنید.</li>
+<li>فایل دانلودشده‌ی <bdi>APK</bdi> را روی اندروید ۹ یا بالاتر باز کنید.</li>
 <li>نام خود را وارد کنید. افزودن عکس پروفایل و فعال‌سازی هوش مصنوعی آنلاین اختیاری است.</li>
 </ol>
 
@@ -94,16 +94,16 @@ For a suggested plan, choose GapGPT in **فضای من ← تنظیمات هوش
 
 <p>ذخیره‌ی خودکار تاریخچه به‌صورت پیش‌فرض روشن است. اگر ترجیح می‌دهید هر بار خودتان درباره‌ی ذخیره تصمیم بگیرید، این گزینه را در «فضای من» خاموش کنید. عکس‌ها، پروفایل و برنامه‌های مراقبتی روی گوشی می‌مانند. مختصات نقاط چهره در تاریخچه ذخیره نمی‌شود.</p>
 
-<p>برای دریافت پیشنهاد، در «فضای من» وارد «تنظیمات هوش مصنوعی» شوید و گپ‌جی‌پی‌تی را انتخاب کنید. هنگام ثبت کلید، اتصال آزمایش می‌شود. برای ساخت برنامه، تنها پس از تأیید شما اندازه‌گیری‌ها و پاسخ‌های اختیاری ارسال می‌شوند. عکس، نام و تاریخچه ارسال نمی‌شوند. ممکن است سرویس هزینه دریافت کند یا اطلاعات ارسالی را نگه دارد. ذخیره‌ی رمزگذاری‌شده‌ی کلید اختیاری است.</p>
+<p>برای دریافت پیشنهاد، در «فضای من» وارد «تنظیمات هوش مصنوعی» شوید و گپ‌جی‌پی‌تی را انتخاب کنید. مدل پیش‌فرض <bdi>gapgpt/deepseek-v4.1-flash</bdi> است. می‌توانید مدل دیگری انتخاب کنید یا شناسه‌ی آن را بنویسید. برای نگهداری کلید پس از بستن برنامه، «ذخیره‌ی کلید روی این گوشی» را روشن کنید. امکان ذخیره با یا بدون آزمایش اتصال وجود دارد. برای ساخت برنامه، تنها پس از تأیید شما اندازه‌گیری‌ها و پاسخ‌های اختیاری ارسال می‌شوند. عکس، نام و تاریخچه ارسال نمی‌شوند. ممکن است سرویس هزینه دریافت کند یا اطلاعات ارسالی را نگه دارد. ذخیره‌ی رمزگذاری‌شده‌ی کلید اختیاری است.</p>
 
 </div>
 
 ## Releases
 
-[Publish Android release](https://github.com/Jelofen1962/Dermis/actions/workflows/release.yml) publishes each new standard version from a successful Flutter build on `main`. To publish an existing build, select **Run workflow** on `main` and paste the **Flutter build** run ID, for example `50915806074`. The four original archives must still be available. The workflow attaches them and `SHA256SUMS` to the version tag at the build commit. Existing releases are left intact. No model export or rebuild is required.
+[Publish Android release](https://github.com/Jelofen1962/Dermis/actions/workflows/release.yml) publishes each new standard version from a successful Flutter build on `main`. To publish an existing build, select **Run workflow** on `main` and paste the **Flutter build** run ID. The three APKs, AAB and build report must still be available. The workflow attaches them and `SHA256SUMS` to the version tag at the build commit. Existing releases are left intact. No model export or rebuild is required.
 
 <div dir="rtl" lang="fa">
-<p>برای انتشار خروجی موجود، در بخش <bdi>Actions</bdi> گردش کار <bdi>Publish Android release</bdi> را روی شاخه‌ی <bdi>main</bdi> اجرا کنید و شناسه‌ی اجرای موفق <bdi>Flutter build</bdi> را وارد کنید. چهار فایل اصلی باید هنوز در دسترس باشند. نیازی به ساخت دوباره‌ی برنامه نیست.</p>
+<p>برای انتشار خروجی موجود، در بخش <bdi>Actions</bdi> گردش کار <bdi>Publish Android release</bdi> را روی شاخه‌ی <bdi>main</bdi> اجرا کنید و شناسه‌ی اجرای موفق <bdi>Flutter build</bdi> را وارد کنید. سه فایل نصب، بسته‌ی اندروید و گزارش ساخت باید هنوز در دسترس باشند. نیازی به ساخت دوباره‌ی برنامه نیست.</p>
 </div>
 
 [Technical guide](TECHNICAL.md) · [Design and motion](style.md) · [Scan evaluation](SCAN-AUDIT.md) · [Report an issue](https://github.com/Jelofen1962/Dermis/issues)

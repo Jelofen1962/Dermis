@@ -40,15 +40,17 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ env.RUN_ID }}
-          pattern: dermis-release*.7z
+          pattern: 'dermis-release*'
           merge-multiple: true
           skip-decompress: true
       - name: Publish the original packages at their build commit
         run: |
-          packages=(dermis-release-{arm64-v8a,armeabi-v7a,x86_64}.apk.7z dermis-release.aab.7z)
+          packages=(dermis-release-{arm64-v8a,armeabi-v7a,x86_64}.apk dermis-release.aab)
           sha256sum "${packages[@]}" > SHA256SUMS
-          commit=$(7z x -so dermis-release.aab.7z build-report.json |
-            jq -er 'select(.developer_mode == false) | .commit')
+          report=dermis-release-report.json
+          commit=$(jq -er 'select(.developer_mode == false) | .commit' "$report")
+          jq -r '.packages[] | "\(.sha256)  \(.file)"' "$report" | sort > expected
+          sort SHA256SUMS | diff - expected
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
           version=$(gh api -H 'Accept: application/vnd.github.raw+json' \
             "repos/$GH_REPO/contents/pubspec.yaml?ref=$commit" |
@@ -59,14 +61,14 @@ jobs:
             echo "Release $tag already exists. Leaving its packages unchanged."
             exit 0
           fi
-          gh release create "$tag" "${packages[@]}" SHA256SUMS \
+          gh release create "$tag" "${packages[@]}" "$report" SHA256SUMS \
             --target "$commit" --title "Dermis $version · درمیس" --notes-file - <<EOF
           Android 9+ · Persian · فارسی
 
-          **Most phones** — Download **dermis-release-arm64-v8a.apk.7z**, extract the archive and open the APK.
+          **Most phones** — Download **dermis-release-arm64-v8a.apk** and open it on Android 9 or newer.
           This evaluation build uses a temporary signing key. Uninstalling removes private history.
 
-          **برای بیشتر گوشی‌ها** فایل **dermis-release-arm64-v8a.apk.7z** را از حالت فشرده خارج کنید و فایل نصب را باز کنید.
+          **برای بیشتر گوشی‌ها** فایل **dermis-release-arm64-v8a.apk** را دانلود و روی گوشی باز کنید.
           این نسخه با کلید موقت امضا شده است. حذف برنامه تاریخچه‌ی شما را پاک می‌کند.
 
           [Build and verification](https://github.com/$GH_REPO/actions/runs/$RUN_ID) · [Guide / راهنما](https://github.com/$GH_REPO#readme)

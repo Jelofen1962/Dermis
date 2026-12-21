@@ -95,6 +95,29 @@ void main() {
     });
     await GuideApi(client).testConnection('synthetic');
   });
+  testWidgets('GapGPT can save an encrypted key and model without a request',(tester)async{
+    tester.view.devicePixelRatio=1;
+    tester.view.physicalSize=const Size(390,1500);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home:Builder(builder:(context)=>TextButton(
+      onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AiSettings())),
+      child:const Text('Open')))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gemma'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey(AssistantMode.gap)),'example-token');
+    await tester.tap(find.text('ذخیره‌ی کلید روی این گوشی'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ذخیره بدون آزمایش اتصال'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AiSettings),findsNothing);
+    final restored=AiPreferences();
+    await restored.restore();
+    expect(restored.model,gemmaModel);
+    expect(restored.keyFor(AssistantMode.gap),'example-token');
+  });
+
   testWidgets('switching providers discards a pending edit', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 740);

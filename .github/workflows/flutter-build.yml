@@ -126,29 +126,26 @@ jobs:
             done
           done
           bash ci/verify-packages.sh dermis-release-*.apk
-          for apk in dermis-release-*.apk; do
-            bash ci/package.sh "$apk.7z" "$apk"
-          done
       - uses: actions/upload-artifact@v7
         with:
           archive: false
           if-no-files-found: error
-          path: dermis-release-arm64-v8a.apk.7z
+          path: dermis-release-arm64-v8a.apk
       - uses: actions/upload-artifact@v7
         with:
           archive: false
           if-no-files-found: error
-          path: dermis-release-armeabi-v7a.apk.7z
+          path: dermis-release-armeabi-v7a.apk
       - uses: actions/upload-artifact@v7
         with:
           archive: false
           if-no-files-found: error
-          path: dermis-release-x86_64.apk.7z
+          path: dermis-release-x86_64.apk
       - name: Build app bundle with clean intermediates
         shell: bash
         run: |
           # Verified APKs are already published. Free runner space for the AAB.
-          rm dermis-release-{arm64-v8a,armeabi-v7a,x86_64}.apk dermis-release-*.apk.7z
+          rm dermis-release-{arm64-v8a,armeabi-v7a,x86_64}.apk
           (cd android && bash gradlew --stop)
           flutter clean
           flutter pub get
@@ -165,13 +162,17 @@ jobs:
             '{commit:$commit,export_run:$run,model:$model[0],
               packages:[inputs | split(" ") | {file:.[0],bytes:(.[1]|tonumber),sha256:.[2]}],
               signing:"Android debug key, release mode",developer_mode:(env.DERMIS_DEV=="true"),device_tested:false,flutter:"3.32.8",
-              formatting:"passed",analysis:"passed",flutter_tests:"passed"}' < packages.txt > build-report.json
-          bash ci/package.sh dermis-release.aab.7z dermis-release.aab build-report.json
+              formatting:"passed",analysis:"passed",flutter_tests:"passed"}' < packages.txt > dermis-release-report.json
       - uses: actions/upload-artifact@v7
         with:
           archive: false
           if-no-files-found: error
-          path: dermis-release.aab.7z
+          path: dermis-release-report.json
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          if-no-files-found: error
+          path: dermis-release.aab
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
