@@ -266,9 +266,9 @@ void drawProduct(Canvas canvas,Offset center,String kind,double em,{double angle
   canvas.drawRRect(r.shift(const Offset(0,.12)),Paint()..color=const Color(0x222d1b3c)..maskFilter=const MaskFilter.blur(BlurStyle.normal,.09));
   canvas.drawRRect(r,Paint()..shader=gradient.createShader(rect));
  }
- shape(Rect.fromLTWH(0,0,w,h),sun?.1:.45,sun?.4:.3,LinearGradient(colors:[shade,tint,Colors.white,tint,shade],stops:const [0,.13,.27,.52,.98]));
- final inset=jar?0.0:sun?.1:.18;
- final cap=jar?.62:sun?.6:serum?1.2:.96;
+ shape(Rect.fromLTWH(0,0,w,h),sun? 0.1:.45,sun? 0.4:.3,LinearGradient(colors:[shade,tint,Colors.white,tint,shade],stops:const [0,.13,.27,.52,.98]));
+ final inset=jar?0.0:sun? 0.1:.18;
+ final cap=jar? 0.62:sun? 0.6:serum?1.2:.96;
  shape(Rect.fromLTWH(w*inset,sun?h*.92:h*.04-cap,w*(1-2*inset),cap),serum?1:.16,.08,const LinearGradient(colors:[Color(0xff2c2633),Color(0xff726879),Color(0xff393240),Color(0xff241e2b)],stops:[0,.3,.72,1]));
  if(!jar)canvas.drawCircle(Offset(w*.5,h*.28+w*.08),w*.08,Paint()..color=const Color(0xff65566d));
  for(int i=0;i<2;i++)canvas.drawRect(Rect.fromLTWH(w*.25,h*.52+i*.28,w*.5,.15),Paint()..color=Color(i==0?0xff574963:0x8065566d));

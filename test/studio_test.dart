@@ -114,6 +114,7 @@ void main() {
       pending.complete();
       await tester.pumpAndSettle();
       expect(methods, ['camera', 'cancelScan', 'endScan']);
+      await tester.ensureVisible(find.text('انتخاب از گالری'));
       await tester.tap(find.text('انتخاب از گالری'));
       await tester.pumpAndSettle();
       expect(find.text(powerNote), findsOneWidget);

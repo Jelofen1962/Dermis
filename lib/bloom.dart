@@ -54,7 +54,7 @@ class _PressState extends State<Press>{
   button:true,selected:widget.selected,enabled:widget.onTap!=null,label:widget.label,
   child:InkWell(onTap:widget.onTap,onHighlightChanged:(v){if(mounted)setState(()=>down=v);},
     borderRadius:BorderRadius.circular(30),highlightColor:Colors.transparent,splashFactory:NoSplash.splashFactory,
-    child:AnimatedScale(scale:down?.95:1,duration:motion(context,150),curve:Curves.easeOut,
+    child:AnimatedScale(scale:down? 0.95:1,duration:motion(context,150),curve:Curves.easeOut,
       child:ConstrainedBox(constraints:const BoxConstraints(minWidth:44,minHeight:44),child:widget.child))),
  );
 }
@@ -111,7 +111,7 @@ class Stage extends StatelessWidget{
   Positioned.fill(child:RepaintBoundary(child:CustomPaint(painter:ProductStage(mini)))),
   Container(width:double.infinity,constraints:BoxConstraints(minHeight:mini?(tight?86:120):(tight?208:240)),
    padding:EdgeInsets.symmetric(horizontal:mini&&tight?16:20,vertical:mini?10:24),
-   child:FractionallySizedBox(alignment:AlignmentDirectional.centerStart,widthFactor:mini?.52:.5,child:child))
+   child:FractionallySizedBox(alignment:AlignmentDirectional.centerStart,widthFactor:mini? 0.52:.5,child:child))
  ])));
  }
 }
