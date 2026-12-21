@@ -222,11 +222,37 @@ nav [aria-current]{padding-inline:18px}
   header{justify-content:center;margin-block-end:10px}
 }
 @media(max-width:460px){
-  body{padding:max(4px,env(safe-area-inset-top)) 0 0}
+  body{padding:max(4px,env(safe-area-inset-top)) 0 env(safe-area-inset-bottom);display:flex;flex-direction:column;block-size:100dvh}
+  main{inline-size:100%;min-block-size:0;flex:1}
   .styles button{padding-inline:12px}
-  .screen{block-size:calc(100dvh - 66px - env(safe-area-inset-top));inline-size:100%;border-end-start-radius:0;border-end-end-radius:0;border-start-start-radius:28px;border-start-end-radius:28px}
-  nav{inset-block-end:max(12px,env(safe-area-inset-bottom))}
-  footer{padding:10px}
+  .screen{block-size:100%;inline-size:100%;border-radius:28px}
+  .screen section{block-size:calc(100% - 74px);scroll-padding-block:12px}
+  .view0 section,.view1 section,[data-style=journal] .view0 section,[data-style=journal] .view2 section{padding-block-end:12px}
+  .sheet{padding-block-end:12px}
+  [data-style=bloom] .sheet{margin-block-end:12px}
+  nav{inset-block-end:10px}
+  footer{padding:4px;font-size:11px}
+}
+@media(max-width:460px) and (max-height:840px){
+  .view1 section{padding-block-start:14px}
+  .view1 .top{margin-block-end:8px}
+  .week,[data-style=journal] .week{margin-block:8px}
+  .week button{padding-block:4px}
+  .tabs{margin-block:10px}
+  .summary,[data-style=journal] .summary,[data-style=bloom] .summary{padding:10px 16px}
+  [data-style=bloom] .summary .products{transform:scale(.42)}
+  .summary .ring{inline-size:65px}
+  .step,[data-style=journal] .step,[data-style=bloom] .step{padding-block:8px;min-block-size:74px;margin-block-end:6px}
+  .top{margin-block-end:14px}
+  .progress{padding-block:16px}
+  .portrait{block-size:140px}
+  [data-style=journal] .portrait{min-block-size:245px}
+  .stage{min-block-size:208px;padding-block:32px}
+  .split{margin-block-start:8px}
+  .pair{margin-block-start:14px}
+  .pair>*{block-size:144px}
+  [data-style=journal] .photo{margin-block-start:58px}
+  [data-style=journal] .view2 section{padding-block-start:10px}
 }
 @media(max-width:364px){
   .week{margin-inline:-10px}

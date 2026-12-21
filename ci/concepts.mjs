@@ -41,6 +41,9 @@ try {
       await page.click('.strip [data-tick="2"]');
       await page.click('nav [data-page="1"]');
       await page.click('[data-period="0"]');
+      const lastStep=await page.locator('.step').last().boundingBox();
+      const nav=await page.locator('nav').boundingBox();
+      if(lastStep.y+lastStep.height>nav.y) errors.push({style,width,lastStep,nav});
       if(width===320)await page.screenshot({path:path+'-compact.jpg',quality:92});
       assert.equal(await page.getAttribute('[data-tick="2"]','aria-pressed'),'true');
       await check();
