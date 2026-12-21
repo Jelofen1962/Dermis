@@ -99,7 +99,7 @@ class GuideApi {
       return;
     }
     if ((j['candidates'][0]['content']['parts'] as List).every(
-      (p) => p['text']?.toString().trim().isEmpty != false,
+      (p) => p['thought']==true || p['text'] is! String || (p['text'] as String).trim().isEmpty,
     ))
       throw const FormatException();
   }

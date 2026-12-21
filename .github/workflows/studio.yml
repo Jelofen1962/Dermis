@@ -23,15 +23,13 @@ jobs:
           run-id: 50814278796
           name: model-validation
           path: assets
+      - run: flutter pub get
       - run: |
-          mkdir -p assets
-          flutter pub get
-          dart format lib test 2>err || { head -c 3000 err | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
-          git diff -- lib test | gzip -9 | base64 -w0 | fold -w 3900 > parts
-          sed -n '1,9p' parts | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::FORMATTED $chunk"; done
-      - run: |
-          sed -n '10,$p' parts | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::FORMATTED $chunk"; done
-      - if: always()
-        run: |
-          flutter analyze > out 2>&1 || { head -c 4000 out | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
-          flutter test --reporter expanded > out 2>&1 || { grep '\[E\]' out | head -6 | while IFS= read -r line; do echo "::error::$line"; done; grep -A10 -E 'EXCEPTION|Expected:|\[E\]|Error:' out | head -c 10000 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+          dart format lib test
+          git diff -- lib test > format.patch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dart-format
+          path: format.patch
+      - run: flutter analyze
+      - run: flutter test --reporter expanded

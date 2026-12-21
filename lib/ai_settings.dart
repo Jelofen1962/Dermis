@@ -35,8 +35,7 @@ class AiPreferences extends ChangeNotifier {
   Future<void> restore() async{
     try{
       final raw=await _vault.read(key:_slot);
-      if(raw==null)return;
-      final data=jsonDecode(raw) as Map<String,dynamic>;
+      final data=raw==null?{'provider':AssistantMode.gap.name}:jsonDecode(raw) as Map<String,dynamic>;
       final mode=AssistantMode.available.where((e)=>e.name==data['provider']).firstOrNull;
       final keys=<AssistantMode,String>{};
       for(final p in AssistantMode.available){
@@ -48,6 +47,8 @@ class AiPreferences extends ChangeNotifier {
       _saved..clear()..addAll(keys.keys);
       unreadable=false;
     } catch(_){
+      _keys.clear();
+      _saved.clear();
       _mode=AssistantMode.offline;
       unreadable=true;
     }
@@ -70,7 +71,9 @@ class AiPreferences extends ChangeNotifier {
         saved.remove(mode);
       }
     }
-    final next=key==null&&mode!=AssistantMode.offline?_mode:mode;
+    final next=key==null&&mode!=AssistantMode.offline
+        ? (mode==_mode?AssistantMode.offline:_mode)
+        :mode;
     await _vault.write(key:_slot,value:jsonEncode({
       'provider':next.name,for(final p in saved)p.name:keys[p]
     }));
@@ -138,7 +141,7 @@ class _AiSettingsState extends State<AiSettings>{
     FocusManager.instance.primaryFocus?.unfocus();
     bool checking=key!=null && (typed.isNotEmpty || choice==AssistantMode.gemini);
     try{
-      if(checking && key!=null){
+      if(checking){
         final client=http.Client();
         try{
           await GuideApi(client,gemini:choice==AssistantMode.gemini).testConnection(key).timeout(const Duration(seconds:40));
@@ -175,7 +178,7 @@ class _AiSettingsState extends State<AiSettings>{
             selected:choice==mode,
             leading:Icon(mode==choice?CupertinoIcons.check_mark_circled_solid:CupertinoIcons.circle,color:mode==choice?ink:quiet),
             title:Text(mode.title,style:sub),
-            subtitle:Text(mode.subtitle,style:hint,textDirection:mode==AssistantMode.offline?TextDirection.rtl:TextDirection.ltr,textAlign:mode==AssistantMode.offline?TextAlign.start:TextAlign.end),
+            subtitle:Text(mode.subtitle,style:hint,textDirection:mode==AssistantMode.offline?TextDirection.rtl:TextDirection.ltr,textAlign:mode==AssistantMode.offline?TextAlign.start:TextAlign.end,softWrap:true),
           ),
       ],pad:8),
       gap,
@@ -183,7 +186,7 @@ class _AiSettingsState extends State<AiSettings>{
         Text(existing==null?'کلید دسترسی':'تغییر کلید دسترسی',style:sub),
         if(existing!=null)const Text('برای نگه داشتن کلید قبلی این قسمت رو خالی بذار.',style:hint),
         gap,
-        TextField(key:ValueKey(choice),controller:input,enabled:!busy,obscureText:true,enableSuggestions:false,autocorrect:false,autofillHints:null,
+        TextField(key:ValueKey(choice),controller:input,enabled:!busy,obscureText:true,enableSuggestions:false,autocorrect:false,enableIMEPersonalizedLearning:false,autofillHints:null,
           keyboardType:TextInputType.visiblePassword,textDirection:TextDirection.ltr,
           decoration:InputDecoration(labelText:existing==null?'کلید شخصی':'کلید جدید',prefixIcon:const Icon(CupertinoIcons.lock)),
           onChanged:(_)=>setState(()=>error=null)),
