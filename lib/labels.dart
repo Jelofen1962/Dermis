@@ -1,3 +1,4 @@
+import 'care.dart' show fa;
 // Keep archived keys and machine-readable exports stable across UI languages.
 const _terms = {
   'Whole photo': 'کل عکس',
@@ -118,5 +119,5 @@ String labelFa(String text) {
   for (final item in _terms.entries) {
     value = value.replaceAll(item.key, item.value);
   }
-  return value;
+  return fa(value);
 }

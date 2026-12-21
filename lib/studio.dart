@@ -1,5 +1,10 @@
 part of 'main.dart';
 
+TextTheme studioText(){
+ TextStyle at(double size,double weight)=>TextStyle(fontFamily:'Vazirmatn',fontVariations:[ui.FontVariation('wght',weight)],letterSpacing:0,fontSize:size,height:size<=16?1.7:1.4,color:ink);
+ return TextTheme(displayLarge:at(38,800),displayMedium:at(34,800),displaySmall:at(30,800),headlineLarge:at(27,760),headlineMedium:at(24,740),headlineSmall:at(22,710),titleLarge:at(20,720),titleMedium:at(16,690),titleSmall:at(14,650),bodyLarge:at(16,450),bodyMedium:at(14,440),bodySmall:at(12,430),labelLarge:at(15,650),labelMedium:at(13,620),labelSmall:at(12,560));
+}
+
 ThemeData studioTheme() {
   final scheme = ColorScheme.fromSeed(seedColor: violet).copyWith(
     primary: ink,
@@ -15,18 +20,19 @@ ThemeData studioTheme() {
     useMaterial3: true,
     colorScheme: scheme,
     fontFamily: 'Vazirmatn',
-    scaffoldBackgroundColor: paper,
+    scaffoldBackgroundColor: Colors.transparent,
+ textTheme:studioText(),
     dividerColor: Colors.transparent,
     dividerTheme: const DividerThemeData(color: Colors.transparent),
     appBarTheme: const AppBarTheme(
-      backgroundColor: paper,
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       centerTitle: true,
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      color:card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
     ),
     chipTheme: const ChipThemeData(
       side: BorderSide.none,
@@ -48,7 +54,7 @@ ThemeData studioTheme() {
         minimumSize: const Size(64, 52),
         textStyle: const TextStyle(
           fontFamily: 'Vazirmatn',
-          fontWeight: FontWeight.w700,
+          fontVariations:[ui.FontVariation('wght',700)],
           fontSize: 16,
         ),
       ),
@@ -77,12 +83,12 @@ class Rise extends StatelessWidget {
   final int delay;
   const Rise(this.child, {this.delay = 0, super.key});
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)?child:TweenAnimationBuilder<double>(
     tween: Tween(begin: 0, end: 1),
-    duration: Duration(milliseconds: delay + 480),
+    duration: Duration(milliseconds: delay + 260),
     builder: (_, v, c) {
       final t = Curves.easeOut.transform(
-        ((v * (delay + 480) - delay) / 480).clamp(0.0, 1.0),
+        ((v * (delay + 260) - delay) / 260).clamp(0.0, 1.0),
       );
       return Opacity(
         opacity: t,
@@ -135,7 +141,7 @@ class _WelcomeState extends State<Welcome> {
       0 => Center(
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 12, end: 0),
-          duration: const Duration(milliseconds: 1650),
+          duration: motion(context,300),
           curve: Curves.easeOutCubic,
           builder: (_, blur, c) => ImageFiltered(
             imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
@@ -208,7 +214,7 @@ class _WelcomeState extends State<Welcome> {
     };
     return Scaffold(
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 650),
+        duration: motion(context,290),
         transitionBuilder: (child, a) => FadeTransition(
           opacity: a,
           child: SlideTransition(
@@ -338,7 +344,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
 }
 
 class Routine extends StatefulWidget {
-  const Routine({super.key});
+  final int? initial;
+const Routine({super.key,this.initial});
   @override
   State<Routine> createState() => _RoutineState();
 }
@@ -346,7 +353,7 @@ class Routine extends StatefulWidget {
 class _RoutineState extends State<Routine> {
   final care = Care.shared;
   DateTime day = DateUtils.dateOnly(DateTime.now());
-  int period = DateTime.now().hour >= 17 ? 1 : 0;
+  late int period =widget.initial??(DateTime.now().hour >= 17 ? 1 : 0);
   Future<void> reminder(bool on) async {
     final p = period;
     final value = List.of(care.reminders);
@@ -377,7 +384,7 @@ class _RoutineState extends State<Routine> {
 
   @override
   Widget build(BuildContext context) {
-    final rows = care.steps.indexed
+    final rows = care.onDay(dayKey(day)).indexed
         .where((e) => e.$2.period == period)
         .toList();
     final key = dayKey(day);
@@ -387,7 +394,7 @@ class _RoutineState extends State<Routine> {
     final start = day.subtract(Duration(days: (day.weekday + 1) % 7));
     final future = day.isAfter(DateTime.now());
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 130),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 130),
       children: [
         Row(
           children: [
@@ -419,7 +426,7 @@ class _RoutineState extends State<Routine> {
                     return GestureDetector(
                       onTap: () => setState(() => day = d),
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
+                        duration: motion(context),
                         margin: const EdgeInsets.all(2),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
@@ -449,7 +456,7 @@ class _RoutineState extends State<Routine> {
                 Expanded(
                   child: TextButton.icon(
                     style: TextButton.styleFrom(
-                      backgroundColor: period == i ? lilac : Colors.white,
+                      backgroundColor: period == i ? (i==0?sand:lilac) : Colors.white,
                     ),
                     onPressed: () => setState(() => period = i),
                     icon: Icon(
@@ -499,8 +506,9 @@ class _RoutineState extends State<Routine> {
                         HapticFeedback.selectionClick();
                         care.save(context);
                       },
-                title: Text(s.product, style: sub),
-                subtitle: Text(s.detail, style: hint),
+                title: Text(fa(s.product), style: sub),
+ trailing:Bottle(s.kind),
+ subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(clock(s.minute>=0?s.minute:(period==0?480:1260)+rows.indexWhere((r)=>r.$1==index)*2)),Text(fa(s.detail),style:hint)]),
               ),
             ], pad: 13),
           ),
@@ -519,7 +527,7 @@ class _RoutineState extends State<Routine> {
               onPressed: () => reminder(true),
               child: const Text('تغییر ساعت'),
             ),
-        ], color: lilac),
+        ], color: card),
       ],
     );
   }

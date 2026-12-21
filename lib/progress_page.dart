@@ -1,3 +1,4 @@
+import 'care.dart' show fa;
 import 'labels.dart';
 import 'dart:io';
 import 'dart:math' as math;
@@ -119,11 +120,11 @@ class _ProgressPageState extends State<ProgressPage> {
                   Text(
                     available.length < 2
                         ? 'دو بررسی لازمه'
-                        : changeText(available.first, available.last),
+                        : fa(changeText(available.first, available.last)),
                     style: text.headlineMedium,
                   ),
                   Text(
-                    '${available.length} از ${entries.length} بررسی • از قدیم به جدید',
+                    fa('${available.length} از ${entries.length} بررسی • از قدیم به جدید'),
                   ),
                   const SizedBox(height: 12),
                   const Text(
@@ -148,8 +149,8 @@ class _ProgressPageState extends State<ProgressPage> {
                   Wrap(
                     spacing: 12,
                     children: [
-                      Text(analysis.date),
-                      Text(valueText(value), style: text.titleMedium),
+                      Text(fa(analysis.date)),
+                      Text(fa(valueText(value)), style: text.titleMedium),
                     ],
                   ),
                   if (quality != null)
@@ -279,7 +280,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                           ),
                         if (entry.name.isNotEmpty)
                           Text(entry.name, style: text.titleSmall),
-                        Text(entry.analysis!.date),
+                        Text(fa(entry.analysis!.date)),
                       ],
                     ),
                   ),
@@ -301,7 +302,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
             if (pair)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
-                child: Text('تغییر یعنی مقدار جدید منهای مقدار قبلی.'),
+                child: Text(fa('تغییر یعنی مقدار جدید منهای مقدار قبلی.')),
               ),
             for (final metric in metrics)
               measurement(metric, [
@@ -342,11 +343,11 @@ class _AnalysisPageState extends State<AnalysisPage> {
               spacing: 14,
               children: [
                 if (pair) ...[
-                  Text('قبل ${valueText(values.first)}'),
-                  Text('بعد ${valueText(values.last)}'),
-                  Text('تغییر ${changeText(values.first, values.last)}'),
+                  Text(fa('قبل ${valueText(values.first)}')),
+                  Text(fa('بعد ${valueText(values.last)}')),
+                  Text(fa('تغییر ${changeText(values.first, values.last)}')),
                 ] else
-                  Text(valueText(values.single)),
+                  Text(fa(valueText(values.single))),
               ],
             ),
           ],

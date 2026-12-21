@@ -1,3 +1,5 @@
+import 'dart:ui' show FontVariation;
+import 'advice.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -5,20 +7,12 @@ import 'package:flutter/services.dart';
 import 'history.dart';
 
 const bridge = MethodChannel('dermis/photo');
-const lilac = Color(0xffe7dcfc);
-const violet = Color(0xffbda2ec);
-const paper = Color(0xfff4f2f8);
-const ink = Color(0xff141217);
-const quiet = Color(0xff625f6b);
-const gap = SizedBox(height: 16);
-const titleStyle = TextStyle(
-  fontSize: 29,
-  fontWeight: FontWeight.w900,
-  height: 1.4,
-);
-const sub = TextStyle(fontSize: 18, fontWeight: FontWeight.w800);
-const hint = TextStyle(color: quiet, height: 1.8);
-String fa(Object n) => n.toString().replaceAllMapped(
+const lilac=Color(0xffe6dbf4),violet=Color(0xffcdb9e8),paper=Color(0xffeeecef),card=Color(0xfff7f6f8),sand=Color(0xfff3e9d8),ink=Color(0xff0e0d10),quiet=Color(0xff615c68);
+const gap=SizedBox(height:16);
+const titleStyle=TextStyle(fontFamily:'Alexandria',fontSize:24,height:1.5,fontVariations:[FontVariation('wght',720)]);
+const sub=TextStyle(fontSize:16,height:1.55,fontVariations:[FontVariation('wght',730)]);
+const hint=TextStyle(fontSize:14,color:quiet,height:1.7,fontVariations:[FontVariation('wght',440)]);
+String fa(Object n) => n.toString().replaceAll('%','٪').replaceAll('ي','ی').replaceAll('ك','ک').replaceAllMapped(
   RegExp('[0-9]'),
   (m) => '۰۱۲۳۴۵۶۷۸۹'[int.parse(m[0]!)],
 );
@@ -30,13 +24,13 @@ const times = ['صبح', 'شب'];
 
 Widget panel(
   List<Widget> children, {
-  Color color = Colors.white,
-  double pad = 18,
+  Color color = card,
+  double pad = 16,
 }) => Container(
   padding: EdgeInsets.all(pad),
   decoration: BoxDecoration(
     color: color,
-    borderRadius: BorderRadius.circular(26),
+    borderRadius: BorderRadius.circular(22),
   ),
   child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -44,57 +38,54 @@ Widget panel(
   ),
 );
 
-class StepItem {
-  final String product, detail;
-  final int period;
-  const StepItem(this.period, this.product, this.detail);
-  List<dynamic> toJson() => [period, product, detail];
-  factory StepItem.read(List row) => StepItem(row[0], row[1], row[2]);
-}
-
-// Keep free text visible. Only explicit daily rows can enter the calendar.
-List<StepItem> parseSteps(String response) {
-  final steps = <StepItem>[];
-  for (final line in const LineSplitter().convert(response)) {
-    final fields = line
-        .replaceAll('**', '')
-        .replaceFirst(RegExp(r'^[\s•*|\-]+'), '')
-        .split('|')
-        .map((s) => s.trim())
-        .toList();
-    if (fields.length < 3) continue;
-    final period = times.indexOf(fields.first);
-    final detail = fields.skip(2).where((e) => e.isNotEmpty).join(' · ');
-    if (period < 0 ||
-        fields[1].isEmpty ||
-        fields[1].length > 100 ||
-        detail.isEmpty ||
-        detail.length > 500)
-      continue;
-    if (steps.any((s) => s.period == period && s.product == fields[1]))
-      continue;
-    steps.add(StepItem(period, fields[1], detail));
-    if (steps.length == 20) break;
-  }
-  return steps;
-}
-
 class Care extends ChangeNotifier {
   static final shared = Care();
   String name = '';
   Uint8List? avatar;
-  bool api = false, autoSave = true;
+  bool autoSave = true;
+  Map<String,Guide> guides={};
+  String? active;
+  Map<String,List<StepItem>> past={};
+  List<StepItem> onDay(String date)=>past[date]??steps;
+  Future<void> install(String id,Guide guide)async{
+    final today=dayKey(DateTime.now());
+    final old=(steps,active,guides[id],done[today],Map.of(past));
+    for(final date in done.keys.where((d)=>d!=today)){
+      past.putIfAbsent(date,()=>steps);
+    }
+    done.remove(today);
+    guides[id]=guide;
+    active=id;
+    steps=guide.steps;
+    try{await persist();}catch(_){
+      steps=old.$1;active=old.$2;past=old.$5;
+      guides.remove(id);
+      if(old.$3!=null)guides[id]=old.$3!;
+      if(old.$4!=null)done[today]=old.$4!;
+      notifyListeners();
+      rethrow;
+    }
+  }
+  Future<void> removeGuide(String id)async{
+    if(guides.remove(id)==null)return;
+    if(active==id){
+      active=null;
+      steps=Care().steps;
+      done.remove(dayKey(DateTime.now()));
+    }
+    await persist();
+  }
   List<int> reminders = [-1, -1];
   List<StepItem> steps = [
-    const StepItem(0, 'شوینده‌ی ملایم', 'صورتت رو با آب ولرم بشور.'),
-    const StepItem(0, 'مرطوب‌کننده', 'روی پوست کمی نم‌دار بزن.'),
+    const StepItem(0, 'شوینده‌ی ملایم', 'صورتت رو با آب ولرم بشور.',kind:'cleanser'),
+    const StepItem(0, 'مرطوب‌کننده', 'روی پوست کمی نم‌دار بزن.',kind:'cream'),
     const StepItem(
       0,
       'ضدآفتاب',
-      'پیش از بیرون رفتن، طبق راهنمای محصول استفاده کن.',
+      'پیش از بیرون رفتن، طبق راهنمای محصول استفاده کن.',kind:'spf',
     ),
-    const StepItem(1, 'پاک‌کننده', 'آرایش و ضدآفتاب رو به‌آرومی پاک کن.'),
-    const StepItem(1, 'مرطوب‌کننده', 'با یک لایه‌ی سبک، روزت رو تموم کن.'),
+    const StepItem(1, 'پاک‌کننده', 'آرایش و ضدآفتاب رو به‌آرومی پاک کن.',kind:'cleanser'),
+    const StepItem(1, 'مرطوب‌کننده', 'با یک لایه‌ی سبک، روزت رو تموم کن.',kind:'cream'),
   ];
   Map<String, Set<int>> done = {};
   late File file;
@@ -105,7 +96,11 @@ class Care extends ChangeNotifier {
     final j = jsonDecode(await file.readAsString());
     name = j['name'];
     avatar = j['avatar'] == null ? null : base64Decode(j['avatar']);
-    api = j['api'];
+    active=j['active'];
+    for(final e in (j['guides'] as Map? ?? {}).entries){
+      try{guides[e.key]=Guide(e.value);}on FormatException{continue;}
+    }
+    past={for(final e in (j['past'] as Map? ?? {}).entries)e.key:[for(final s in e.value)StepItem.read(s)]};
     autoSave = j['autoSave'];
     steps = [for (final row in j['steps']) StepItem.read(row)];
     reminders = List<int>.from(j['reminders']);
@@ -119,7 +114,7 @@ class Care extends ChangeNotifier {
     final data = jsonEncode({
       'name': name,
       'avatar': avatar == null ? null : base64Encode(avatar!),
-      'api': api,
+      'active':active,'guides':guides.map((id,g)=>MapEntry(id,g.data)),'past':past,
       'autoSave': autoSave,
       'steps': steps,
       'reminders': reminders,
@@ -145,69 +140,4 @@ class Care extends ChangeNotifier {
         );
     }
   }
-}
-
-class PlanPreview extends StatelessWidget {
-  const PlanPreview(this.steps, {super.key});
-  final List<StepItem> steps;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      gap,
-      const Text('پیشنهادهای روتینت', style: sub),
-      for (final s in steps)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(
-            s.period == 0 ? Icons.wb_sunny_outlined : Icons.nightlight_outlined,
-          ),
-          title: Text(s.product),
-          subtitle: Text('${times[s.period]} • ${s.detail}'),
-        ),
-      FilledButton(
-        onPressed: () async {
-          final yes = await showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('برنامه‌ی روزانه عوض بشه؟'),
-              content: const Text(
-                'اول سازگاری محصولات با پوستت رو بررسی کن. مراحل فعلی و تیک‌های تقویم پاک می‌شن. یادآورها خاموش می‌مونن.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('برگشت'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('جایگزینی'),
-                ),
-              ],
-            ),
-          );
-          if (yes != true || !context.mounted) return;
-          final care = Care.shared;
-          try {
-            await bridge.invokeMethod('reminders', [-1, -1]);
-            care.steps = steps;
-            care.done.clear();
-            care.reminders = [-1, -1];
-            await care.persist();
-            if (context.mounted)
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('برنامه توی تقویمت ذخیره شد.')),
-              );
-          } catch (_) {
-            if (context.mounted)
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('برنامه ذخیره نشد.')),
-              );
-          }
-        },
-        child: const Text('افزودن به تقویم مراقبت'),
-      ),
-      gap,
-    ],
-  );
 }

@@ -1,93 +1,96 @@
 import 'dart:async';
 import 'dart:convert';
-
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:http/http.dart' as http;
-
 import 'advice.dart';
 
-class GapError implements Exception {
-  const GapError(this.message);
+const gapModel='gapgpt-gemma-26b-a4b';
+const geminiModel='gemini-3.8-flash';
+const devMode=kDebugMode||bool.fromEnvironment('DERMIS_DEV');
 
-  final String message;
+class ProviderError implements Exception{
+ final String message;
+ const ProviderError(this.message);
 }
 
-bool validModel(String id) =>
-    id.isNotEmpty && id.length <= 200 && !RegExp(r'[^!-~]').hasMatch(id);
+class GuideApi{
+ final http.Client client;
+ final bool gemini;
+ GuideApi(this.client,{this.gemini=false});
+ Future<http.StreamedResponse> _send(String key,String input,{bool probe=false})async{
+ if(key.length<4||key.length>1024||RegExp(r'[^!-~]').hasMatch(key))throw const ProviderError('کلید دسترسی رو بررسی کن.');
+ if(gemini&&!devMode)throw const ProviderError('فقط برای نسخه‌ی توسعه.');
+ final op=probe?'generateContent':'streamGenerateContent';
+ final uri=gemini?Uri.https('generativelanguage.googleapis.com','/v1beta/models/$geminiModel:$op',probe?null:{'alt':'sse'}):Uri.https('api.gapgpt.ir','/v1/chat/completions');
+ final req=http.Request('POST',uri)..followRedirects=false;
+ req.headers['Content-Type']='application/json; charset=utf-8';
+ req.headers[gemini?'x-goog-api-key':'Authorization']=gemini?key:'Bearer $key';
+ req.bodyBytes=utf8.encode(jsonEncode(gemini?{
+ 'contents':[{'parts':[{'text':input}]}],
+ 'generationConfig':{'temperature':0.1,if(!probe)'responseMimeType':'application/json'}
+ }:{
+ 'model':gapModel,'stream':true,'temperature':0.1,
+ 'response_format':{'type':'json_object'},
+ 'messages':[{'role':'user','content':input}]
+ }));
+ final r=await client.send(req).timeout(const Duration(seconds:35));
+ if(r.statusCode!=200){
+ await r.stream.listen(null).cancel();
+ throw ProviderError(switch(r.statusCode){
+ 401||403=>'کلید یا دسترسی به مدل رو بررسی کن.',
+ 402=>'اعتبار حسابت کافی نیست.',
+ 404=>'مدل در این سرویس در دسترس نیست.',
+ 429=>'تعداد درخواست‌ها زیاده. کمی بعد دوباره امتحان کن.',
+ _=>'اتصال به مدل برقرار نشد. تنظیمات و دسترسی مدل رو بررسی کن.'});
+ }
+ return r;
+ }
 
-class GapApi {
-  GapApi(this.client);
+ Stream<List<int>> _bounded(http.StreamedResponse response)async*{
+ int length=0;
+ await for(final chunk in response.stream.timeout(const Duration(seconds:35))){
+ length+=chunk.length;
+ if(length>1500000)throw const FormatException();
+ yield chunk;
+ }
+ }
 
-  final http.Client client;
-
-  Future<dynamic> _request(
-    String key,
-    String path, [
-    Map<String, Object>? body,
-  ]) async {
-    if (key.isEmpty || key.length > 4096 || RegExp(r'[^!-~]').hasMatch(key)) {
-      throw const GapError('Enter your GapGPT API key.');
-    }
-    final request = http.Request(
-      body == null ? 'GET' : 'POST',
-      Uri.https('api.gapgpt.ir', '/v1/$path'),
-    )..followRedirects = false;
-    request.headers['Authorization'] = 'Bearer $key';
-    if (body != null) {
-      request.headers['Content-Type'] = 'application/json; charset=utf-8';
-      request.bodyBytes = utf8.encode(jsonEncode(body));
-    }
-    final response = await client.send(request);
-    if (response.statusCode != 200) {
-      await response.stream.listen(null).cancel();
-      throw GapError(switch (response.statusCode) {
-        401 || 403 => 'Check the API key and model permissions.',
-        402 => 'Check your GapGPT credit.',
-        429 => 'Request limit reached. Try later.',
-        400 ||
-        413 ||
-        422 => 'Check the model and try fewer files or text only.',
-        _ => 'GapGPT could not complete the request.',
-      });
-    }
-    final bytes = <int>[];
-    await for (final chunk in response.stream) {
-      if (bytes.length + chunk.length > 2000000) {
-        throw const GapError('The provider response was too large.');
-      }
-      bytes.addAll(chunk);
-    }
-    return jsonDecode(utf8.decode(bytes));
-  }
-
-  Future<List<String>> models(String key) async {
-    final json = await _request(
-      key,
-      'models',
-    ).timeout(const Duration(seconds: 25));
-    final ids = <String>{};
-    for (final row in json['data'] as List) {
-      final id = row is Map ? row['id'] : null;
-      if (id is String && validModel(id) && !id.contains(key)) ids.add(id);
-    }
-    if (ids.isEmpty) throw const GapError('Enter a model ID manually.');
-    return ids.toList()..sort();
-  }
-
-  Future<String> recommend(String key, String model, AdviceInput input) async {
-    if (!validModel(model) || model.contains(key)) {
-      throw const GapError('Check your model ID.');
-    }
-    final json = await _request(
-      key,
-      'chat/completions',
-      input.request(model),
-    ).timeout(const Duration(minutes: 2));
-    final value = json['choices'][0]['message']['content'];
-    if (value is! String ||
-        value.trim().isEmpty ||
-        value.length > maxResponse) {
-      throw const GapError('No usable response. Check the selected model.');
-    }
-    return value.trim().replaceAll(key, '[redacted]');
-  }
+ Future<void> testGemini(String key)async{
+ if(!gemini)throw StateError('Gemini only');
+ final result=await _send(key,'Reply only OK',probe:true);
+ final j=jsonDecode(await utf8.decoder.bind(_bounded(result)).join());
+ if((j['candidates'][0]['content']['parts'] as List).every((p)=>p['text']?.toString().trim().isEmpty!=false))throw const FormatException();
+ }
+ Future<Guide> generate(String key,String input,void Function(Json) onPart)async{
+ final r=await _send(key,input);
+ final parser=GuideStream((part){
+ if(jsonEncode(part).contains(key))throw const FormatException();
+ onPart(part);
+ });
+ bool complete=false;
+ await for(final line in utf8.decoder.bind(_bounded(r)).transform(const LineSplitter())){
+ if(!line.startsWith('data:'))continue;
+ final data=line.substring(5).trim();
+ if(data.isEmpty)continue;
+ if(data=='[DONE]'){complete=true;break;}
+ final event=jsonDecode(data);
+ if(event['error']!=null)throw const FormatException();
+ final choices=event[gemini?'candidates':'choices'] as List;
+ if(choices.isEmpty)continue;
+ final first=choices.first;
+ final finish=first[gemini?'finishReason':'finish_reason'];
+ if(finish!=null&&finish!=(gemini?'STOP':'stop'))throw const FormatException();
+ if(gemini){
+ for(final p in first['content']?['parts']??[]){
+ if(p['thought']!=true)parser.add(p['text'] as String);
+ }
+ }else{
+ final text=first['delta']?['content'];
+ if(text!=null)parser.add(text as String);
+ }
+ if(finish!=null){complete=true;break;}
+ }
+ if(!complete)throw const FormatException();
+ return parser.finish();
+ }
 }

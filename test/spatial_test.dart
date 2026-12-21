@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:dermis/advice.dart';
 import 'package:dermis/appearance.dart';
 import 'package:dermis/grid.dart';
 import 'package:dermis/history.dart';
@@ -215,8 +214,7 @@ void main() {
       );
       final trace = scanTrace(report, map, {}, ['maps/red.png'], spatial: true);
       final analysis = Analysis.capture(report);
-      final input = AdviceInput(analysis, [], {}, {}, trace: trace);
-      final data = jsonDecode(input.documents['analysis.json']!);
+      final data = jsonDecode(jsonEncode(trace));
       expect(data['schemaVersion'], 3);
       expect(data['grid'], [1024, 1024]);
       final region = data['regions'][Zone.left.index];

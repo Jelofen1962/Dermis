@@ -1,204 +1,64 @@
 import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:archive/archive.dart';
 import 'package:dermis/advice.dart';
-import 'package:dermis/advice_history.dart';
 import 'package:dermis/gap_api.dart';
-import 'package:dermis/gap_page.dart';
-import 'package:dermis/history.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-Analysis sample(int day) => Analysis(
-  DateTime(2026, 1, day),
-  {
-    whole: {'Measured regions': 1},
-    'Left cheek': {'Lightness (L*)': 50},
-  },
-  {'Left cheek': 'Limited'},
-  {},
-);
+const sample='''{"explanation":{"summary":"بررسی عکس، نور","why":"پاسخ } و [","caution":"احتیاط"},"products":[{"id":"p1","kind":"spf","name":"ضدآفتاب","reason":"محافظت"},{"id":"p2","kind":"cream","name":"کرم","reason":"مراقبت"}],"routine":[{"period":"am","time":"08:00","product":"p1","use":"طبق راهنما"},{"period":"pm","time":"21:00","product":"p2","use":"کم"}]}''';
 
-void main() {
-  test('default ZIP contains only the report, measurements and prompt', () {
-    final input = AdviceInput(sample(2), [], {}, {});
-    final bytes = zipFiles(input.files(utf8.encode('synthetic report')));
-    final archive = ZipDecoder().decodeBytes(bytes);
-    expect(archive.files.map((f) => f.name), [
-      'analysis.json',
-      'prompt.txt',
-      'report.pdf',
-    ]);
-    final prompt = utf8.decode(archive.findFile('prompt.txt')!.content);
-    expect(prompt, input.prompt);
-    expect(prompt, contains('منبع یا قیمت نساز'));
-    expect(input.message, isNot(contains('profile.json')));
-    expect(input.message, isNot(contains('history.json')));
-    expect(input.message, contains('Limited'));
-    expect(jsonEncode(input.request('demo')), isNot(contains('image_url')));
-  });
-
-  test('explicit selections appear in both transfer formats', () {
-    final input = AdviceInput(
-      sample(2),
-      [sample(1)],
-      {'Response language': 'فارسی'},
-      {
-        'maps/red.png': Uint8List.fromList([1, 2]),
-        'photos/portrait.jpg': Uint8List.fromList([3, 4]),
-      },
-    );
-    final files = input.files(Uint8List(2));
-    expect(utf8.decode(files['profile.json']!), contains('فارسی'));
-    expect(utf8.decode(files['history.json']!), contains(sample(1).id));
-    expect(input.prompt, contains('maps/red.png'));
-    final body = jsonEncode(input.request('vision'));
-    expect(body, contains('data:image/png;base64,AQI='));
-    expect(body, contains('data:image/jpeg;base64,AwQ='));
-    expect(body, contains('فارسی'));
-    expect(body, isNot(contains('report.pdf')));
-  });
-
-  test('model lookup is separate from the authorized chat call', () async {
-    const key = 'synthetic-key';
-    final input = AdviceInput(sample(2), [], {}, {});
-    var calls = 0;
-    final api = GapApi(
-      MockClient((req) async {
-        calls++;
-        expect(req.url.origin, 'https://api.gapgpt.ir');
-        expect(req.headers['Authorization'], 'Bearer $key');
-        expect(req.body, isNot(contains(key)));
-        if (req.method == 'GET') {
-          expect(req.url.path, '/v1/models');
-          expect(req.body, isEmpty);
-          return http.Response(
-            '{"data":[{"id":"z"},{"id":"a"},{"id":"a"}]}',
-            200,
-          );
-        }
-        expect(req.url.path, '/v1/chat/completions');
-        expect(jsonDecode(req.body)['model'], 'a');
-        expect(req.body, contains('Lightness'));
-        return http.Response(
-          '{"choices":[{"message":{"content":"reply $key"}}]}',
-          200,
-        );
-      }),
-    );
-    expect(await api.models(key), ['a', 'z']);
-    expect(calls, 1);
-    expect(await api.recommend(key, 'a', input), 'reply [redacted]');
-    expect(calls, 2);
-  });
-
-  test(
-    'credentials and provider errors are never returned as advice',
-    () async {
-      final input = AdviceInput(sample(2), [], {}, {});
-      var count = 0;
-      final api = GapApi(
-        MockClient((req) async {
-          count++;
-          return http.Response('sensitive error', 401);
-        }),
-      );
-      await expectLater(api.models('bad\nkey'), throwsA(isA<GapError>()));
-      expect(count, 0);
-      await expectLater(
-        api.recommend('secret', 'a', input),
-        throwsA(
-          isA<GapError>().having(
-            (e) => e.message,
-            'error',
-            contains('API key'),
-          ),
-        ),
-      );
-      expect(count, 1);
-    },
-  );
-
-  test('profile and advice persist separately and can be deleted', () async {
-    final dir = await Directory.systemTemp.createTemp('advice-');
-    addTearDown(() => dir.delete(recursive: true));
-    final store = AdviceStore(dir);
-    await store.setProfile({'Country': 'IR'});
-    final a = Advice(DateTime(2026, 2), sample(1).time, 'Imported', 'سلام');
-    await store.save(a);
-    final fresh = AdviceStore(dir);
-    final item = (await fresh.load()).single;
-    expect(await fresh.profile(), {'Country': 'IR'});
-    expect(item.analysis.isAtSameMomentAs(sample(1).time), isTrue);
-    expect(item.text, 'سلام');
-    await fresh.setProfile({});
-    expect(await fresh.profile(), isEmpty);
-    await fresh.remove(item);
-    expect(await store.load(), isEmpty);
-  });
-
-  testWidgets('manual model entry requires confirmation before sending', (
-    tester,
-  ) async {
-    final input = AdviceInput(sample(2), [], {}, {});
-    await tester.pumpWidget(MaterialApp(home: GapPage(input)));
-    await tester.enterText(find.byType(TextField).first, 'synthetic-key');
-    await tester.enterText(find.byType(TextField).last, 'chosen-model');
-    await tester.pumpAndSettle();
-    final button = find.text('بررسی هزینه و تأیید');
-    await tester.scrollUntilVisible(
-      button,
-      400,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(button);
-    await tester.pumpAndSettle();
-    await tester.tap(button);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('chosen-model از طریق'), findsOneWidget);
-    expect(find.text('تأیید و ارسال'), findsOneWidget);
-    await tester.tap(find.text('برگشت'));
-    await tester.pumpAndSettle();
-    expect(find.text('تأیید و ارسال'), findsNothing);
-    await tester.scrollUntilVisible(
-      button,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(button, findsOneWidget);
-  });
-
-  testWidgets('pasted responses are associated with the selected analysis', (
-    tester,
-  ) async {
-    Advice? imported;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () async {
-              final page = ImportPage(sample(1).time);
-              imported = await Navigator.push<Advice>(
-                context,
-                MaterialPageRoute(builder: (_) => page),
-              );
-            },
-            child: const Text('Import'),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('Import'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'پاسخ');
-    await tester.tap(find.text('نمایش پاسخ'));
-    await tester.pumpAndSettle();
-    expect(imported!.text, 'پاسخ');
-    expect(imported!.analysis, sample(1).time);
-  });
+void main(){
+ test('three completed parts across arbitrary chunks',(){
+ final parts=<int>[];
+ final parser=GuideStream((p)=>parts.add(p.length));
+ for(final c in sample.split('')){parser.add(c);}
+ final g=parser.finish();
+ expect(parts,[1,2,3]);
+ expect(g.steps.last.minute,1260);
+ expect(g.steps.first.product,'ضدآفتاب');
+ });
+ test('invalid timing, unknown products and extra fields cannot change a plan',(){
+ for(final s in [sample.replaceFirst('21:00','27:80'),sample.replaceFirst('"product":"p1"','"product":"p8"'),sample.replaceFirst('"name"','"url"'),sample.replaceFirst('"pm"','"am"')]){
+ expect(()=>Guide(jsonDecode(s)),throwsFormatException);
+ }
+ });
+ test('GapGPT uses a single fixed streaming request, including split UTF8',()async{
+ var calls=0;
+ final client=MockClient.streaming((req,body)async{
+ calls++;
+ expect(req.url.toString(),'https://api.gapgpt.ir/v1/chat/completions');
+ expect(req.followRedirects,isFalse);
+ expect(req.headers['Authorization'],'Bearer synthetic');
+ final payload=jsonDecode(await body.bytesToString());
+ expect(payload['model'],gapModel);
+ expect(payload['stream'],true);
+ expect(payload['response_format']['type'],'json_object');
+ expect(jsonEncode(payload),isNot(contains('synthetic')));
+ final event=jsonEncode({'choices':[{'delta':{'content':sample}}]});
+ final raw=utf8.encode('data: $event\r\n\r\ndata: [DONE]\n\n');
+ return http.StreamedResponse(Stream.fromIterable(raw.map((b)=>[b])),200);
+ });
+ final guide=await GuideApi(client).generate('synthetic','بررسی',(_){});
+ expect(guide.products,hasLength(2));expect(calls,1);
+ });
+ test('incomplete streams and HTTP errors fail closed',()async{
+ for(final status in [200,302,401,429]){
+ final api=GuideApi(MockClient((_)async=>http.Response('data: {"choices":[]}\n',status)));
+ await expectLater(api.generate('synthetic','متن',(_){}),throwsA(status==200?isA<FormatException>():isA<ProviderError>()));
+ }
+ });
+ test('Gemini dev probe and stream are separate and pinned',()async{
+ final api=GuideApi(MockClient((request)async{
+ expect(request.url.host,'generativelanguage.googleapis.com');
+ expect(request.headers['x-goog-api-key'],'synthetic');
+ expect(request.url.path,contains('gemini-3.8-flash'));
+ final probe=request.url.path.endsWith(':generateContent');
+ if(probe)expect(request.body,isNot(contains('private-input')));
+ final event=jsonEncode({'candidates':[{'content':{'parts':[{'text':probe?'OK':sample}]},'finishReason':'STOP'}]});
+ return http.Response.bytes(utf8.encode(probe?event:'data: $event\n\n'),200);
+ }),gemini:true);
+ await api.testGemini('synthetic');
+ final guide=await api.generate('synthetic','private-input',(_){});
+ expect(guide.steps.length,2);
+ });
 }

@@ -1,3 +1,5 @@
+import 'care.dart';
+import 'advice_page.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -169,6 +171,7 @@ class _HistoryPageState extends State<HistoryPage> {
     await change(() async {
       for (final item in entry == null ? entries : [entry]) {
         await widget.store.remove(item);
+ if(item.analysis!=null)await Care.shared.removeGuide(item.analysis!.id);
         if (item.photo != null) await FileImage(item.photo!).evict();
       }
     });
@@ -209,7 +212,7 @@ class _HistoryPageState extends State<HistoryPage> {
                     ? () => open(AnalysisPage(pair.toList()))
                     : null,
                 icon: const Icon(Icons.compare_outlined),
-                label: Text('مقایسه (${selected.length}/2)'),
+                label: Text(fa('مقایسه (${selected.length}/2)')),
               ),
             ),
       body: SafeArea(child: body(valid)),
@@ -292,13 +295,13 @@ class _HistoryPageState extends State<HistoryPage> {
                         ? (_) => select(a.id)
                         : null,
                   ),
-            title: Text(entry.title),
+            title: Text(fa(entry.title)),
             subtitle: a == null
                 ? const Text('این نتیجه باز نمی‌شه')
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (entry.name.isNotEmpty) Text(a.date),
+                      if (entry.name.isNotEmpty) Text(fa(a.date)),
                       if (entry.photo != null)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -316,6 +319,7 @@ class _HistoryPageState extends State<HistoryPage> {
                         )
                       else
                         const Text('فقط نتیجه'),
+ TextButton.icon(onPressed:()=>open(AdvicePage(analysis:a)),icon:const Icon(Icons.auto_awesome_outlined,size:18),label:Text(Care.shared.guides.containsKey(a.id)?'برنامه‌ی ذخیره‌شده':'دریافت برنامه')),
                     ],
                   ),
             trailing: PopupMenuButton<String>(

@@ -1,8 +1,10 @@
 import 'dart:typed_data' show Float32List;
 import 'dart:ui' as ui;
+import 'dart:math' as math;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'care.dart';
+import 'elements.dart';
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
@@ -20,6 +22,7 @@ import 'report.dart';
 import 'report_page.dart';
 
 part 'studio.dart';
+part 'insights.dart';
 
 void main() => runApp(const Dermis());
 
@@ -75,7 +78,7 @@ class Dermis extends StatelessWidget {
     locale: const Locale('fa'),
     supportedLocales: const [Locale('fa')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    home: const Welcome(),
+    builder:(_,child)=>CanvasPage(child!),home: const Welcome(),
   );
 }
 
@@ -137,6 +140,7 @@ class _PhotoPageState extends State<PhotoPage> {
 
   int tab = 0;
   final care = Care.shared;
+  final answers=<int,String>{};
   bool cancelled = false;
   bool scanning = false;
   double fraction = 0;
@@ -210,7 +214,7 @@ class _PhotoPageState extends State<PhotoPage> {
   }
 
   void recommendations() {
-    final page = AdvicePage(report: report, skin: skin, preview: preview);
+    final page=AdvicePage(analysis: report==null?null:Analysis.capture(report!),answers:answers);
     Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
   }
 
@@ -240,6 +244,7 @@ class _PhotoPageState extends State<PhotoPage> {
   bool get busy => stage != null;
   Future<void> choose([bool camera = false]) async {
     if (busy) return;
+    answers.clear();
     setState(() {
       cancelled = false;
       problem = null;
@@ -391,7 +396,7 @@ class _PhotoPageState extends State<PhotoPage> {
     } catch (_) {
       if (!cancelled) problem = 'این بار نشد. یک عکس روشن و واضح امتحان کن.';
     } finally {
-      if (cancelled || problem != null) clear();
+      if (cancelled || problem != null){clear();answers.clear();}
       try {
         await channel.invokeMethod('endScan', preview == null);
       } on PlatformException catch (_) {}
@@ -418,180 +423,50 @@ class _PhotoPageState extends State<PhotoPage> {
           : null,
     ),
   );
-  Widget home() {
-    final done = care.done[dayKey(DateTime.now())]?.length ?? 0;
-    final progress = care.steps.isEmpty ? 0.0 : done / care.steps.length;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 124),
-      children: [
-        Rise(
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'سلام، ${care.name}',
-                  style: titleStyle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              IconButton(
-                tooltip: 'یادآورها',
-                onPressed: () => setState(() => tab = 1),
-                icon: Icon(
-                  care.reminders.any((e) => e >= 0)
-                      ? CupertinoIcons.bell_fill
-                      : CupertinoIcons.bell,
-                ),
-              ),
-              avatar(),
-            ],
-          ),
-        ),
-        gap,
-        if (problem != null) ...[
-          panel([Text(problem!, style: sub)], color: lilac),
-          gap,
-        ],
-        Rise(
-          ClipRRect(
-            borderRadius: BorderRadius.circular(32),
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                Positioned.fill(
-                  child: Image.asset(
-                    'art/portrait.png',
-                    fit: BoxFit.cover,
-                    alignment: const Alignment(0, .25),
-                  ),
-                ),
-                const Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Color(0x76000000),
-                          Color(0xd7000000),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 169),
-                      const Text(
-                        'یه شروع قشنگ',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 30,
-                        ),
-                      ),
-                      const Text(
-                        'رو به نور، بدون فیلتر و با صورت راحت.',
-                        style: TextStyle(color: Colors.white, height: 1.7),
-                      ),
-                      gap,
-                      FilledButton.icon(
-                        onPressed: () => choose(true),
-                        icon: const Icon(CupertinoIcons.camera),
-                        label: const Text('عکس بگیر'),
-                      ),
-                      const SizedBox(height: 9),
-                      OutlinedButton.icon(
-                        onPressed: () => choose(),
-                        icon: const Icon(CupertinoIcons.photo),
-                        label: const Text('انتخاب از گالری'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          delay: 110,
-        ),
-        gap,
-        Rise(
-          panel([
-            Row(
-              children: [
-                SizedBox.square(
-                  dimension: 84,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Positioned.fill(
-                        child: TweenAnimationBuilder<double>(
-                          duration: const Duration(milliseconds: 750),
-                          tween: Tween(begin: 0, end: progress),
-                          builder: (_, v, child) => CircularProgressIndicator(
-                            value: v,
-                            strokeWidth: 9,
-                            strokeCap: StrokeCap.round,
-                            color: violet,
-                            backgroundColor: paper,
-                          ),
-                        ),
-                      ),
-                      Text('${fa((progress * 100).round())}٪', style: sub),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 24),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('مراقبت امروز', style: sub),
-                      Text(
-                        '${fa(done)} از ${fa(care.steps.length)} قدم انجام شده',
-                        style: hint,
-                      ),
-                      TextButton.icon(
-                        onPressed: () => setState(() => tab = 1),
-                        icon: const Icon(CupertinoIcons.arrow_left, size: 18),
-                        label: const Text('دیدن برنامه'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ]),
-          delay: 210,
-        ),
-        gap,
-        Rise(
-          panel([
-            const Text('درمیس چطور می‌بینه؟', style: sub),
-            const Text(
-              'هوش مصنوعی، عکس رو از پنج قاب نگاه می‌کنه تا جزئیاتی مثل تفاوت رنگ و بافت رو بهتر ببینی. بررسی روی گوشی انجام می‌شه.',
-              style: hint,
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => setState(() => tab = 2),
-                child: const Text('آشنایی با درمیس'),
-              ),
-            ),
-          ], color: lilac),
-          delay: 310,
-        ),
-      ],
-    );
-  }
-
-  Widget result() {
+  Widget home(){
+ final done=care.done[dayKey(DateTime.now())]??<int>{};
+ final steps=care.steps;
+ final progress=steps.isEmpty?0.0:done.length/steps.length;
+ final next=steps.indexed.where((e)=>!done.contains(e.$1)).firstOrNull?.$2;
+ void calendar()=>setState(()=>tab=1);
+ return ListView(padding:const EdgeInsets.fromLTRB(16,16,16,122),children:[
+ Rise(Row(children:[
+ Expanded(child:Text('سلام،\n${care.name}',maxLines:3,overflow:TextOverflow.ellipsis,style:titleStyle.copyWith(fontSize:MediaQuery.sizeOf(context).width<360?27:32,height:1.35))),
+ IconButton(onPressed:calendar,tooltip:'یادآورها',icon:Icon(care.reminders.any((v)=>v>=0)?CupertinoIcons.bell_fill:CupertinoIcons.bell)),
+ avatar()])),gap,
+ if(problem!=null)...[panel([Text(problem!,style:sub)]),gap],
+ Rise(panel([
+ Row(children:[Ring(progress,size:82),const SizedBox(width:18),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+ Text('${fa(done.length)} از ${fa(steps.length)} قدم امروز',style:hint),
+ Text(next==null?'برای امروز تموم شد':next.product,style:sub),
+ Text(next==null?'به خودت وقت دادی.': 'قدم بعدی • ${times[next.period]}',style:hint)
+ ]))]),gap,
+ FilledButton.icon(onPressed:calendar,icon:const Icon(CupertinoIcons.check_mark_circled),label:const Text('دیدن برنامه‌ی امروز'))
+ ]),delay:50),const SizedBox(height:10),
+ Rise(panel([Row(children:[
+ Expanded(flex:6,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ const Text('یه شروع قشنگ',style:sub),const Text('رو به نور، بدون فیلتر',style:hint),
+ const SizedBox(height:10),
+ TextButton.icon(style:TextButton.styleFrom(backgroundColor:lilac),onPressed:()=>choose(true),icon:const Icon(CupertinoIcons.camera,size:20),label:const Text('عکس بگیر')),
+ TextButton.icon(onPressed:()=>choose(),icon:const Icon(CupertinoIcons.photo,size:19),label:const Text('انتخاب از گالری'))
+ ])),const SizedBox(width:10),
+ Expanded(flex:4,child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.asset('art/portrait.png',height:170,fit:BoxFit.cover)))
+ ])],pad:12),delay:110),const SizedBox(height:10),
+ Rise(panel([
+ Row(children:[const Expanded(child:Text('روتین من',style:sub)),Text('${fa((progress*100).round())}٪',style:sub)]),
+ const SizedBox(height:8),
+ LinearProgressIndicator(value:progress,minHeight:5,backgroundColor:const Color(0xffe5e1e6),color:const Color(0xff9076ac),borderRadius:BorderRadius.circular(6)),gap,
+ LayoutBuilder(builder:(_,box)=>SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+ for(final (i,step) in steps.indexed)SizedBox(width:math.max(60,box.maxWidth/5),child:Semantics(button:true,label:step.product,child:InkWell(onTap:(){HapticFeedback.selectionClick();if(!done.remove(i))done.add(i);care.done[dayKey(DateTime.now())]=done;care.save(context);},child:Column(children:[
+ AnimatedContainer(duration:motion(context),padding:const EdgeInsets.all(9),decoration:BoxDecoration(color:done.contains(i)?lilac:Colors.transparent,shape:BoxShape.circle),child:Icon(done.contains(i)?CupertinoIcons.check_mark:careIcon(step.kind),size:21)),
+ Text(fa(step.product),style:const TextStyle(fontSize:12),maxLines:1,overflow:TextOverflow.ellipsis)
+ ]))))
+ ])))],pad:12),delay:150),const SizedBox(height:10),
+ Row(children:[for(int i=0;i<2;i++)Expanded(child:Padding(padding:EdgeInsetsDirectional.only(end:i==0?5:0,start:i==0?0:5),child:InkWell(onTap:(){startPeriod=i;calendar();},child:panel([Row(children:[Icon(i==0?CupertinoIcons.sun_max:CupertinoIcons.moon,size:20),const SizedBox(width:6),Text(times[i],style:sub)]),Text('${fa(steps.where((s)=>s.period==i).length)} مرحله',style:hint)],color:i==0?sand:lilac))))]),
+ gap,TextButton.icon(onPressed:recommendations,icon:const Icon(CupertinoIcons.wand_stars),label:Text(care.active==null?'برنامه‌ی مخصوص پوستت':'چرا این محصولات؟'))]);
+ }
+ int? startPeriod;
+ Widget result() {
     final r = report!;
     final usable = readings.length;
     return ListView(
@@ -618,6 +493,8 @@ class _PhotoPageState extends State<PhotoPage> {
                     child: Image.memory(preview!, fit: BoxFit.contain),
                   ),
                 ),
+                if(!original)const PositionedDirectional(start:0,end:0,top:0,height:126,child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black87,Colors.transparent])),child:Center(child:Text('پوست تو',style:TextStyle(fontFamily:'Alexandria',fontSize:23,color:Colors.white,fontVariations:[ui.FontVariation('wght',700)])))))),
+                if(!original&&pattern==null)Positioned.fill(child:Callouts(skin!,readings,(zone)=>setState(()=>selected=selected==zone?null:zone))),
                 Positioned(
                   top: 14,
                   left: 14,
@@ -650,7 +527,7 @@ class _PhotoPageState extends State<PhotoPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('نگاهی به پوستت', style: titleStyle),
+              Text('نگاهی به پوستت', style:titleStyle),gap,ScanFacts(readings),gap,
               Text(
                 'از ۵ ناحیه، ${fa(usable)} ناحیه قابل بررسی بود. این تصویر برای شناخت ظاهری پوستته و تشخیص پزشکی نیست.',
                 style: hint,
@@ -770,7 +647,7 @@ class _PhotoPageState extends State<PhotoPage> {
   }
 
   Widget settings() => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 20, 20, 130),
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 130),
     children: [
       const Text('فضای من', style: titleStyle),
       gap,
@@ -790,20 +667,9 @@ class _PhotoPageState extends State<PhotoPage> {
             care.save(context);
           },
         ),
-        SwitchListTile(
-          title: const Text('اتصال به GapGPT'),
-          subtitle: const Text(
-            'با کلید شخصی و تأیید هر ارسال. ممکنه هزینه داشته باشه.',
-          ),
-          value: care.api,
-          onChanged: (v) {
-            care.api = v;
-            care.save(context);
-          },
-        ),
         ListTile(
           onTap: recommendations,
-          title: const Text('پروفایل پوستی و پیشنهادها'),
+          title: const Text('توضیحات و محصولات پیشنهادی'),
           trailing: const Icon(CupertinoIcons.chevron_left),
         ),
       ], pad: 6),
@@ -822,7 +688,7 @@ class _PhotoPageState extends State<PhotoPage> {
         gap,
         const Text(
           'درمیس رو ساختم تا نگاه کردن به پوستت، لحظه‌ای برای رسیدگی به خودت باشه. قرار نیست هر روز شبیه دیروز باشی. با خودت مهربون باش.',
-          style: hint,
+          style: TextStyle(fontFamily:'Markazi',fontSize:22,height:1.6),
         ),
         gap,
         const Text('با مهر، Jelofen', style: sub),
@@ -834,7 +700,7 @@ class _PhotoPageState extends State<PhotoPage> {
       padding: const EdgeInsets.all(30),
       child: Column(
         children: [
-          const Icon(CupertinoIcons.viewfinder, size: 76),
+          if(scanning&&fraction>=.12&&!cancelled)const Orbit() else const Icon(CupertinoIcons.viewfinder,size:56),
           gap,
           Semantics(
             liveRegion: true,
@@ -843,7 +709,7 @@ class _PhotoPageState extends State<PhotoPage> {
           gap,
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: fraction),
-            duration: const Duration(milliseconds: 600),
+            duration: motion(context),
             builder: (_, v, child) => LinearProgressIndicator(
               value: scanning ? v : null,
               minHeight: 11,
@@ -855,12 +721,7 @@ class _PhotoPageState extends State<PhotoPage> {
           if (scanning) ...[
             gap,
             Text('${fa((fraction * 100).round())}٪', style: titleStyle),
-            const Text(
-              'کمی صبر کن. بررسی روی همین گوشی انجام می‌شه.',
-              style: hint,
-              textAlign: TextAlign.center,
-            ),
-            gap,
+            if(scanning&&fraction>=.12&&!cancelled)...[gap,Questions(answers)],gap,
             if (!committing)
               TextButton(
                 onPressed: cancelled ? null : () => cancel(),
@@ -895,11 +756,11 @@ class _PhotoPageState extends State<PhotoPage> {
                     children: [
                       Positioned.fill(
                         child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 340),
+                          duration: motion(context),
                           child: KeyedSubtree(
                             key: ValueKey((tab, current)),
                             child: tab == 1
-                                ? Routine()
+                                ? Routine(initial:startPeriod)
                                 : tab == 2
                                 ? settings()
                                 : current
@@ -908,25 +769,12 @@ class _PhotoPageState extends State<PhotoPage> {
                           ),
                         ),
                       ),
-                      Positioned(
-                        bottom: 14,
-                        left: 18,
-                        right: 18,
-                        child: Center(
-                          child: Container(
-                            constraints: const BoxConstraints(maxWidth: 420),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(48),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x18000000),
-                                  blurRadius: 32,
-                                  offset: Offset(0, 9),
-                                ),
-                              ],
-                            ),
-                            padding: const EdgeInsets.all(7),
+                      PositionedDirectional(
+ bottom:12,start:16,end:16,
+ child:Center(child:ClipRRect(borderRadius:BorderRadius.circular(42),child:BackdropFilter(filter:ui.ImageFilter.blur(sigmaX:16,sigmaY:16),child:Container(
+ constraints:const BoxConstraints(maxWidth:420),
+ color:Colors.white.withAlpha(205),
+ padding:const EdgeInsets.all(6),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                               children: [
@@ -964,14 +812,12 @@ class _PhotoPageState extends State<PhotoPage> {
                                                 recommendations();
                                               } else {
                                                 setState(
-                                                  () => tab = i == 4 ? 2 : i,
+                                                  () {startPeriod=null;tab = i == 4 ? 2 : i;},
                                                 );
                                               }
                                             },
                                             child: AnimatedContainer(
-                                              duration: const Duration(
-                                                milliseconds: 230,
-                                              ),
+                                              duration: motion(context),
                                               height: 50,
                                               decoration: BoxDecoration(
                                                 borderRadius:
@@ -1014,7 +860,7 @@ class _PhotoPageState extends State<PhotoPage> {
                               ],
                             ),
                           ),
-                        ),
+                        ))),
                       ),
                     ],
                   ),

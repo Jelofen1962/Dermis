@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:dermis/advice.dart';
+import 'advice_test.dart' show sample;
 import 'dart:async';
 import 'package:dermis/main.dart';
 import 'package:dermis/care.dart';
@@ -7,18 +10,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('only explicit daily rows can become steps', () {
-    final rows = parseSteps(
-      '## برنامه\nصبح | شوینده | آب ولرم\nشب | **کرم** | لایه نازک\nصبح | شوینده | تکرار\nهفتگی | ماسک | گاهی',
-    );
-    expect(rows.map((s) => s.period), [0, 1]);
-    expect(rows.last.product, 'کرم');
-    expect(rows.first.detail, 'آب ولرم');
-    expect(parseSteps('صبح | نام \n دارو'), isEmpty);
-    final defaults = Care();
-    expect(defaults.api, isFalse);
-    expect(defaults.reminders, [-1, -1]);
-  });
   test('local care settings and daily steps survive restart', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final folder = await Directory.systemTemp.createTemp('care-');
@@ -36,16 +27,15 @@ void main() {
     await first.load();
     first.name = 'مهسا';
     first.autoSave = false;
-    first.api = true;
-    first.steps = parseSteps('صبح | کرم | لایه نازک');
+    await first.install('1', Guide(jsonDecode(sample)));
     first.done['2026-01-01'] = {0};
     await first.persist();
     final second = Care();
     await second.load();
     expect(second.name, first.name);
     expect(second.autoSave, isFalse);
-    expect(second.api, isTrue);
-    expect(second.steps.single.product, 'کرم');
+    expect(second.guides['1']!.products,hasLength(2));
+    expect(second.steps.last.product, 'کرم');
     expect(second.done['2026-01-01'], {0});
     expect(second.done['2026-01-02'], isNull);
   });

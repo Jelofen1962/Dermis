@@ -1,0 +1,49 @@
+name: Studio checks
+on:
+  push:
+    branches: [studio-preview]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash ci/fonts.sh
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50799160395
+          name: model-validation
+          path: assets
+      - run: |
+          mkdir -p assets
+          flutter pub get
+          dart format lib test 2>err || { head -c 3000 err | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+          git diff -- lib test | gzip -9 | base64 -w0 | fold -w 3900 > parts
+          sed -n '1,9p' parts | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::FORMATTED $chunk"; done
+      - run: |
+          sed -n '10,$p' parts | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::FORMATTED $chunk"; done
+      - if: always()
+        run: |
+          flutter analyze > out 2>&1 || { head -c 4000 out | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+          flutter test --reporter expanded > out 2>&1 || { grep '\[E\]' out | head -6 | while IFS= read -r line; do echo "::error::$line"; done; grep -A10 -E 'EXCEPTION|Expected:|\[E\]|Error:' out | head -c 10000 | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+      - if: always()
+        run: |
+          flutter test --reporter expanded ci/preview_test.dart > shotlog 2>&1 || { head -20 shotlog | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
+          command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          convert home.png -quality 49 home.jpg
+          convert routine.png -quality 62 routine.jpg
+      - if: always()
+        run: |
+          base64 -w0 home.jpg | fold -w 3900 | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::home $chunk"; done
+      - if: always()
+        run: |
+          base64 -w0 routine.jpg | fold -w 3900 | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::routine $chunk"; done

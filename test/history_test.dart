@@ -131,10 +131,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Checkbox).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('مقایسه (2/2)'));
+    await tester.tap(find.text('مقایسه (۲/۲)'));
     await tester.pumpAndSettle();
     expect(find.text('قبل و بعد'), findsOneWidget);
-    expect(find.text('تغییر +4.00'), findsOneWidget);
+    expect(find.text('تغییر +۴.۰۰'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('حذف کل تاریخچه'));
@@ -153,11 +153,11 @@ void main() {
   testWidgets('chart skips gaps and shows negative data', (tester) async {
     final entries = _Store().items;
     await tester.pumpWidget(MaterialApp(home: ProgressPage(entries)));
-    expect(find.text('+4.00'), findsOneWidget);
-    expect(find.textContaining('2 از 3'), findsOneWidget);
+    expect(find.text('+۴.۰۰'), findsOneWidget);
+    expect(find.textContaining('۲ از ۳'), findsOneWidget);
     await tester.tap(find.text('گونه‌ی چپ'));
     await tester.pumpAndSettle();
-    expect(find.text('-2.00'), findsWidgets);
-    expect(find.textContaining('3 از 3'), findsOneWidget);
+    expect(find.text('-۲.۰۰'), findsWidgets);
+    expect(find.textContaining('۳ از ۳'), findsOneWidget);
   });
 }

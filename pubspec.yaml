@@ -1,14 +1,13 @@
 name: dermis
 description: Offline portrait and skin appearance analysis
 publish_to: none
-version: 1.9.0+11
+version: 2.0.0+12
 environment:
   sdk: '>=3.8.0 <4.0.0'
 dependencies:
   flutter_localizations:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  archive: ^4.0.7
   http: ^1.4.0
   pdf: 3.11.3
   flutter:
@@ -21,6 +20,8 @@ flutter:
   assets:
     - assets/
     - fonts/OFL.txt
+    - fonts/Alexandria-OFL.txt
+    - fonts/Markazi-OFL.txt
     - art/portrait.png
   fonts:
     - family: Vazirmatn
@@ -29,3 +30,9 @@ flutter:
     - family: WelcomeEmoji
       fonts:
         - asset: fonts/ios15.4emoji_kzv.ttf
+    - family: Alexandria
+      fonts:
+        - asset: fonts/Alexandria.ttf
+    - family: Markazi
+      fonts:
+        - asset: fonts/Markazi.ttf
