@@ -324,7 +324,7 @@ class _MapViewerState extends State<MapViewer> {
                     opacity,
                     (v) => setState(() => opacity = v),
                   ),
-                  control('عکس اصلی', split, (v) => setState(() => split = v)),
+                  control('مقایسه', split, (v) => setState(() => split = v)),
                 ],
                 const Text(
                   'برای بزرگ‌نمایی از دو انگشت استفاده کن. با لمس هر قسمت، نقشه‌ی همون ناحیه رو ببین.',
