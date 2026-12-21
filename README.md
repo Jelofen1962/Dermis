@@ -68,6 +68,10 @@ A dedicated YOLOv8s detector scans the face and four overlapping crops of
 the decoded image. It uses five 640 × 640 inputs with aspect-preserving
 padding. A center must land on usable measured skin. Scores below 0.20
 are dropped and non-maximum suppression merges boxes at IoU 0.40.
+Across different views, nested boxes also merge when at least 90% of the
+smaller area overlaps and each center offset is at most 25% of the smaller
+span on that axis. Higher scores win, with earlier views breaking ties.
+These thresholds are provisional. See [Phase 12](SCAN-AUDIT.md#phase-12-private-retest).
 Open **Model spot candidates** to inspect them. These uncalibrated candidates
 can overlap local color and texture groups. Never add those counts.
 

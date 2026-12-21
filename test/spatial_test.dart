@@ -17,6 +17,18 @@ import 'appearance_test.dart' show sample;
 import 'details_test.dart' show detail;
 
 void main() {
+  test('nested boxes merge only across views near the same center', () {
+    final wide = <double>[.5, .5, .08, .08, .8, 0];
+    List<Mark> scan(double x, double view) {
+      final tight = <double>[x, .5, .03, .03, .8, view];
+      return mergeSpots([...tight, ...wide], (_) => true);
+    }
+
+    expect(scan(.505, 1).single.view, 0);
+    expect(scan(.52, 1), hasLength(2));
+    expect(scan(.5, 0), hasLength(2));
+  });
+
   test(
     'duplicate crops, padding, low scores and masked centers are removed',
     () {

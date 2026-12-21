@@ -186,6 +186,9 @@ bool _finePatterns(DetailInput input, List<int> skin, List<Mark> marks) {
   final dy = (large * grid / h).ceil();
   final found = <Mark>[];
   var tested = 0;
+  // First pixel whose center is in or beyond this half-open grid cell.
+  int start(int edge, int size) => (edge * size + (grid - 1) ~/ 2) ~/ grid;
+
   for (final cell in skin) {
     final col = cell % grid;
     final row = cell ~/ grid;
@@ -202,10 +205,10 @@ bool _finePatterns(DetailInput input, List<int> skin, List<Mark> marks) {
       }
     }
     if (!inside) continue;
-    final endX = (col + 1) * w ~/ grid;
-    final endY = (row + 1) * h ~/ grid;
-    for (var y = row * h ~/ grid; y < endY; y++) {
-      for (var x = col * w ~/ grid; x < endX; x++) {
+    final endX = start(col + 1, w);
+    final endY = start(row + 1, h);
+    for (var y = start(row, h); y < endY; y++) {
+      for (var x = start(col, w); x < endX; x++) {
         final i = y * w + x;
         final center = gray[i];
         tested++;

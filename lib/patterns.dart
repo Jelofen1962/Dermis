@@ -45,6 +45,8 @@ class Mark {
 
 const spotThreshold = .20;
 const overlapLimit = .4;
+const nestedCoverage = .9;
+const nestedOffset = .25;
 
 // Detector boxes are normalized center x, y, width, height, model score and view.
 // Suppress duplicates across all views before assigning to a facial region.
@@ -89,7 +91,13 @@ List<Mark> mergeSpots(List<double> raw, bool Function(int) usable) {
       ),
     );
   }
-  candidates.sort((a, b) => b.confidence!.compareTo(a.confidence!));
+  candidates.sort((a, b) {
+    final score = b.confidence!.compareTo(a.confidence!);
+    if (score != 0) return score;
+    final view = a.view!.compareTo(b.view!);
+    if (view != 0) return view;
+    return a.cell!.compareTo(b.cell!);
+  });
   final kept = <Mark>[];
   double area(Rect box) => box.width * box.height;
   for (final m in candidates) {
@@ -97,8 +105,15 @@ List<Mark> mergeSpots(List<double> raw, bool Function(int) usable) {
       final overlap = m.bounds.intersect(k.bounds);
       if (overlap.isEmpty) return false;
       final shared = area(overlap);
-      return shared / (area(m.bounds) + area(k.bounds) - shared) >=
-          overlapLimit;
+      final a = m.bounds;
+      final b = k.bounds;
+      if (shared / (area(a) + area(b) - shared) >= overlapLimit) return true;
+      // A tighter crop can localize the same mark with a smaller box.
+      if (m.view == k.view) return false;
+      final delta = a.center - b.center;
+      return shared >= nestedCoverage * math.min(area(a), area(b)) &&
+          delta.dx.abs() <= nestedOffset * math.min(a.width, b.width) &&
+          delta.dy.abs() <= nestedOffset * math.min(a.height, b.height);
     }))
       continue;
     kept.add(m);

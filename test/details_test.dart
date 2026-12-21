@@ -27,6 +27,22 @@ DetailInput detail({double span = 220}) {
 }
 
 void main() {
+  test('fine samples follow pixel centers on uneven grids', () {
+    final gray = Uint8List(2048 * 1537)..fillRange(0, 2048 * 1537, 128);
+    gray[76 * 2048 + 100] = 100;
+    final result = measure(
+      sample(),
+      detail: (
+        parts: detail().parts,
+        gray: gray,
+        width: 2048,
+        height: 1537,
+        eyeSpan: 220.0,
+      ),
+    );
+    expect(result[Zone.left]!.marks.single.cell, 50 * grid + 50);
+  });
+
   test('fine detail works at the full 3072 pixel limit', () {
     final input = detail();
     final gray = Uint8List(3072 * 2048)..fillRange(0, 3072 * 2048, 128);

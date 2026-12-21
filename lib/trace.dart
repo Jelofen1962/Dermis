@@ -139,6 +139,8 @@ Map<String, Object?> scanTrace(
       'fusionMinColorBoxFraction': fusionOverlap,
       'modelMinimum': spotThreshold,
       'nmsIoU': overlapLimit,
+      'crossViewMinContainment': nestedCoverage,
+      'crossViewMaxCenterOffsetFraction': nestedOffset,
       'redDeltaAAbove': redThreshold,
       'darkDeltaLBelow': darkThreshold,
       'backgroundRadiiPx': backgroundRadii,

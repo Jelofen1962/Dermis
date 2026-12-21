@@ -71,6 +71,24 @@ void main() {
         file('output').writeAsStringSync(
           jsonEncode({
             'regions': readings.length,
+            if (Platform.environment['RETEST'] == '1')
+              'audit': {
+                for (final entry in readings.entries)
+                  entry.key.name: {
+                    'strong': entry.value.strong,
+                    'coverage': entry.value.coverage,
+                    'spot': [
+                      for (final m in entry.value.marks)
+                        if (m.kind == PatternKind.spot)
+                          [
+                            m.bounds.left,
+                            m.bounds.top,
+                            m.bounds.width,
+                            m.bounds.height,
+                          ],
+                    ],
+                  },
+              },
             'patterns': patterns,
             'eye_limits': eyeLimitations(map, readings),
             'boxes': [

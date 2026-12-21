@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      retest:
+        description: Compare a private original with its previous scan export
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -36,6 +41,8 @@ jobs:
           if-no-files-found: error
       - name: Test held-out evaluation and calibration
         run: python ci/test_benchmark.py
+      - name: Test original-photo comparison
+        run: python ci/test_retest.py
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.32.8'
@@ -47,6 +54,13 @@ jobs:
           flutter pub get
           flutter analyze ci/portrait_test.dart
           flutter test --no-pub test/tone_test.dart
+          flutter test --no-pub test/details_test.dart test/spatial_test.dart
+      - name: Repeat private original and compare previous scan
+        if: github.event_name == 'workflow_dispatch' && inputs.retest
+        env:
+          RETEST_URL: ${{ secrets.RETEST_URL }}
+          RETEST_SHA256: ${{ secrets.RETEST_SHA256 }}
+        run: python ci/retest.py
       - name: Measure portrait coverage and evaluate available reference labels
         env:
           PORTRAIT_URL: ${{ github.event_name == 'workflow_dispatch' && secrets.PORTRAIT_URL || '' }}

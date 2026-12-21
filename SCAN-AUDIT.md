@@ -53,3 +53,35 @@ For a useful issue report, record the app version, device and ABI, source and de
 The original review is a single-photo observation. The source photograph and reference annotations were not in the repository. No measured improvement on that photograph or population-level accuracy can be inferred from these changes.
 
 For a blinded evaluation, freeze the detector thresholds before inspecting held-out cases. Separate subjects between development and evaluation. Have independent reviewers label visible candidates and draw skin and pigmentation masks, then adjudicate disagreements. Use one-to-one matching of boxes at a declared IoU threshold such as 0.50. Count duplicate predictions as false positives. Include rejected photos and missing measures in the coverage report. Report precision, recall and F1, pixel IoU, usable reference-skin coverage and absolute-agreement ICC for repeated controlled captures with confidence intervals, overall and by acquisition group. The proposed 85% precision and recall, 90% skin IoU and coverage, 75% pigmentation IoU and 0.90 ICC remain targets.
+
+## Phase 12 private retest
+
+Fine-detail sampling assigns each native pixel by its center, including on
+non-integer grid scales. Cross-view detection now checks near-concentric
+nested boxes as well as IoU. The live export records both thresholds.
+These changes require visual review for missed adjacent marks.
+
+1. Keep the previous spatial export and camera original private. Prepare a ZIP
+   with exactly two top-level files, `original.jpg` or `original.png` (20 MiB
+   maximum, up to 24 MP and 8192 px per side) and `analysis.json` (8 MiB
+   maximum, schema 2 or 3 with detections, from that same photo). Confirm
+   identity yourself. The ZIP checksum protects transfer, and matching
+   dimensions alone cannot establish identity. For different decoded sizes
+   use the manual input-loss check above.
+2. Only with permission to process this portrait on GitHub-hosted runners,
+   configure repository Actions secrets `RETEST_URL` (short-lived signed
+   HTTPS download) and `RETEST_SHA256` (lowercase ZIP digest). Select
+   **Model export → Run workflow → main** and enable the private comparison.
+   Remove the secrets and revoke the URL after the run. Ordinary pushes
+   use synthetic regressions and public evaluation without this input.
+3. The runner repeats inference and Dart measurement twice. It checks
+   exact agreement of the recorded outputs, retention of measured regions
+   and detailed eligibility. It matches prior and current model boxes in
+   shared regions one-to-one at IoU ≥ 0.50. A change triggers a review
+   warning. Logs expose check status, never the photo, box coordinates or
+   counts. Temporary private inputs and measurements are excluded from artifacts.
+4. Complete the same-photo checklist above with the resulting Android build.
+   The runner approximates Canvas with OpenCV and uses full-resolution parsing.
+   It cannot verify the document picker, low-memory fallback or device rendering.
+   Record misses, duplicates and false alarms against the original privately.
+   Agreement with a previous prediction does not establish accuracy.
