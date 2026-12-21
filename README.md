@@ -14,11 +14,13 @@ Only the model export and Flutter build workflows belong in this repository.
 
 ۲. روی ناحیه‌های صورت بزن و لایه‌ها رو ببین. تعداد نقاط و درصد انجام روتین، نمره‌ی سلامت پوست نیستن.
 
-۳. از «راهنما» بررسی دلخواهت رو انتخاب کن. جواب‌ها رو مرور کن و کلید شخصی گپ‌جی‌پی‌تی رو وارد کن. ارسال ممکنه هزینه داشته باشه. بعد از تأیید، توضیح، محصولات و مراحل صبح و شب به‌ترتیب در برنامه ظاهر می‌شن.
+۳. توی «فضای من» به «تنظیمات هوش مصنوعی» برو. برای بررسی آفلاین «فقط روی گوشی» رو انتخاب کن. برای راهنمای آنلاین، سرویس رو انتخاب کن و کلید شخصی‌ات رو وارد کن. آزمایش اتصال فقط یک پیام کوتاه می‌فرسته. اگه «روی این گوشی بمونه» رو روشن نکنی، با بسته شدن کامل برنامه کلید پاک می‌شه. هر وقت خواستی می‌تونی همین‌جا کلید رو عوض یا حذف کنی.
+
+توی «راهنما» بررسی دلخواهت رو انتخاب کن و جواب‌ها رو مرور کن. با تأیید تو، نتیجه‌ی بررسی و جواب‌ها برای ساخت برنامه فرستاده می‌شن. آزمایش اتصال و ساخت برنامه ممکنه هزینه داشته باشن. توضیح، محصولات و مراحل صبح و شب به‌ترتیب نمایش داده می‌شن.
 
 ۴. توی تقویم هر قدم رو که انجام دادی تیک بزن. یادآور هر نوبت رو جدا روشن کن و ساعت بده. فعال کردن برنامه‌ی جدید، مراحل و تیک‌های امروز رو جایگزین می‌کنه.
 
-## Android 2.0 • Jelofen
+## Android 2.1 • Jelofen
 
 | Surface | Behavior |
 | --- | --- |
@@ -28,6 +30,12 @@ Only the model export and Flutter build workflows belong in this repository.
 | Calendar | Persian interface and digits, Gregorian dates, morning/evening schedules. Reminders start off. Android may defer notifications in idle mode. |
 | History | Saves previews and measurements privately when enabled. The technical PDF stays English. |
 
+### Compare the interface concepts
+
+[The Persian preview](design/index.html) shares the sample portrait and routine across three designs. **مروارید** emphasizes daily progress, **دفترچه** pairs large portraits with Markazi Text, and **شکوفه** uses dimensional product illustrations. On a wide screen the three views appear side by side. Use the floating navigation to focus on one view and «کنار هم» to return. On a phone, switch views with the floating navigation. Try checking a step, changing the day, or selecting a photo marker. The sample data resets on reload. The bell simulates a reminder and never schedules notifications.
+
+The preview uses the existing portrait and Vazirmatn files. The GitHub Actions preview bundle also embeds the two display fonts and their licenses. Each HTML file works offline. The design selector changes only the preview.
+
 ### GitHub Actions build
 
 Push to main to run [Model export](.github/workflows/model-export.yml). A successful export triggers [Flutter build](.github/workflows/flutter-build.yml) using the same revision. The runners prepare Flutter 3.32.8, Java 17, Android 35 and the verified model bundle. The app targets Android 9 or newer. The launcher, FileProvider, scan service and alarm receiver are declared in the checked-in Android manifest. The rest of the Android host is generated in CI.
@@ -36,9 +44,11 @@ Vazirmatn is bundled with its OFL. [ci/fonts.sh](ci/fonts.sh) fetches Alexandria
 
 ### Network and privacy
 
-Regular builds use only `gapgpt-gemma-26b-a4b` via `https://api.gapgpt.ir/v1/chat/completions`. The user explicitly confirms one potentially billable request. The API receives numerical measurements, quality, model pattern descriptions and optional answers. The app excludes the image, local name, avatar, archive and precise face coordinates. Remote providers may retain submitted data. Keys live in the current form, never in saved plans, source files, logs or build arguments. Rotate exposed credentials. A cloud vault binding does not provision Android clients.
+Regular builds offer on-device analysis and optional GapGPT guidance through `gapgpt-gemma-26b-a4b` at `https://api.gapgpt.ir/v1/chat/completions`. Open Settings → AI settings from the profile or guide. Entering or replacing a key sends a short connection probe when you tap save. A failed check preserves the previous configuration. A plan requires separate confirmation. Both requests may incur charges. Only the plan request includes measurements, quality, model pattern descriptions and optional answers. The app excludes the image, local name, avatar, archive and precise face coordinates. Remote providers may retain submitted data.
 
-For a **Gemini development build**, manually dispatch Flutter build on main with a successful main `model_run_id` and `developer_mode` enabled. Choose the Gemini switch in the guide, enter a separate key and run the small connection check. The probe sends only a short instruction to `gemini-3.8-flash`. Confirm separately before generating a plan. Model availability depends on the Google account and endpoint. A failed probe blocks generation. There is no silent fallback to another provider. Normal automated builds leave this option out.
+Provider choice persists. Each key stays in memory unless you enable encrypted storage for that provider. To change retention without replacing a key, leave the field blank and save. Offline mode disables online requests while preserving stored keys. Deleting the active key switches to offline mode and leaves existing plans, history and reminders intact. Credentials stay out of the plan store, logs and build arguments. Rotate exposed credentials. A cloud vault binding does not provision Android clients.
+
+For a **Gemini development build**, manually dispatch Flutter build on main with a successful main `model_run_id` and `developer_mode` enabled. Choose Gemini in AI settings and enter its own key. Saving Gemini settings probes `gemini-3.8-flash` with a short instruction. Availability depends on the Google account and endpoint. There is no silent fallback to another provider. Normal automated builds leave Gemini out.
 
 ### Response contract
 

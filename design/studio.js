@@ -57,7 +57,7 @@ function home() {
   const scan = `<button data-page="2" class="portrait">${photo}<span><small>آخرین بررسی ‌·‌ ۱۶ آذر</small><strong>پوستت از نزدیک</strong></span><i>${icon('scan')}</i></button>`;
   const plan = `<div class="split"><h2>قدم‌های امروز</h2><button data-page="1">تقویم ${icon('arrow')}</button></div>${strip}`;
   const upcoming = `<button class="next" data-page="1">${next?bottle(next[0]):icon('check')}<span><small>${next?'قدم بعدی ‌·‌ '+next[2]:'امروز'}</small><strong>${next?next[1]:'روتینت کامل شد'}</strong></span>${icon('arrow')}</button>`;
-  if(style==='journal') return `${scan}${greeting}<div class="journalPlan"><small>روتین امروز ‌·‌ ${fa(n)} از ۵</small><h2>${next?'وقت '+next[1]+'ه':'برای امروز کافیه'}</h2>${bar(3)}${strip}${enter(1,'تقویم مراقبت')}</div>`;
+  if(style==='journal') return `${scan}${greeting}<div class="journalPlan"><small>روتین امروز ‌·‌ ${fa(n)} از ۵</small><h2>${next?'قدم بعدی ‌·‌ '+next[1]:'برای امروز کافیه'}</h2>${bar(3)}${strip}${enter(1,'تقویم مراقبت')}</div>`;
   if(style==='bloom') return `${greeting}<div class="stage">${products}<div><small>مراقبت امروز</small><h1>${fa(n*20)}٪</h1>${enter(1,'روتین من')}</div></div>${plan}<div class="pair">${scan}${upcoming}</div>`;
   return `${greeting}${progress}${plan}${scan}${upcoming}`;
 }

@@ -130,7 +130,8 @@ nav [aria-current]{padding-inline:18px}
 .point i{inline-size:13px;block-size:13px;border-radius:50%;background:white;box-shadow:0 0 0 5px #fff5,0 2px 8px #32243663}
 .point span{position:absolute;inset-block-start:52px;background:#25192edb;padding:6px 12px;white-space:nowrap;font-size:12px;border-radius:18px;backdrop-filter:blur(12px)}
 .point span:before{content:"";position:absolute;block-size:22px;inline-size:1px;background:white;inset-block-end:100%;inset-inline-start:50%}
-.p0{top:23%;left:60%}.p1{top:47%;left:30%}.p2{top:53%;left:65%}.p3{top:50%;left:81%}.p4{top:57%;left:19%}
+.point span{pointer-events:none}
+.p0{top:24%;left:60%}.p1{top:46%;left:33%}.p2{top:53%;left:63%}.p3{top:46%;left:81%}.p4{top:63%;left:16%}
 .p3 span{inset-inline-start:-22px}.p3 span:before{inset-inline-start:44px}
 .p4 span{inset-inline-end:-22px}.p4 span:before{inset-inline-start:auto;inset-inline-end:44px}
 .sheet{position:relative;margin-block-start:-32px;padding:20px 16px 104px;background:#f8f6fa;border-radius:32px 32px 0 0}
@@ -166,6 +167,7 @@ nav [aria-current]{padding-inline:18px}
 [data-style=journal] .photo{border-radius:160px 160px 12px 12px;margin-block-start:68px}
 [data-style=journal] .photo:before{background:none}
 [data-style=journal] .photo img{border-radius:inherit}
+[data-style=journal] .p0{top:19%}
 [data-style=journal] .photo .top{position:absolute;inset-inline:0;inset-block-end:calc(100% + 12px);padding:0;color:var(--ink);justify-content:space-between}
 [data-style=journal] .photo h1{font-size:28px}
 [data-style=journal] .photo .top button{background:white}
@@ -209,7 +211,7 @@ nav [aria-current]{padding-inline:18px}
 [data-style=bloom] .tabs{background:#ddd3eb70}
 [data-style=bloom] .tabs [aria-pressed=true]{background:#fffc;box-shadow:var(--lift)}
 [data-style=bloom] .step{min-block-size:94px}
-[data-style=bloom] .step>b{order:1}
+[data-style=bloom] .step>b{background:var(--soft);inline-size:24px;line-height:24px;text-align:center;border-radius:50%}
 [data-style=bloom] .step .check{order:-1}
 [data-style=bloom] .step .bottle{order:2}
 [data-style=bloom] .photo{margin:12px 12px 0;border-radius:34px;overflow:hidden}
@@ -227,6 +229,7 @@ nav [aria-current]{padding-inline:18px}
   footer{padding:10px}
 }
 @media(max-width:364px){
+  .week{margin-inline:-10px}
   .stage .products{transform:scale(.78);transform-origin:0 100%}
   .step{padding-inline:9px;gap:6px}
   .progress{padding-inline:10px;gap:8px}
@@ -238,6 +241,9 @@ nav [aria-current]{padding-inline:18px}
   h1,[data-style=bloom] h1{font-size:19px}
   [data-style=journal] h1{font-size:26px}
   .photo .top{padding:12px}
+  .p0{top:27%}
+  .p4{left:18%;top:66%}
+  .p1{left:36%}
 }
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{animation:none!important;transition:none!important}
