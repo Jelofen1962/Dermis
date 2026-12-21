@@ -482,7 +482,10 @@ class _LayerPickerState extends State<LayerPicker> {
         curve: Curves.easeOutCubic,
         child: Container(
           width: width,
-          padding: EdgeInsets.symmetric(horizontal: narrow ? 0 : 3, vertical: 3),
+          padding: EdgeInsets.symmetric(
+            horizontal: narrow ? 0 : 3,
+            vertical: 3,
+          ),
           decoration: BoxDecoration(
             color: const Color(0xd824202a),
             borderRadius: BorderRadius.circular(24),
