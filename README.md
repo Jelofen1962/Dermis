@@ -67,7 +67,7 @@ fail. Uninstalling erases local history and recommendations.
 
 ## Appearance measurements
 
-Android decodes upright sRGB up to 3072 pixels on the long side. A separate
+Android decodes upright sRGB up to 24 MP and 8192 pixels per side. A separate
 640-pixel thumbnail locates the face. The display and optional portrait JPEG
 retain the decoded dimensions. Color, mask and maps share a 1024 × 1024
 grid in normalized image coordinates. SegFormer normally takes 1024 × 1024
