@@ -1,3 +1,4 @@
+import 'labels.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show ImageByteFormat;
@@ -228,14 +229,14 @@ class _AdvicePageState extends State<AdvicePage> {
             leading: const Icon(Icons.person_outline),
             title: const Text('پروفایل پوستی من'),
             subtitle: Text('${profile.length} مورد روی گوشی ذخیره شده'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(Icons.chevron_left),
             onTap: editProfile,
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.history),
             title: const Text('پیشنهادهای قبلی'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(Icons.chevron_left),
             onTap: () => open<void>(AdviceHistory(store)),
           ),
           const Divider(height: 32),
@@ -247,7 +248,7 @@ class _AdvicePageState extends State<AdvicePage> {
               isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'انتخاب بررسی',
-                border: OutlineInputBorder(),
+                
               ),
               items: [
                 if (current != null)
@@ -323,7 +324,7 @@ class _AdvicePageState extends State<AdvicePage> {
                   for (final layer in HeatLayer.values)
                     CheckboxListTile(
                       value: maps.contains(layer),
-                      title: Text(layer.title),
+                      title: Text(labelFa(layer.label)),
                       onChanged: (_) => setState(() {
                         if (!maps.remove(layer)) maps.add(layer);
                       }),
@@ -572,7 +573,8 @@ class _FilesPageState extends State<_FilesPage> {
             ),
             if (busy) const LinearProgressIndicator(),
             const Divider(height: 32),
-            SelectableText(input.message),
+            SelectableText(input.prompt),
+ ExpansionTile(title:const Text('اطلاعات همراه درخواست'),children:[for(final entry in input.documents.entries)SelectableText(entry.value)]),
           ],
         ),
       ),

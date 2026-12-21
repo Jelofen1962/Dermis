@@ -1,3 +1,4 @@
+import 'labels.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -7,15 +8,15 @@ import 'history.dart';
 import 'regions.dart';
 
 const _caution =
-    'Check exposure, eye distance and pose before comparing. Older scans used different models and sampling rules. These changes describe photos and can reflect different sample quality or regions. They cannot establish changes in skin health.';
+    'نور، فاصله و زاویه‌ی عکس‌ها رو یکسان نگه دار. تفاوت عکس‌ها یا نسخه‌ی برنامه می‌تونه روی نتیجه اثر بذاره.';
 
 String valueText(num? value) {
-  if (value == null) return 'Unavailable';
+  if (value == null) return 'نامشخص';
   return value is int ? value.toString() : value.toStringAsFixed(2);
 }
 
 String changeText(num? before, num? after) {
-  if (before == null || after == null) return 'Unavailable';
+  if (before == null || after == null) return 'نامشخص';
   final delta = after - before;
   if (delta.abs() < .005) return '0';
   return '${delta > 0 ? "+" : ""}${valueText(delta)}';
@@ -43,7 +44,7 @@ class _Areas extends StatelessWidget {
     children: [
       for (final area in areas)
         ChoiceChip(
-          label: Text(area),
+          label: Text(labelFa(area)),
           selected: area == selected,
           onSelected: (_) => onSelect(area),
         ),
@@ -80,7 +81,7 @@ class _ProgressPageState extends State<ProgressPage> {
     final range = math.max(1.0, high - low);
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Progress')),
+      appBar: AppBar(title: const Text('روند تغییرات')),
       body: SafeArea(
         child: ListView.builder(
           padding: const EdgeInsets.all(20),
@@ -102,32 +103,32 @@ class _ProgressPageState extends State<ProgressPage> {
                     value: key,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Measurement',
-                      border: OutlineInputBorder(),
+                      labelText: 'انتخاب معیار',
+                      
                     ),
                     items: [
                       for (final name in metrics)
-                        DropdownMenuItem(value: name, child: Text(name)),
+                        DropdownMenuItem(value: name, child: Text(labelFa(name))),
                     ],
                     onChanged: (next) => setState(() => metric = next),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Change from first to last available measurement',
+                    'تغییر از اولین بررسی تا امروز',
                     style: text.titleSmall,
                   ),
                   Text(
                     available.length < 2
-                        ? 'Needs two measurements'
+                        ? 'دو بررسی لازمه'
                         : changeText(available.first, available.last),
                     style: text.headlineMedium,
                   ),
                   Text(
-                    '${available.length} of ${entries.length} analyses · Oldest first',
+                    '${available.length} از ${entries.length} بررسی • از قدیم به جدید',
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'Percentage changes are in percentage points. Bars share a zero baseline.',
+                    'ستون‌ها از صفر شروع می‌شن. تغییر درصدها برحسب واحد درصده.',
                   ),
                   const Text(_caution),
                   const Divider(height: 32),
@@ -152,7 +153,7 @@ class _ProgressPageState extends State<ProgressPage> {
                       Text(valueText(value), style: text.titleMedium),
                     ],
                   ),
-                  if (quality != null) Text(quality, style: text.bodySmall),
+                  if (quality != null) Text(labelFa(quality), style: text.bodySmall),
                   if (value != null)
                     _Bar((0 - low) / range, (value - low) / range),
                 ],
@@ -222,13 +223,13 @@ class _AnalysisPageState extends State<AnalysisPage> {
 
   Widget preview(File? file, String label) {
     if (file == null) {
-      return const Center(child: Text('No saved photo'));
+      return const Center(child: Text('عکسی ذخیره نشده'));
     }
     return Image.file(
       file,
       semanticLabel: label,
       fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => const Center(child: Text('Photo unavailable')),
+      errorBuilder: (_, _, _) => const Center(child: Text('عکس در دسترس نیست')),
     );
   }
 
@@ -241,7 +242,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
     final metrics = metricsFor(items, area);
     final predictions = {for (final a in items) ...a.predictions.keys};
     return Scaffold(
-      appBar: AppBar(title: Text(pair ? 'Before and after' : 'Saved analysis')),
+      appBar: AppBar(title: Text(pair ? 'قبل و بعد' : 'بررسی قبلی')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -261,7 +262,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 ),
               ),
             if (entries.any((e) => e.photo != null))
-              const Text('Pinch to zoom. Drag to pan.'),
+              const Text('با دو انگشت بزرگ کن و با کشیدن جابه‌جا شو.'),
             const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -273,7 +274,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                       children: [
                         if (pair)
                           Text(
-                            entry == entries.first ? 'Before' : 'After',
+                            entry == entries.first ? 'قبل' : 'بعد',
                             style: text.titleMedium,
                           ),
                         if (entry.name.isNotEmpty)
@@ -294,12 +295,12 @@ class _AnalysisPageState extends State<AnalysisPage> {
             ),
             const SizedBox(height: 12),
             for (final a in items)
-              Text('${a.date} · ${a.quality[area] ?? "Region unavailable"}'),
+              Text('${a.date} · ${labelFa(a.quality[area] ?? "ناحیه مشخص نیست")}'),
             if (pair)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
                 child: Text(
-                  'Change is after minus before. Percentages change in percentage points.',
+                  'تغییر یعنی مقدار جدید منهای مقدار قبلی.',
                 ),
               ),
             for (final metric in metrics)
@@ -308,16 +309,16 @@ class _AnalysisPageState extends State<AnalysisPage> {
               ]),
             if (area == whole) ...[
               const Divider(height: 32),
-              Text('Whole-photo patterns', style: text.titleMedium),
+              Text('الگوهای کلی عکس', style: text.titleMedium),
               for (final key in predictions) ...[
                 const SizedBox(height: 12),
-                Text(key, style: text.titleSmall),
+                Text(labelFa(key), style: text.titleSmall),
                 for (final a in items)
-                  Text('${a.date} · ${a.predictions[key] ?? "Unavailable"}'),
+                  Text('${a.date} · ${labelFa(a.predictions[key] ?? "Unavailable")}'),
               ],
               const SizedBox(height: 12),
               const Text(
-                'Experimental model scores describe image patterns. They are uncalibrated and cannot diagnose a condition.',
+                'این مدل‌ها آزمایشی‌ان و برای تشخیص بیماری نیستن.',
               ),
             ],
           ],
@@ -335,15 +336,15 @@ class _AnalysisPageState extends State<AnalysisPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: Theme.of(context).textTheme.titleSmall),
+            Text(labelFa(label), style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 6),
             Wrap(
               spacing: 14,
               children: [
                 if (pair) ...[
-                  Text('Before ${valueText(values.first)}'),
-                  Text('After ${valueText(values.last)}'),
-                  Text('Change ${changeText(values.first, values.last)}'),
+                  Text('قبل ${valueText(values.first)}'),
+                  Text('بعد ${valueText(values.last)}'),
+                  Text('تغییر ${changeText(values.first, values.last)}'),
                 ] else
                   Text(valueText(values.single)),
               ],

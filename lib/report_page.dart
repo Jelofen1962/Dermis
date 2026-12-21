@@ -1,3 +1,4 @@
+import 'labels.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -27,9 +28,9 @@ class _ReportPageState extends State<ReportPage> {
       if (!mounted) return;
       const channel = MethodChannel('dermis/photo');
       final saved = await channel.invokeMethod<bool>('saveReport', bytes);
-      if (saved == true) message = 'Report saved.';
+      if (saved == true) message = 'گزارش ذخیره شد.';
     } catch (error) {
-      message = 'Could not save the report. Try another location.';
+      message = 'گزارش ذخیره نشد. جای دیگه‌ای انتخاب کن.';
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -45,12 +46,12 @@ class _ReportPageState extends State<ReportPage> {
     final theme = Theme.of(context);
     final text = theme.textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Appearance report')),
+      appBar: AppBar(title: const Text('نتیجه‌ی بررسی')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text('Analyzed ${report.date} · Local time'),
+            Text('بررسی ${report.date}'),
             const SizedBox(height: 12),
             Card(
               color: theme.colorScheme.primaryContainer,
@@ -60,12 +61,12 @@ class _ReportPageState extends State<ReportPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Appearance and sampling', style: text.titleLarge),
-                    Text(report.coverage),
+                    Text('خلاصه‌ی عکس', style: text.titleLarge),
+                    Text(labelFa(report.coverage)),
                     for (final item in report.summary.entries)
                       Padding(
                         padding: const EdgeInsets.only(top: 10),
-                        child: Text('${item.key}   ${item.value}'),
+                        child: Text('${labelFa(item.key)}   ${labelFa(item.value)}'),
                       ),
                   ],
                 ),
@@ -73,63 +74,50 @@ class _ReportPageState extends State<ReportPage> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Averages use eligible regions equally. Counts can overlap. These measurements cannot grade skin health.',
+              'هر ناحیه‌ی قابل بررسی سهم یکسانی داره. نشانه‌ها ممکنه همپوشانی داشته باشن و معیار سلامت نیستن.',
             ),
             const SizedBox(height: 16),
-            Text(report.guidance),
-            for (final note in report.observations) Text(note),
-            const SizedBox(height: 16),
+
             FilledButton.icon(
               onPressed: saving ? null : save,
               icon: const Icon(Icons.picture_as_pdf_outlined),
-              label: Text(saving ? 'Saving…' : 'Save PDF'),
+              label: Text(saving ? 'در حال ذخیره' : 'ذخیره‌ی PDF'),
             ),
             const Text(
-              'Includes measurements and model results. Your photo stays out of the PDF. Choose a private location.',
+              'گزارش فنی به انگلیسی و بدون عکس ذخیره می‌شه.',
             ),
             const SizedBox(height: 24),
-            Text('Regional results', style: text.titleLarge),
-            const Text('Left and right follow the photo.'),
+            Text('بررسی ناحیه‌ها', style: text.titleLarge),
+            const Text('چپ و راست مطابق عکسه.'),
             for (final zone in Zone.values)
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
-                title: Text(zone.label),
+                title: Text(labelFa(zone.label)),
                 leading: CircleAvatar(radius: 7, backgroundColor: zone.color),
                 subtitle: Text(
                   report.readings[zone]?.strong == true
-                      ? 'Good sample'
-                      : 'Limited or unavailable',
+                      ? 'وضوح خوب'
+                      : 'وضوح محدود',
                 ),
                 children: [
                   for (final item in report.region(zone).entries)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(item.key),
-                      subtitle: Text(item.value),
+                      title: Text(labelFa(item.key)),
+                      subtitle: Text(labelFa(item.value)),
                     ),
                 ],
               ),
             const SizedBox(height: 16),
-            Text('Whole-photo patterns', style: text.titleLarge),
+            Text('الگوهای کلی عکس', style: text.titleLarge),
             for (final item in report.predictions.entries)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(item.key),
-                subtitle: Text(item.value),
+                title: Text(labelFa(item.key)),
+                subtitle: Text(labelFa(item.value)),
               ),
             const Text(
-              'Experimental model scores below 60% are inconclusive. Pixel groups are visual markers only.',
-            ),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('Reading the measurements'),
-              children: [
-                for (final note in methodNotes)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(note),
-                  ),
-              ],
+              'این اعداد میزان شباهت به الگوهای مدل رو نشون می‌دن و تشخیص پزشکی نیستن.',
             ),
           ],
         ),

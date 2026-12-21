@@ -1,3 +1,4 @@
+import 'package:dermis/labels.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -91,8 +92,8 @@ void main() {
   ) async {
     final report = demo(portrait(focus: 80));
     await tester.pumpWidget(MaterialApp(home: ReportPage(report)));
-    expect(find.textContaining('Withheld'), findsWidgets);
-    expect(find.text(report.coverage), findsOneWidget);
-    expect(find.text('Save PDF'), findsOneWidget);
+    expect(find.textContaining('داده‌ی کافی نداریم'), findsWidgets);
+    expect(find.text(labelFa(report.coverage)), findsOneWidget);
+    expect(find.text('ذخیره‌ی PDF'), findsOneWidget);
   });
 }

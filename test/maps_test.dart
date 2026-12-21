@@ -88,14 +88,14 @@ void main() {
     );
     final controller = viewer.transformationController!;
     controller.value = Matrix4.diagonal3Values(2, 2, 1);
-    await tester.tap(find.byTooltip('Show original'));
+    await tester.tap(find.byTooltip('نمایش عکس اصلی'));
     await tester.pumpAndSettle();
-    expect(find.text('Original photo'), findsOneWidget);
+    expect(find.text('عکس اصلی'), findsOneWidget);
     expect(controller.value.getMaxScaleOnAxis(), 2);
-    await tester.tap(find.byTooltip('Show analysis'));
-    await tester.tap(find.byTooltip('Reset zoom'));
+    await tester.tap(find.byTooltip('نمایش بررسی'));
+    await tester.tap(find.byTooltip('بازنشانی بزرگ‌نمایی'));
     await tester.pumpAndSettle();
     expect(controller.value.getMaxScaleOnAxis(), 1);
-    expect(find.text('Original photo'), findsNothing);
+    expect(find.text('عکس اصلی'), findsNothing);
   });
 }

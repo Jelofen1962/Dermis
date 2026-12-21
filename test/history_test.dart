@@ -115,9 +115,9 @@ void main() {
     await tester.tap(find.text('Save entry'));
     await tester.pumpAndSettle();
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('برگشت'));
     await tester.pumpAndSettle();
-    expect(find.text('Include portrait preview'), findsNothing);
+    expect(find.text('همراه با عکس'), findsNothing);
   });
 
   testWidgets('compares in time order and confirms deletion', (tester) async {
@@ -131,33 +131,33 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Checkbox).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Compare (2/2)'));
+    await tester.tap(find.text('مقایسه (2/2)'));
     await tester.pumpAndSettle();
-    expect(find.text('Before and after'), findsOneWidget);
-    expect(find.text('Change +4.00'), findsOneWidget);
+    expect(find.text('قبل و بعد'), findsOneWidget);
+    expect(find.text('تغییر +4.00'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Delete all history'));
+    await tester.tap(find.byTooltip('حذف کل تاریخچه'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('برگشت'));
     await tester.pumpAndSettle();
     expect(store.items, hasLength(3));
-    await tester.tap(find.byTooltip('Delete all history'));
+    await tester.tap(find.byTooltip('حذف کل تاریخچه'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete all'));
+    await tester.tap(find.text('حذف همه'));
     await tester.pumpAndSettle();
     expect(store.items, isEmpty);
-    expect(find.text('No saved analyses'), findsOneWidget);
+    expect(find.text('هنوز بررسی ذخیره‌شده‌ای نداری'), findsOneWidget);
   });
 
   testWidgets('chart skips gaps and shows negative data', (tester) async {
     final entries = _Store().items;
     await tester.pumpWidget(MaterialApp(home: ProgressPage(entries)));
     expect(find.text('+4.00'), findsOneWidget);
-    expect(find.textContaining('2 of 3'), findsOneWidget);
-    await tester.tap(find.text('Left cheek'));
+    expect(find.textContaining('2 از 3'), findsOneWidget);
+    await tester.tap(find.text('گونه‌ی چپ'));
     await tester.pumpAndSettle();
     expect(find.text('-2.00'), findsWidgets);
-    expect(find.textContaining('3 of 3'), findsOneWidget);
+    expect(find.textContaining('3 از 3'), findsOneWidget);
   });
 }

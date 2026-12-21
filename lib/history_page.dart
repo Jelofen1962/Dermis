@@ -24,7 +24,7 @@ class _EntryDialogState extends State<_EntryDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: Text(widget.name == null ? 'Save to history' : 'Rename analysis'),
+    title: Text(widget.name == null ? 'ذخیره در تاریخچه' : 'ویرایش نام'),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -33,8 +33,8 @@ class _EntryDialogState extends State<_EntryDialog> {
           maxLength: 60,
           onChanged: (value) => name = value,
           decoration: const InputDecoration(
-            labelText: 'Name (optional)',
-            hintText: 'Use analysis date',
+            labelText: 'نام دلخواه',
+            hintText: 'تاریخ بررسی',
           ),
         ),
         if (widget.name == null) ...[
@@ -42,11 +42,11 @@ class _EntryDialogState extends State<_EntryDialog> {
             contentPadding: EdgeInsets.zero,
             value: photo,
             onChanged: (value) => setState(() => photo = value!),
-            title: const Text('Include portrait preview'),
-            subtitle: const Text('For before-and-after photo comparisons'),
+            title: const Text('همراه با عکس'),
+            subtitle: const Text('برای مقایسه‌ی تغییرات'),
           ),
           const Text(
-            'Measurements and model results stay in this app on this device. Clearing the current photo keeps history. Uninstalling Dermis removes it.',
+            'نتیجه روی این گوشی ذخیره می‌شه و با حذف برنامه پاک می‌شه.',
           ),
         ],
       ],
@@ -54,11 +54,11 @@ class _EntryDialogState extends State<_EntryDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: const Text('برگشت'),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, (name: name, photo: photo)),
-        child: const Text('Save'),
+        child: const Text('ذخیره'),
       ),
     ],
   );
@@ -112,7 +112,7 @@ class _HistoryPageState extends State<HistoryPage> {
       );
       error = null;
     } catch (_) {
-      error = 'Could not load history. Try again.';
+      error = 'تاریخچه باز نشد. دوباره امتحان کن.';
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -125,7 +125,7 @@ class _HistoryPageState extends State<HistoryPage> {
       await action();
     } catch (_) {
       if (mounted) {
-        const bar = SnackBar(content: Text('Could not finish saving changes.'));
+        const bar = SnackBar(content: Text('ذخیره‌ی تغییرات انجام نشد.'));
         ScaffoldMessenger.of(context).showSnackBar(bar);
       }
     } finally {
@@ -144,23 +144,23 @@ class _HistoryPageState extends State<HistoryPage> {
 
   Future<void> delete(HistoryEntry? entry) async {
     final all = entry == null;
-    final target = entry?.title ?? 'All ${entries.length} saved entries';
+    final target = entry?.title ?? 'هر ${entries.length} مورد';
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: Text(all ? 'Delete all history?' : 'Delete this analysis?'),
+        title: Text(all ? 'حذف کل تاریخچه?' : 'این بررسی پاک بشه؟'),
         content: Text(
-          '$target will be permanently removed, including saved previews. Original photos and exported PDFs are unaffected.',
+          '$target همراه عکس‌های ذخیره‌شده برای همیشه پاک می‌شه. عکس گالری و گزارش‌های خروجی باقی می‌مونن.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: const Text('برگشت'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(all ? 'Delete all' : 'Delete'),
+            child: Text(all ? 'حذف همه' : 'حذف'),
           ),
         ],
       ),
@@ -190,11 +190,11 @@ class _HistoryPageState extends State<HistoryPage> {
     final pair = valid.reversed.where((e) => selected.contains(e.analysis!.id));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('History'),
+        title: const Text('تاریخچه'),
         actions: [
           if (!busy && error == null && entries.isNotEmpty)
             IconButton(
-              tooltip: 'Delete all history',
+              tooltip: 'حذف کل تاریخچه',
               onPressed: () => delete(null),
               icon: const Icon(Icons.delete_sweep_outlined),
             ),
@@ -209,7 +209,7 @@ class _HistoryPageState extends State<HistoryPage> {
                     ? () => open(AnalysisPage(pair.toList()))
                     : null,
                 icon: const Icon(Icons.compare_outlined),
-                label: Text('Compare (${selected.length}/2)'),
+                label: Text('مقایسه (${selected.length}/2)'),
               ),
             ),
       body: SafeArea(child: body(valid)),
@@ -238,10 +238,10 @@ class _HistoryPageState extends State<HistoryPage> {
             children: [
               Icon(Icons.history, size: 48),
               SizedBox(height: 12),
-              Text('No saved analyses'),
+              Text('هنوز بررسی ذخیره‌شده‌ای نداری'),
               SizedBox(height: 8),
               Text(
-                'Choose a photo and tap Save to history after analysis. Include previews to compare portraits.',
+                'یک عکس بگیر و نتیجه رو روی گوشی نگه دار تا دفعه‌ی بعد تغییرات رو ببینی.',
                 textAlign: TextAlign.center,
               ),
             ],
@@ -261,13 +261,13 @@ class _HistoryPageState extends State<HistoryPage> {
                 FilledButton.tonalIcon(
                   onPressed: () => open(ProgressPage(valid)),
                   icon: const Icon(Icons.bar_chart),
-                  label: const Text('View progress'),
+                  label: const Text('روند تغییرات'),
                 ),
               const SizedBox(height: 12),
               Text(
                 valid.length >= 2
-                    ? 'Tap an analysis to open it. Check two to compare.'
-                    : 'Save two analyses to compare changes.',
+                    ? 'برای مقایسه، دو بررسی رو انتخاب کن.'
+                    : 'با دو بررسی می‌تونی تغییرات رو ببینی.',
               ),
               const SizedBox(height: 12),
             ],
@@ -286,26 +286,20 @@ class _HistoryPageState extends State<HistoryPage> {
                 : valid.length < 2
                 ? const Icon(Icons.assignment_outlined)
                 : Checkbox(
-                    semanticLabel: 'Select ${entry.title}',
+                    semanticLabel: 'انتخاب ${entry.title}',
                     value: checked,
                     onChanged: checked || selected.length < 2
                         ? (_) => select(a.id)
                         : null,
                   ),
             title: Text(entry.title),
-            subtitle: a == null
-                ? const Text('Damaged or unsupported record')
-                : Text(
-                    [
-                      if (entry.name.isNotEmpty) a.date,
-                      a.index == null
-                          ? a.quality[whole] ?? 'Measurements'
-                          : 'Legacy index ${valueText(a.index)} / 100',
-                      entry.photo == null ? 'Measurements only' : 'With photo',
-                    ].join('\n'),
-                  ),
+            subtitle:a==null?const Text('این نتیجه باز نمی‌شه'):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+             if(entry.name.isNotEmpty)Text(a.date),
+             if(entry.photo!=null)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.file(entry.photo!,width:145,height:90,fit:BoxFit.cover,errorBuilder:(_,_,_)=>const Text('عکس باز نشد'))))
+             else const Text('فقط نتیجه'),
+            ]),
             trailing: PopupMenuButton<String>(
-              tooltip: 'Manage ${entry.title}',
+              tooltip: 'مدیریت ${entry.title}',
               onSelected: (action) {
                 if (action == 'rename') {
                   rename(entry);
@@ -315,8 +309,8 @@ class _HistoryPageState extends State<HistoryPage> {
               },
               itemBuilder: (_) => [
                 if (a != null)
-                  const PopupMenuItem(value: 'rename', child: Text('Rename')),
-                const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  const PopupMenuItem(value: 'rename', child: Text('ویرایش نام')),
+                const PopupMenuItem(value: 'delete', child: Text('حذف')),
               ],
             ),
           ),

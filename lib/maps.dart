@@ -1,3 +1,4 @@
+import 'labels.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -226,15 +227,15 @@ class _MapViewerState extends State<MapViewer> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Skin maps'),
+      title: const Text('نقشه‌های پوست'),
       actions: [
         IconButton(
-          tooltip: 'Reset zoom',
+          tooltip: 'بازنشانی بزرگ‌نمایی',
           icon: const Icon(Icons.fit_screen),
           onPressed: () => transform.value = Matrix4.identity(),
         ),
         IconButton(
-          tooltip: original ? 'Show analysis' : 'Show original',
+          tooltip: original ? 'نمایش بررسی' : 'نمایش عکس اصلی',
           icon: Icon(original ? Icons.layers : Icons.image_outlined),
           onPressed: () => setState(() => original = !original),
         ),
@@ -246,7 +247,7 @@ class _MapViewerState extends State<MapViewer> {
           Expanded(
             flex: 6,
             child: ColoredBox(
-              color: const Color(0xff122321),
+              color: const Color(0xff17151a),
               child: portrait(),
             ),
           ),
@@ -265,7 +266,7 @@ class _MapViewerState extends State<MapViewer> {
                           for (final item in HeatLayer.values)
                             DropdownMenuItem(
                               value: item,
-                              child: Text(item.label),
+                              child: Text(labelFa(item.label)),
                             ),
                         ],
                         onChanged: (v) => select(v!),
@@ -280,12 +281,12 @@ class _MapViewerState extends State<MapViewer> {
                           for (final item in Group.values)
                             DropdownMenuItem(
                               value: item,
-                              child: Text(item.label),
+                              child: Text(labelFa(item.label)),
                             ),
                           for (final item in Area.values)
                             DropdownMenuItem(
                               value: item,
-                              child: Text(item.label),
+                              child: Text(labelFa(item.label)),
                             ),
                         ],
                         onChanged: (v) => select(v!),
@@ -294,15 +295,15 @@ class _MapViewerState extends State<MapViewer> {
                   ],
                 ),
                 if (original)
-                  const Text('Original photo')
+                  const Text('عکس اصلی')
                 else if (field.mean == null)
-                  const Text('Too few usable pixels. Select another area.'),
+                  const Text('ناحیه‌ی واضح‌تری انتخاب کن.'),
                 if (!original && field.mean != null) ...[
                   Text(
-                    '${layer.title} · Mean ${field.mean!.toStringAsFixed(1)} ${layer.unit}',
+                    '${labelFa(layer.label)} • میانگین ${field.mean!.toStringAsFixed(1)} ${layer.unit}',
                   ),
                   Text(
-                    '${field.values.length} of ${field.total} mapped pixels',
+                    '${field.values.length} از ${field.total} پیکسل بررسی شد',
                   ),
                   const SizedBox(height: 8),
                   const DecoratedBox(
@@ -319,22 +320,22 @@ class _MapViewerState extends State<MapViewer> {
                     ],
                   ),
                   control(
-                    'Opacity',
+                    'شدت رنگ',
                     opacity,
                     (v) => setState(() => opacity = v),
                   ),
-                  control('Original', split, (v) => setState(() => split = v)),
+                  control('عکس اصلی', split, (v) => setState(() => split = v)),
                 ],
                 const Text(
-                  'Pinch to zoom, drag to pan and tap skin to isolate a region. The Original slider reveals the photo from the left.',
+                  'برای بزرگ‌نمایی از دو انگشت استفاده کن. با لمس هر قسمت، نقشه‌ی همون ناحیه رو ببین.',
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Yellow means a higher value. Unmeasured pixels stay clear. Reliability estimates sampling support from lighting, focus, coverage and nearby usable pixels. Tone and shine reflect visible light, not measured pigment or oil.',
+                  'زرد یعنی مقدار بیشتر. بخش‌های شفاف بررسی نشدن. نور و وضوح روی نتیجه اثر می‌ذارن. درخشش به‌تنهایی نشانه‌ی چربی نیست.',
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Region boundaries are approximate. T-zone includes forehead and nose. U-zone groups the remaining mapped areas. Left and right follow the photo.',
+                  'مرزها تقریبی‌ان و راست و چپ مطابق عکسه.',
                 ),
               ],
             ),
