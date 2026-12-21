@@ -163,7 +163,10 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       isEmpty,
     );
-    await tester.tap(find.text(AssistantMode.offline.title));
+    final offline = find.text(AssistantMode.offline.title);
+    await tester.ensureVisible(offline);
+    await tester.pumpAndSettle();
+    await tester.tap(offline);
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
   });
