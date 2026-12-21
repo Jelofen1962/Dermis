@@ -1,8 +1,31 @@
 part of 'main.dart';
 
-TextTheme studioText(){
- TextStyle at(double size,double weight)=>TextStyle(fontFamily:'Vazirmatn',fontVariations:[ui.FontVariation('wght',weight)],letterSpacing:0,fontSize:size,height:size<=16?1.7:1.4,color:ink);
- return TextTheme(displayLarge:at(38,800),displayMedium:at(34,800),displaySmall:at(30,800),headlineLarge:at(27,760),headlineMedium:at(24,740),headlineSmall:at(22,710),titleLarge:at(20,720),titleMedium:at(16,690),titleSmall:at(14,650),bodyLarge:at(16,450),bodyMedium:at(14,440),bodySmall:at(12,430),labelLarge:at(15,650),labelMedium:at(13,620),labelSmall:at(12,560));
+TextTheme studioText() {
+  TextStyle at(double size, double weight) => TextStyle(
+    fontFamily: 'Vazirmatn',
+    fontVariations: [ui.FontVariation('wght', weight)],
+    letterSpacing: 0,
+    fontSize: size,
+    height: size <= 16 ? 1.7 : 1.4,
+    color: ink,
+  );
+  return TextTheme(
+    displayLarge: at(38, 800),
+    displayMedium: at(34, 800),
+    displaySmall: at(30, 800),
+    headlineLarge: at(27, 760),
+    headlineMedium: at(24, 740),
+    headlineSmall: at(22, 710),
+    titleLarge: at(20, 720),
+    titleMedium: at(16, 690),
+    titleSmall: at(14, 650),
+    bodyLarge: at(16, 450),
+    bodyMedium: at(14, 440),
+    bodySmall: at(12, 430),
+    labelLarge: at(15, 650),
+    labelMedium: at(13, 620),
+    labelSmall: at(12, 560),
+  );
 }
 
 ThemeData studioTheme() {
@@ -21,7 +44,7 @@ ThemeData studioTheme() {
     colorScheme: scheme,
     fontFamily: 'Vazirmatn',
     scaffoldBackgroundColor: Colors.transparent,
- textTheme:studioText(),
+    textTheme: studioText(),
     dividerColor: Colors.transparent,
     dividerTheme: const DividerThemeData(color: Colors.transparent),
     appBarTheme: const AppBarTheme(
@@ -31,7 +54,7 @@ ThemeData studioTheme() {
     ),
     cardTheme: CardThemeData(
       elevation: 0,
-      color:card,
+      color: card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
     ),
     chipTheme: const ChipThemeData(
@@ -54,7 +77,7 @@ ThemeData studioTheme() {
         minimumSize: const Size(64, 52),
         textStyle: const TextStyle(
           fontFamily: 'Vazirmatn',
-          fontVariations:[ui.FontVariation('wght',700)],
+          fontVariations: [ui.FontVariation('wght', 700)],
           fontSize: 16,
         ),
       ),
@@ -83,20 +106,25 @@ class Rise extends StatelessWidget {
   final int delay;
   const Rise(this.child, {this.delay = 0, super.key});
   @override
-  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)?child:TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: Duration(milliseconds: delay + 260),
-    builder: (_, v, c) {
-      final t = Curves.easeOut.transform(
-        ((v * (delay + 260) - delay) / 260).clamp(0.0, 1.0),
-      );
-      return Opacity(
-        opacity: t,
-        child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: c),
-      );
-    },
-    child: child,
-  );
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? child
+      : TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: Duration(milliseconds: delay + 260),
+          builder: (_, v, c) {
+            final t = Curves.easeOut.transform(
+              ((v * (delay + 260) - delay) / 260).clamp(0.0, 1.0),
+            );
+            return Opacity(
+              opacity: t,
+              child: Transform.translate(
+                offset: Offset(0, 24 * (1 - t)),
+                child: c,
+              ),
+            );
+          },
+          child: child,
+        );
 }
 
 class Welcome extends StatefulWidget {
@@ -141,7 +169,7 @@ class _WelcomeState extends State<Welcome> {
       0 => Center(
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 12, end: 0),
-          duration: motion(context,300),
+          duration: motion(context, 300),
           curve: Curves.easeOutCubic,
           builder: (_, blur, c) => ImageFiltered(
             imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
@@ -214,7 +242,7 @@ class _WelcomeState extends State<Welcome> {
     };
     return Scaffold(
       body: AnimatedSwitcher(
-        duration: motion(context,290),
+        duration: motion(context, 290),
         transitionBuilder: (child, a) => FadeTransition(
           opacity: a,
           child: SlideTransition(
@@ -345,7 +373,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
 
 class Routine extends StatefulWidget {
   final int? initial;
-const Routine({super.key,this.initial});
+  const Routine({super.key, this.initial});
   @override
   State<Routine> createState() => _RoutineState();
 }
@@ -353,7 +381,7 @@ const Routine({super.key,this.initial});
 class _RoutineState extends State<Routine> {
   final care = Care.shared;
   DateTime day = DateUtils.dateOnly(DateTime.now());
-  late int period =widget.initial??(DateTime.now().hour >= 17 ? 1 : 0);
+  late int period = widget.initial ?? (DateTime.now().hour >= 17 ? 1 : 0);
   Future<void> reminder(bool on) async {
     final p = period;
     final value = List.of(care.reminders);
@@ -384,7 +412,9 @@ class _RoutineState extends State<Routine> {
 
   @override
   Widget build(BuildContext context) {
-    final rows = care.onDay(dayKey(day)).indexed
+    final rows = care
+        .onDay(dayKey(day))
+        .indexed
         .where((e) => e.$2.period == period)
         .toList();
     final key = dayKey(day);
@@ -456,7 +486,9 @@ class _RoutineState extends State<Routine> {
                 Expanded(
                   child: TextButton.icon(
                     style: TextButton.styleFrom(
-                      backgroundColor: period == i ? (i==0?sand:lilac) : Colors.white,
+                      backgroundColor: period == i
+                          ? (i == 0 ? sand : lilac)
+                          : Colors.white,
                     ),
                     onPressed: () => setState(() => period = i),
                     icon: Icon(
@@ -507,8 +539,21 @@ class _RoutineState extends State<Routine> {
                         care.save(context);
                       },
                 title: Text(fa(s.product), style: sub),
- trailing:Bottle(s.kind),
- subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(clock(s.minute>=0?s.minute:(period==0?480:1260)+rows.indexWhere((r)=>r.$1==index)*2)),Text(fa(s.detail),style:hint)]),
+                trailing: Bottle(s.kind),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      clock(
+                        s.minute >= 0
+                            ? s.minute
+                            : (period == 0 ? 480 : 1260) +
+                                  rows.indexWhere((r) => r.$1 == index) * 2,
+                      ),
+                    ),
+                    Text(fa(s.detail), style: hint),
+                  ],
+                ),
               ),
             ], pad: 13),
           ),

@@ -4,39 +4,70 @@ Android builds and model validation run exclusively on GitHub-hosted runners.
 Keep model weights, user photos, signing keys and generated build output out of Git.
 Only the model export and Flutter build workflows belong in this repository.
 
-## Persian Android MVP · 1.9
+## درمیس • نسخه‌ی ۲
 
-The interface is right-to-left. The bundled variable Vazirmatn font comes
-from Google Fonts under the SIL OFL (see fonts/OFL.txt). The supplied
-emoji font is used for the welcome only. The editorial portrait is a
-generated illustration, never a scan result. The daily ring shows completed
-routine steps. The technical PDF and machine-readable keys remain in English.
+درمیس عکس رو روی گوشی بررسی می‌کنه. برای دیدن نتیجه، نیازی به اینترنت یا کلید نداری. برنامه‌ی پیشنهادی هوش مصنوعی فقط با تأیید خودت ساخته می‌شه. این ابزار آزمایشیه و بیماری پوستی رو تشخیص نمی‌ده.
 
-On first launch, enter a name and optionally choose an avatar. Review
-automatic private history storage before continuing. Change either setting
-under **من**. The local display name and avatar stay separate from the
-optional skincare fields. The app uses its no-backup directory.
-The system camera receives a temporary grant to a private cache file.
-A scan requires battery saver to be off. While scanning, the screen stays
-on in the foreground. Android short-service protection and the CPU wake
-lock are bounded to 150 seconds. Leaving the app does not guarantee recovery
-from process death. Cancel discards the result before history storage.
-An in-flight model operation may need to finish before dismissal.
+۱. یک عکس روشن از روبه‌رو بگیر یا از گالری انتخاب کن. هنگام بررسی می‌تونی درباره‌ی نوع پوست، حساسیت و اولویتت جواب بدی. هر سه سؤال اختیاری‌ان.
 
-### Device handover checks
+۲. روی ناحیه‌های صورت بزن و لایه‌ها رو ببین. تعداد نقاط و درصد انجام روتین، نمره‌ی سلامت پوست نیستن.
 
-- Check the welcome font, timed feature reveal, profile edit and restart.
-- With battery saver on, verify that both capture paths are blocked. Turn it
-  off and check camera cancellation, portrait rotation and a gallery scan.
-  Switch apps during processing. Verify that success, rejection and cancellation
-  release the wake lock and only successful scans appear in history.
-- Compare two entries, delete one, disable auto-save and check manual storage.
-- Try a response with the two example lines below. Confirm product cards,
-  review the plan and accept replacement. Check off a step and change dates.
-  Reminders start off. Test denial, granting permission, changing time,
-  reboot and disabling alerts. Android may defer delivery under idle policies.
-- Confirm that GapGPT is hidden until enabled, and cancel the final send dialog
-  to verify that no portrait is sent. Use only authorized test data.
+۳. از «راهنما» بررسی دلخواهت رو انتخاب کن. جواب‌ها رو مرور کن و کلید شخصی گپ‌جی‌پی‌تی رو وارد کن. ارسال ممکنه هزینه داشته باشه. بعد از تأیید، توضیح، محصولات و مراحل صبح و شب به‌ترتیب در برنامه ظاهر می‌شن.
+
+۴. توی تقویم هر قدم رو که انجام دادی تیک بزن. یادآور هر نوبت رو جدا روشن کن و ساعت بده. فعال کردن برنامه‌ی جدید، مراحل و تیک‌های امروز رو جایگزین می‌کنه.
+
+## Android 2.0 • Jelofen
+
+| Surface | Behavior |
+| --- | --- |
+| Home | The ring measures completed daily steps. The editorial portrait is an illustration. Tap a product icon to toggle its step. |
+| Scan | Face location, segmentation, local measurements and classifiers run on device. A cancellation discards the current session after any in-flight native operation finishes. |
+| Guide | One authenticated, text-only streamed response. No prompt clipboard, ZIP sharing, file imports or arbitrary provider selection. |
+| Calendar | Persian interface and digits, Gregorian dates, morning/evening schedules. Reminders start off. Android may defer notifications in idle mode. |
+| History | Saves previews and measurements privately when enabled. The technical PDF stays English. |
+
+### GitHub Actions build
+
+Push to main to run [Model export](.github/workflows/model-export.yml). A successful export triggers [Flutter build](.github/workflows/flutter-build.yml) using the same revision. The runners prepare Flutter 3.32.8, Java 17, Android 35 and the verified model bundle. The app targets Android 9 or newer. The launcher, FileProvider, scan service and alarm receiver are declared in the checked-in Android manifest. The rest of the Android host is generated in CI.
+
+Vazirmatn is bundled with its OFL. [ci/fonts.sh](ci/fonts.sh) fetches Alexandria and Markazi Text and their licenses from a pinned Google Fonts commit and verifies SHA-256 before Flutter resolves assets. The app uses explicit variable-font weight axes. The supplied emoji font is used on the welcome screen. No fonts are downloaded at runtime.
+
+### Network and privacy
+
+Regular builds use only `gapgpt-gemma-26b-a4b` via `https://api.gapgpt.ir/v1/chat/completions`. The user explicitly confirms one potentially billable request. The API receives numerical measurements, quality, model pattern descriptions and optional answers. The app excludes the image, local name, avatar, archive and precise face coordinates. Remote providers may retain submitted data. Keys live in the current form, never in saved plans, source files, logs or build arguments. Rotate exposed credentials. A cloud vault binding does not provision Android clients.
+
+For a **Gemini development build**, manually dispatch Flutter build on main with a successful main `model_run_id` and `developer_mode` enabled. Choose the Gemini switch in the guide, enter a separate key and run the small connection check. The probe sends only a short instruction to `gemini-3.8-flash`. Confirm separately before generating a plan. Model availability depends on the Google account and endpoint. A failed probe blocks generation. There is no silent fallback to another provider. Normal automated builds leave this option out.
+
+### Response contract
+
+The same JSON object drives both providers. A minimal illustrative response follows.
+
+```json
+{
+  "explanation": {
+    "summary": "نور عکس یکدست نیست.",
+    "why": "سایه می‌تونه روی مقایسه‌ی رنگ اثر بذاره.",
+    "caution": "قبل از استفاده، محصول جدید رو روی بخش کوچکی امتحان کن."
+  },
+  "products": [
+    {"id":"p1","kind":"spf","name":"ضدآفتاب","reason":"محافظت در برابر آفتاب"},
+    {"id":"p2","kind":"cream","name":"مرطوب‌کننده","reason":"کمک به حفظ رطوبت"}
+  ],
+  "routine": [
+    {"period":"am","time":"08:00","product":"p1","use":"طبق راهنمای محصول استفاده کن."},
+    {"period":"pm","time":"21:00","product":"p2","use":"یک لایه‌ی سبک بزن."}
+  ]
+}
+```
+
+The SSE decoder handles split UTF-8 and JSON string escapes. The UI renders complete sections as they arrive. Product IDs must be unique within p1–p8. Allowed types are cleanser, serum, cream, spf and other. Both periods are required, in 24-hour order. Each item must resolve to a listed product, with no duplicate use in the same period. A malformed or interrupted response leaves the existing plan intact. A low temperature and validation constrain output, but the provider can still vary the wording or give poor advice.
+
+### Device acceptance
+
+- Check onboarding, variable type, RTL navigation, reduced motion and large text on a narrow phone.
+- Try the camera and picker with battery saver both on and off. Switch apps during a scan. Check wake-lock release after success, failure and cancellation. The Android short service and CPU lock are bounded to 150 seconds.
+- Review profile editing, comparison, deletion and restart. Test cancelling generation and disconnecting midway. Confirm both preserve the previous routine.
+- Check a valid plan, time changes, reminder permission denial, reboot and disabling notifications. Test provider connections only with authorized inputs. Automated provider tests use simulated streams.
 
 ## Portrait regions
 
@@ -294,66 +325,7 @@ Uninstalling or clearing app data removes history. The research builds
 use temporary signing keys. If installing a newer APK requires uninstalling,
 save any needed PDF reports first. PDFs cannot restore history.
 
-## Phase 11 recommendations
 
-Tap **راهنما** in the floating navigation or **راهنمای هوش مصنوعی** after analysis.
-Choose the current analysis or a saved entry. The default contains only
-that analysis. Earlier measurements, your optional skincare profile, current
-skin maps and the selected portrait preview are separate opt-ins. Each earlier
-portrait requires an additional opt-in. Combined previews are limited to
-8 MiB. History does not retain maps.
+## Saved plans
 
-### Get files and prompt
-
-This is the default route and works offline. Review the content, then use
-**Download all files** to save a ZIP with analysis.json, report.pdf and
-prompt.txt. The current analysis adds schema version 3 provenance,
-map scales, rejection flags and individual normalized boxes. Saved
-entries retain summary data only. **Region mask and model boxes** adds
-transparent PNG overlays. For GapGPT that switch also opts into sending
-the detailed detections. Optional selections add history.json, profile.json, PNG maps
-and JPEG portraits. The current report uses the standard PDF. Archived
-entries use a summary of the saved measurements. **Share files** saves
-the ZIP first, then opens the Android share sheet. A cloud storage provider
-may sync it. Extract the files if your AI does not accept ZIP archives.
-Attach the chosen inputs and use **Copy prompt** for the instructions.
-Only share data you are comfortable disclosing to that service.
-
-### Use GapGPT API
-
-Enable **اتصال به GapGPT** in **من** first. The API screen asks for a key each time. **Load models** makes an authenticated
-GET request to https://api.gapgpt.ir/v1/models with no analysis attached.
-If discovery is unavailable, enter the exact chat model ID manually. Choose
-a vision-capable model for any images. Review the prompt, JSON and images.
-**Send request** confirms a potentially billable POST to /v1/chat/completions.
-There is no automatic retry. The key stays out of stored data and exports.
-Dermis does not send files to a different host on redirects. Model capabilities vary and Dermis
-cannot verify whether a search took place or guarantee citation accuracy.
-The service and upstream model provider may retain submitted information.
-
-### Routine calendar
-
-The offline prompt and GapGPT use the same Persian daily step format.
-
-```text
-صبح | شوینده | با آب ولرم بشور
-شب | مرطوب‌کننده | لایه‌ای نازک بزن
-```
-
-The complete response remains readable even if it has no recognized steps.
-Review the extracted product cards before replacing the calendar. Replacement
-clears checkmarks and turns both reminders off. Imported routines persist
-independently of saved responses. Weekly and conditional advice belongs in
-free text. The date picker follows the Gregorian calendar in Persian.
-
-### Review and manage responses
-
-Use **Import AI response** to paste or open UTF-8 plain text up to 60,000
-characters. Responses are linked to the selected analysis time. Save
-explicitly to retain one or export a PDF. Use **Recommendation history**
-to review, compare two responses or delete individual entries. Saved
-recommendations may quote profile or analysis details. Deleting a profile
-or an analysis does not delete responses or files already exported.
-Profiles and recommendations are stored separately in the app-private
-no-backup directory. Uninstalling or clearing app data removes local copies.
-All responses are unverified suggestions for research, not diagnoses.
+The app writes validated plans under the local analysis ID. A new response for that ID replaces the previous version. The active routine and previous days with recorded checkmarks persist separately from JPEG previews. Deleting a scan removes its linked guide. Previously completed calendar days retain their step snapshots. Clearing application storage removes local data. Data created by older manual recommendation tools is never automatically uploaded.

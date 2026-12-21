@@ -1,4 +1,5 @@
 import 'care.dart' show fa;
+
 // Keep archived keys and machine-readable exports stable across UI languages.
 const _terms = {
   'Whole photo': 'کل عکس',

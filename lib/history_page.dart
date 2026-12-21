@@ -171,7 +171,8 @@ class _HistoryPageState extends State<HistoryPage> {
     await change(() async {
       for (final item in entry == null ? entries : [entry]) {
         await widget.store.remove(item);
- if(item.analysis!=null)await Care.shared.removeGuide(item.analysis!.id);
+        if (item.analysis != null)
+          await Care.shared.removeGuide(item.analysis!.id);
         if (item.photo != null) await FileImage(item.photo!).evict();
       }
     });
@@ -319,7 +320,15 @@ class _HistoryPageState extends State<HistoryPage> {
                         )
                       else
                         const Text('فقط نتیجه'),
- TextButton.icon(onPressed:()=>open(AdvicePage(analysis:a)),icon:const Icon(Icons.auto_awesome_outlined,size:18),label:Text(Care.shared.guides.containsKey(a.id)?'برنامه‌ی ذخیره‌شده':'دریافت برنامه')),
+                      TextButton.icon(
+                        onPressed: () => open(AdvicePage(analysis: a)),
+                        icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                        label: Text(
+                          Care.shared.guides.containsKey(a.id)
+                              ? 'برنامه‌ی ذخیره‌شده'
+                              : 'دریافت برنامه',
+                        ),
+                      ),
                     ],
                   ),
             trailing: PopupMenuButton<String>(

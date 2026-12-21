@@ -124,7 +124,9 @@ class _ProgressPageState extends State<ProgressPage> {
                     style: text.headlineMedium,
                   ),
                   Text(
-                    fa('${available.length} از ${entries.length} بررسی • از قدیم به جدید'),
+                    fa(
+                      '${available.length} از ${entries.length} بررسی • از قدیم به جدید',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   const Text(
@@ -302,7 +304,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
             if (pair)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
-                child: Text(fa('تغییر یعنی مقدار جدید منهای مقدار قبلی.')),
+                child: Text('تغییر یعنی مقدار جدید منهای مقدار قبلی.'),
               ),
             for (final metric in metrics)
               measurement(metric, [

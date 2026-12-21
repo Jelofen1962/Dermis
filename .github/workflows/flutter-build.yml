@@ -6,6 +6,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      developer_mode:
+        description: Enable the Gemini test connection in this developer build only
+        type: boolean
+        default: false
       model_run_id:
         description: Successful main model export run ID
         required: true
@@ -22,6 +26,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
+      DERMIS_DEV: ${{ github.event_name == 'workflow_dispatch' && inputs.developer_mode && 'true' || 'false' }}
       RUN_ID: ${{ inputs.model_run_id || github.event.workflow_run.id }}
     steps:
       - uses: actions/checkout@v4
@@ -95,7 +100,7 @@ jobs:
       - name: Build Android packages
         shell: bash
         run: |
-          if ! flutter build apk --release --split-per-abi 2>&1 | tee "$RUNNER_TEMP/apk.log"; then
+          if ! flutter build apk --dart-define=DERMIS_DEV="$DERMIS_DEV" --release --split-per-abi 2>&1 | tee "$RUNNER_TEMP/apk.log"; then
             grep -E '(^e: |error: |FAILURE:|^> |^Execution failed)' "$RUNNER_TEMP/apk.log" | head -10 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           fi
@@ -140,7 +145,7 @@ jobs:
           flutter clean
           flutter pub get
           df -h .
-          flutter build appbundle --release 2>&1 | tee "$RUNNER_TEMP/bundle.log"
+          flutter build appbundle --dart-define=DERMIS_DEV="$DERMIS_DEV" --release 2>&1 | tee "$RUNNER_TEMP/bundle.log"
       - name: Verify app bundle and summarize all packages
         run: |
           mv build/app/outputs/bundle/release/app-release.aab dermis-release.aab
@@ -151,7 +156,7 @@ jobs:
             --slurpfile model assets/manifest.json \
             '{commit:$commit,export_run:$run,model:$model[0],
               packages:[inputs | split(" ") | {file:.[0],bytes:(.[1]|tonumber),sha256:.[2]}],
-              signing:"Android debug key, release mode",device_tested:false,flutter:"3.32.8",
+              signing:"Android debug key, release mode",developer_mode:(env.DERMIS_DEV=="true"),device_tested:false,flutter:"3.32.8",
               formatting:"passed",analysis:"passed",flutter_tests:"passed"}' < packages.txt > build-report.json
           bash ci/package.sh dermis-release.aab.7z dermis-release.aab build-report.json
       - uses: actions/upload-artifact@v7

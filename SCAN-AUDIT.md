@@ -1,4 +1,8 @@
-# Dermis 1.8 scan audit
+# Dermis scan audit
+
+Version 2 keeps the in-app overlays and technical PDF. The ZIP and JSON
+references below document historical research builds and private retest inputs.
+The current app has no AI import, prompt sharing or spatial export flow.
 
 ## Schema 3 checks
 
@@ -15,8 +19,9 @@
 1. Keep the source photo and previous export privately. If Android asks you to uninstall a previous research build, save needed reports first. Uninstalling erases the app's local history.
 2. Select the original using **Choose photo**. Record the displayed dimensions. Use even light, a relaxed expression and a frontal view. Wait for measurements and model results.
 3. Under **Local patterns**, compare **Combined candidates** with **Model spot candidates**, **Red areas** and **Dark spots** separately. Switch to the original to check misses and false alarms. Compare the forehead, cheeks, chin, sides of nose and upper lip first. The same mark can appear in more than one layer.
-4. Open **AI recommendations**, select **Current**, leave **All maps and boxes in offline ZIP** on and optionally select **Portrait preview**. Use **Get files and prompt**. On that screen, **Include original file in ZIP** copies the selected document unchanged, including any location or camera metadata. It supports JPEG, PNG, WebP, HEIC, HEIF and AVIF up to 20 MiB while the document remains accessible. Leave this off for sharing. No key is required.
-5. Extract the analysis ZIP. The Android installer downloads are separate 7z archives. Use the inspection table below. Saved history entries deliberately keep compact measurements and optional JPEGs. Use a fresh scan for coordinates and masks.
+4. In version 2, use the layer selector on the result and the skin map viewer.
+   Review the regional measurements in the report. The table below also helps
+   interpret historical spatial exports if you already have one.
 
 | Check | Where to look | What to flag |
 |---|---|---|

@@ -34,7 +34,7 @@ void main() {
     await second.load();
     expect(second.name, first.name);
     expect(second.autoSave, isFalse);
-    expect(second.guides['1']!.products,hasLength(2));
+    expect(second.guides['1']!.products, hasLength(2));
     expect(second.steps.last.product, 'کرم');
     expect(second.done['2026-01-01'], {0});
     expect(second.done['2026-01-02'], isNull);
