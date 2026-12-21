@@ -35,6 +35,7 @@ class _GapPageState extends State<GapPage> {
 
   Future<void> run(bool send) async {
     if (busy) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     lookup = !send;
     final key = token.text.trim();
     final id = model.text.trim();

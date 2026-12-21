@@ -165,6 +165,11 @@ void main() {
     await tester.tap(find.text('برگشت'));
     await tester.pumpAndSettle();
     expect(find.text('تأیید و ارسال'), findsNothing);
+    await tester.scrollUntilVisible(
+      button,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(button, findsOneWidget);
   });
 

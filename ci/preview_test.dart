@@ -13,12 +13,12 @@ void main(){
  tester.view.physicalSize=const Size(390,844);
  addTearDown(tester.view.reset);
  final key=GlobalKey();
- for(final e in {'Vazirmatn':'fonts/Vazirmatn.ttf','CupertinoIcons':'packages/cupertino_icons/assets/CupertinoIcons.ttf','MaterialIcons':'fonts/MaterialIcons-Regular.otf'}.entries){
+ for(final e in {'Vazirmatn':'fonts/Vazirmatn.ttf','packages/cupertino_icons/CupertinoIcons':'packages/cupertino_icons/assets/CupertinoIcons.ttf','MaterialIcons':'fonts/MaterialIcons-Regular.otf'}.entries){
  final loader=FontLoader(e.key)..addFont(rootBundle.load(e.value));
  await loader.load();
  }
  Care.shared.name='مهسا';
- await tester.pumpWidget(RepaintBoundary(key:key,child:MaterialApp(theme:studioTheme(),locale:const Locale('fa'),supportedLocales:const [Locale('fa')],localizationsDelegates:GlobalMaterialLocalizations.delegates,home:const PhotoPage())));
+ await tester.pumpWidget(RepaintBoundary(key:key,child:MaterialApp(debugShowCheckedModeBanner:false,theme:studioTheme(),locale:const Locale('fa'),supportedLocales:const [Locale('fa')],localizationsDelegates:GlobalMaterialLocalizations.delegates,home:const PhotoPage())));
  await tester.runAsync(()async{await precacheImage(const AssetImage('art/portrait.png'),tester.element(find.byType(PhotoPage)));});
  await tester.pumpAndSettle();
  Future<void> capture(String name)async{

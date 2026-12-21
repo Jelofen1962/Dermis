@@ -38,7 +38,7 @@ jobs:
         run: |
           flutter test --reporter expanded ci/preview_test.dart > shotlog 2>&1 || { head -20 shotlog | while IFS= read -r line; do echo "::error::$line"; done; exit 1; }
           command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
-          convert home.png -quality 62 home.jpg
+          convert home.png -quality 49 home.jpg
           convert routine.png -quality 62 routine.jpg
       - if: always()
         run: |

@@ -463,7 +463,7 @@ class _PhotoPageState extends State<PhotoPage> {
                   child: Image.asset(
                     'art/portrait.png',
                     fit: BoxFit.cover,
-                    alignment: const Alignment(0, -.45),
+                    alignment: const Alignment(0, .25),
                   ),
                 ),
                 const Positioned.fill(
@@ -474,7 +474,7 @@ class _PhotoPageState extends State<PhotoPage> {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          Color(0x19000000),
+                          Color(0x76000000),
                           Color(0xd7000000),
                         ],
                       ),
@@ -486,7 +486,7 @@ class _PhotoPageState extends State<PhotoPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 135),
+                      const SizedBox(height: 169),
                       const Text(
                         'یه شروع قشنگ',
                         style: TextStyle(
@@ -899,7 +899,7 @@ class _PhotoPageState extends State<PhotoPage> {
                           child: KeyedSubtree(
                             key: ValueKey((tab, current)),
                             child: tab == 1
-                                ? const Routine()
+                                ? Routine()
                                 : tab == 2
                                 ? settings()
                                 : current
