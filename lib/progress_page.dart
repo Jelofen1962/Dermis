@@ -299,7 +299,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
             const SizedBox(height: 12),
             for (final a in items)
               Text(
-                '${a.date} · ${labelFa(a.quality[area] ?? "ناحیه مشخص نیست")}',
+                '${fa(a.date)} · ${labelFa(a.quality[area] ?? "ناحیه مشخص نیست")}',
               ),
             if (pair)
               const Padding(
@@ -318,7 +318,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 Text(labelFa(key), style: text.titleSmall),
                 for (final a in items)
                   Text(
-                    '${a.date} · ${labelFa(a.predictions[key] ?? "Unavailable")}',
+                    '${fa(a.date)} · ${labelFa(a.predictions[key] ?? "Unavailable")}',
                   ),
               ],
               const SizedBox(height: 12),

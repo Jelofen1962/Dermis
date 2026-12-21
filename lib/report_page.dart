@@ -1,3 +1,4 @@
+import 'care.dart' show fa,card;
 import 'labels.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -51,10 +52,10 @@ class _ReportPageState extends State<ReportPage> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text('بررسی ${report.date}'),
+            Text('بررسی ${fa(report.date)}'),
             const SizedBox(height: 12),
             Card(
-              color: theme.colorScheme.primaryContainer,
+              color:card,
               margin: EdgeInsets.zero,
               child: Padding(
                 padding: const EdgeInsets.all(20),

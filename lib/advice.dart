@@ -26,14 +26,18 @@ const instructions = '''
 تفاوت نور، محدودیت نمونه و همپوشانی نشانه‌ها را در نظر بگیر. مشاهده و توصیه را جدا کن.
 محصول ملایم را با نوع و ترکیب، بدون برند، قیمت، لینک یا تضمین پیشنهاد بده. تست حساسیت و زمان توقف را بگو.
 فقط یک شیء JSON با همین کلیدها به همین ترتیب، بدون متن اضافه یا کد بنویس.
-{"explanation":{"summary":"جمع‌بندی کوتاه","why":"مشاهده و محدودیت","caution":"احتیاط"},"products":[{"id":"p1","kind":"cleanser","name":"نوع محصول","reason":"دلیل انتخاب"}],"routine":[{"period":"am","time":"08:00","product":"p1","use":"روش مصرف"}]}
+{"explanation":{"summary":"جمع‌بندی کوتاه","why":"مشاهده و محدودیت","caution":"احتیاط"},"products":[{"id":"p1","kind":"spf","name":"ضدآفتاب","reason":"محافظت در برابر آفتاب"},{"id":"p2","kind":"cream","name":"مرطوب‌کننده","reason":"کمک به حفظ رطوبت"}],"routine":[{"period":"am","time":"08:00","product":"p1","use":"طبق راهنمای محصول استفاده کن."},{"period":"pm","time":"21:00","product":"p2","use":"یک لایه‌ی سبک بزن."}]}
 بین دو تا هشت محصول با شناسه یکتا از p1 تا p8 و نوع cleanser یا serum یا cream یا spf یا other بده.
 هر محصول حداقل یک بار در برنامه باشد. برای صبح am و شب pm هر دو، مراحل روزانه به ترتیب ساعت، با شناسه همان محصول و ساعت ۲۴ ساعته انگلیسی بده. هر محصول در هر نوبت فقط یک بار. توضیح هر بخش حداکثر دو جمله.
 ''';
 
 String prompt(Analysis analysis, Map<int, String> answers) {
   final data = {
-    'measurements': analysis.values,
+    'measurements': {
+      for(final area in analysis.values.entries)
+        area.key: { for (final m in area.value.entries)
+          m.key: m.value is int ? m.value : double.parse(m.value.toStringAsFixed(2))}
+    },
     'quality': analysis.quality,
     'patterns': analysis.predictions,
     'answers': {

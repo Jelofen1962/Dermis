@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:dermis/advice.dart';
+import 'package:dermis/history.dart';
 import 'package:dermis/gap_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -9,6 +10,21 @@ const sample =
     '''{"explanation":{"summary":"بررسی عکس، نور","why":"پاسخ } و [","caution":"احتیاط"},"products":[{"id":"p1","kind":"spf","name":"ضدآفتاب","reason":"محافظت"},{"id":"p2","kind":"cream","name":"کرم","reason":"مراقبت"}],"routine":[{"period":"am","time":"08:00","product":"p1","use":"طبق راهنما"},{"period":"pm","time":"21:00","product":"p2","use":"کم"}]}''';
 
 void main() {
+  test('prompt example validates and excludes archive identifiers',(){
+    final a=Analysis(DateTime(2026,1,12),{whole:{'value':1.2345}},{},{});
+    final text=prompt(a,{0:questions.values.first.first});
+    expect(text,isNot(contains(a.id)));
+    expect(text,isNot(contains(a.date)));
+    expect(text,contains('1.23}'));
+    expect(text,contains(questions.keys.first));
+    expect(Guide(jsonDecode(instructions.split('\n').firstWhere((s)=>s.startsWith('{')))).steps,hasLength(2));
+  });
+  test('reject truncated responses and duplicate sections',(){
+    for(final s in [sample.substring(0,sample.length-1),sample.replaceFirst('{','{"routine":[],')]){
+      final stream=GuideStream((_){});
+      expect((){stream.add(s);stream.finish();},throwsFormatException);
+    }
+  });
   test('three completed parts across arbitrary chunks', () {
     final parts = <int>[];
     final parser = GuideStream((p) => parts.add(p.length));

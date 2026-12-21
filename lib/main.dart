@@ -489,7 +489,7 @@ class _PhotoPageState extends State<PhotoPage> {
                         style: hint,
                       ),
                       Text(
-                        next == null ? 'برای امروز تموم شد' : next.product,
+                        next == null ? 'برای امروز تموم شد' : fa(next.product),
                         style: sub,
                       ),
                       Text(
@@ -581,7 +581,7 @@ class _PhotoPageState extends State<PhotoPage> {
                   children: [
                     for (final (i, step) in steps.indexed)
                       SizedBox(
-                        width: math.max(60, box.maxWidth / 5),
+                        width: math.max(MediaQuery.textScalerOf(context).scale(62), box.maxWidth / 5),
                         child: Semantics(
                           button: true,
                           label: step.product,
@@ -611,7 +611,13 @@ class _PhotoPageState extends State<PhotoPage> {
                                   ),
                                 ),
                                 Text(
-                                  fa(step.product),
+                                  switch(step.kind){
+                                    'cleanser'=>'پاک‌سازی',
+                                    'cream'=>'رطوبت',
+                                    'serum'=>'سرم',
+                                    'spf'=>'ضدآفتاب',
+                                    _=>'مراقبت',
+                                  },
                                   style: const TextStyle(fontSize: 12),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -873,7 +879,7 @@ class _PhotoPageState extends State<PhotoPage> {
                 ),
                 ListTile(
                   leading: const Icon(CupertinoIcons.doc_text),
-                  title: const Text('جزئیات بررسی و گزارش PDF'),
+                  title: const Text('جزئیات بررسی و گزارش \u2066PDF\u2069'),
                   onTap: () => showPage(ReportPage(r)),
                 ),
                 ListTile(
@@ -902,7 +908,7 @@ class _PhotoPageState extends State<PhotoPage> {
   Widget settings() => ListView(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 130),
     children: [
-      const Text('فضای من', style: titleStyle),
+      Text('فضای من', style: titleStyle.copyWith(fontFamily:'Vazirmatn')),
       gap,
       panel([
         ListTile(
@@ -944,7 +950,7 @@ class _PhotoPageState extends State<PhotoPage> {
           style: TextStyle(fontFamily: 'Markazi', fontSize: 22, height: 1.6),
         ),
         gap,
-        const Text('با مهر، Jelofen', style: sub),
+        const Text('با مهر، \u2066Jelofen\u2069', style: sub),
       ], color: lilac),
     ],
   );

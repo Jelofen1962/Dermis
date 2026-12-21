@@ -35,5 +35,13 @@ void main(){
  await tester.tap(find.byTooltip('تقویم'));
  await tester.pumpAndSettle();
  await capture('routine');
+ tester.view.physicalSize=const Size(320,680);
+ tester.platformDispatcher.textScaleFactorTestValue=1.35;
+ addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+ await tester.pumpAndSettle();
+ await tester.tap(find.byTooltip('خانه'));
+ await tester.pumpAndSettle();
+ await tester.tap(find.byTooltip('من'));
+ await tester.pumpAndSettle();
  });
 }

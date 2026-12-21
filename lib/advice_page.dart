@@ -48,7 +48,7 @@ class _AdvicePageState extends State<AdvicePage> {
           if (e.analysis != null && e.analysis!.id != widget.analysis?.id)
             e.analysis!,
       ];
-      analysis = entries.firstOrNull;
+      analysis=widget.analysis??entries.where((a)=>a.id==care.active).firstOrNull??entries.firstOrNull;
     } catch (_) {
       error = 'تاریخچه باز نشد. دوباره امتحان کن.';
     }
@@ -74,6 +74,23 @@ class _AdvicePageState extends State<AdvicePage> {
     });
   }
 
+  Widget archives(){
+    final other=care.guides.keys.where((id)=>!entries.any((a)=>a.id==id));
+    if(other.isEmpty)return const SizedBox.shrink();
+    return Column(children:[for(final id in other)ExpansionTile(
+      title: Text('برنامه‌ی ${fa(DateTime.fromMicrosecondsSinceEpoch(int.parse(id)).toString().substring(0,16))}'),
+      subtitle:const Text('بدون ذخیره‌ی عکس'),
+      children:[content(care.guides[id]!.data),TextButton(onPressed:()async{
+        final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+          title:const Text('این برنامه پاک بشه؟'),
+          content:const Text('با حذف برنامه‌ی فعال، تقویم به روتین اولیه برمی‌گرده.'),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('برگشت')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حذف'))]));
+        if(yes!=true||!mounted)return;
+        try{await care.removeGuide(id);}catch(_){error='ذخیره نشد.';}
+        if(mounted)setState((){});
+      },child:const Text('حذف برنامه'))]
+    )]);
+  }
   Future<void> run() async {
     if (busy || analysis == null) return;
     final key = token.text.trim();
@@ -221,7 +238,8 @@ class _AdvicePageState extends State<AdvicePage> {
                   padding: const EdgeInsets.all(16),
                   children: [
                     if (error != null) ...[Text(error!, style: sub), gap],
-                    if (analysis == null && error == null)
+                    if(!busy)archives(),
+                    if (analysis == null && error == null&&care.guides.isEmpty)
                       panel([
                         const Icon(CupertinoIcons.camera, size: 38),
                         gap,

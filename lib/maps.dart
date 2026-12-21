@@ -1,3 +1,4 @@
+import 'care.dart' show fa;
 import 'labels.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -220,7 +221,7 @@ class _MapViewerState extends State<MapViewer> {
               child: Slider(value: value, onChanged: onChange),
             ),
           ),
-          Text('${(100 * value).round()}%'),
+          Text(fa('${(100 * value).round()}%')),
         ],
       );
 
@@ -247,8 +248,8 @@ class _MapViewerState extends State<MapViewer> {
           Expanded(
             flex: 6,
             child: ColoredBox(
-              color: const Color(0xff17151a),
-              child: portrait(),
+              color: Colors.transparent,
+              child: ClipRRect(borderRadius: BorderRadius.circular(22),child:portrait()),
             ),
           ),
           Expanded(
@@ -300,10 +301,10 @@ class _MapViewerState extends State<MapViewer> {
                   const Text('ناحیه‌ی واضح‌تری انتخاب کن.'),
                 if (!original && field.mean != null) ...[
                   Text(
-                    '${labelFa(layer.label)} • میانگین ${field.mean!.toStringAsFixed(1)} ${layer.unit}',
+                    fa('${labelFa(layer.label)} • میانگین ${field.mean!.toStringAsFixed(1)} ${layer.unit}'),
                   ),
                   Text(
-                    '${field.values.length} از ${field.total} پیکسل بررسی شد',
+                    fa('${field.values.length} از ${field.total} پیکسل بررسی شد'),
                   ),
                   const SizedBox(height: 8),
                   const DecoratedBox(
@@ -315,8 +316,8 @@ class _MapViewerState extends State<MapViewer> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('${layer.low} ${layer.unit}'),
-                      Text('${layer.high}+ ${layer.unit}'),
+                      Text(fa('${layer.low} ${layer.unit}')),
+                      Text(fa('${layer.high}+ ${layer.unit}')),
                     ],
                   ),
                   control(
