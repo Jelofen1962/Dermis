@@ -136,6 +136,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        capture.delete() // Remove a camera draft left by process death.
         channel = MethodChannel(engine.dartExecutor.binaryMessenger, "dermis/photo")
         channel
             .setMethodCallHandler { call, result ->

@@ -148,12 +148,16 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: GapPage(input)));
     await tester.enterText(find.byType(TextField).first, 'synthetic-key');
     await tester.enterText(find.byType(TextField).last, 'chosen-model');
+    await tester.pumpAndSettle();
     final button = find.text('بررسی هزینه و تأیید');
     await tester.scrollUntilVisible(
       button,
       400,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.textContaining('chosen-model از طریق'), findsOneWidget);

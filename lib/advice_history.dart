@@ -51,10 +51,7 @@ class _ImportPageState extends State<ImportPage> {
       text.text = value;
     } catch (_) {
       if (mounted) {
-        notifyUser(
-          context,
-          'یک فایل متنی UTF-8 تا ۶۰ هزار نویسه انتخاب کن.',
-        );
+        notifyUser(context, 'یک فایل متنی UTF-8 تا ۶۰ هزار نویسه انتخاب کن.');
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -172,8 +169,10 @@ class _AdviceViewState extends State<AdviceView> {
                 'اگر پاسخ رو ذخیره نکنی، با خروج از این صفحه پاک می‌شه. پاسخ‌ها جدا از تاریخچه نگهداری می‌شن.',
               ),
             const Divider(height: 32),
-            if (parseSteps(item.text).isNotEmpty) PlanPreview(parseSteps(item.text)),
-            const Text('پاسخ کامل',style:sub),gap,
+            if (parseSteps(item.text).isNotEmpty)
+              PlanPreview(parseSteps(item.text)),
+            const Text('پاسخ کامل', style: sub),
+            gap,
             SelectableText(item.text),
           ],
         ),

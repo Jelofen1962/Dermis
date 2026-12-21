@@ -162,7 +162,14 @@ class _GapPageState extends State<GapPage> {
             'پیش‌نمایش درخواست',
             style: Theme.of(context).textTheme.titleLarge,
           ),
-          SelectableText(widget.input.prompt),ExpansionTile(title:const Text('بررسی داده‌های ارسالی'),children:[for(final value in widget.input.documents.values)SelectableText(value)]),
+          SelectableText(widget.input.prompt),
+          ExpansionTile(
+            title: const Text('بررسی داده‌های ارسالی'),
+            children: [
+              for (final value in widget.input.documents.values)
+                SelectableText(value),
+            ],
+          ),
           for (final e in widget.input.images.entries) ...[
             Text(e.key),
             Image.memory(e.value, height: 200),

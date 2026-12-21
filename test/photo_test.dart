@@ -34,7 +34,7 @@ void main() {
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    await tester.pumpWidget(const MaterialApp(home:PhotoPage()));
+    await tester.pumpWidget(const MaterialApp(home: PhotoPage()));
     final button = find.text('انتخاب از گالری');
     await tester.tap(button.hitTestable());
     await tester.pumpAndSettle();

@@ -40,7 +40,9 @@ jobs:
           command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
           convert home.png -quality 62 home.jpg
           convert routine.png -quality 62 routine.jpg
-      - run: |
+      - if: always()
+        run: |
           base64 -w0 home.jpg | fold -w 3900 | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::home $chunk"; done
-      - run: |
+      - if: always()
+        run: |
           base64 -w0 routine.jpg | fold -w 3900 | while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::notice::routine $chunk"; done

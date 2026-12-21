@@ -66,7 +66,9 @@ class _ReportPageState extends State<ReportPage> {
                     for (final item in report.summary.entries)
                       Padding(
                         padding: const EdgeInsets.only(top: 10),
-                        child: Text('${labelFa(item.key)}   ${labelFa(item.value)}'),
+                        child: Text(
+                          '${labelFa(item.key)}   ${labelFa(item.value)}',
+                        ),
                       ),
                   ],
                 ),
@@ -83,9 +85,7 @@ class _ReportPageState extends State<ReportPage> {
               icon: const Icon(Icons.picture_as_pdf_outlined),
               label: Text(saving ? 'در حال ذخیره' : 'ذخیره‌ی PDF'),
             ),
-            const Text(
-              'گزارش فنی به انگلیسی و بدون عکس ذخیره می‌شه.',
-            ),
+            const Text('گزارش فنی به انگلیسی و بدون عکس ذخیره می‌شه.'),
             const SizedBox(height: 24),
             Text('بررسی ناحیه‌ها', style: text.titleLarge),
             const Text('چپ و راست مطابق عکسه.'),

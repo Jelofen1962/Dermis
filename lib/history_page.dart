@@ -293,11 +293,31 @@ class _HistoryPageState extends State<HistoryPage> {
                         : null,
                   ),
             title: Text(entry.title),
-            subtitle:a==null?const Text('این نتیجه باز نمی‌شه'):Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-             if(entry.name.isNotEmpty)Text(a.date),
-             if(entry.photo!=null)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.file(entry.photo!,width:145,height:90,fit:BoxFit.cover,errorBuilder:(_,_,_)=>const Text('عکس باز نشد'))))
-             else const Text('فقط نتیجه'),
-            ]),
+            subtitle: a == null
+                ? const Text('این نتیجه باز نمی‌شه')
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (entry.name.isNotEmpty) Text(a.date),
+                      if (entry.photo != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.file(
+                              entry.photo!,
+                              width: 145,
+                              height: 90,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const Text('عکس باز نشد'),
+                            ),
+                          ),
+                        )
+                      else
+                        const Text('فقط نتیجه'),
+                    ],
+                  ),
             trailing: PopupMenuButton<String>(
               tooltip: 'مدیریت ${entry.title}',
               onSelected: (action) {
@@ -309,7 +329,10 @@ class _HistoryPageState extends State<HistoryPage> {
               },
               itemBuilder: (_) => [
                 if (a != null)
-                  const PopupMenuItem(value: 'rename', child: Text('ویرایش نام')),
+                  const PopupMenuItem(
+                    value: 'rename',
+                    child: Text('ویرایش نام'),
+                  ),
                 const PopupMenuItem(value: 'delete', child: Text('حذف')),
               ],
             ),

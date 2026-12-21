@@ -180,10 +180,7 @@ class _AdvicePageState extends State<AdvicePage> {
       }
     } catch (_) {
       if (mounted) {
-        notifyUser(
-          context,
-          'حجم کل عکس‌ها باید کمتر از ۸ مگابایت باشه.',
-        );
+        notifyUser(context, 'حجم کل عکس‌ها باید کمتر از ۸ مگابایت باشه.');
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -223,7 +220,12 @@ class _AdvicePageState extends State<AdvicePage> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          panel([const Text('برنامه‌ای برای پوست تو',style:sub),gap,const Text(aiNotice,style:hint)],color:lilac),gap,
+          panel([
+            const Text('برنامه‌ای برای پوست تو', style: sub),
+            gap,
+            const Text(aiNotice, style: hint),
+          ], color: lilac),
+          gap,
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.person_outline),
@@ -246,10 +248,7 @@ class _AdvicePageState extends State<AdvicePage> {
             DropdownButtonFormField<Analysis>(
               value: selected,
               isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'انتخاب بررسی',
-                
-              ),
+              decoration: const InputDecoration(labelText: 'انتخاب بررسی'),
               items: [
                 if (current != null)
                   DropdownMenuItem(
@@ -278,81 +277,95 @@ class _AdvicePageState extends State<AdvicePage> {
               }),
             ),
             const SizedBox(height: 12),
-            ExpansionTile(title:Text('چه چیزهایی همراه نتیجه باشه؟', style: text.titleMedium),subtitle:Text('پروفایل، عکس و نقشه‌ها • اختیاری'),children:[
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('پروفایل پوستی'),
-              value: includeProfile,
-              onChanged: profile.isEmpty
-                  ? null
-                  : (v) => setState(() => includeProfile = v!),
-            ),
-            if (past.isNotEmpty)
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: Text('بررسی‌های قبلی (${earlier.length})'),
-                children: [
-                  for (final e in past) ...[
-                    CheckboxListTile(
-                      value: earlier.contains(e.analysis),
-                      title: Text(e.title),
-                      subtitle: e.name.isEmpty ? null : Text(e.analysis!.date),
-                      onChanged: (_) => setState(() {
-                        if (earlier.remove(e.analysis)) {
-                          previews.remove(e);
-                        } else {
-                          earlier.add(e.analysis!);
-                        }
-                      }),
-                    ),
-                    if (earlier.contains(e.analysis) && e.photo != null)
-                      CheckboxListTile(
-                        value: previews.contains(e),
-                        title: const Text('این عکس هم اضافه بشه'),
-                        onChanged: (_) => setState(() {
-                          if (!previews.remove(e)) previews.add(e);
-                        }),
-                      ),
-                  ],
-                ],
+            ExpansionTile(
+              title: Text(
+                'چه چیزهایی همراه نتیجه باشه؟',
+                style: text.titleMedium,
               ),
-            if (selected == current && widget.skin != null)
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: Text('نقشه‌های پوست (${maps.length})'),
-                children: [
-                  for (final layer in HeatLayer.values)
-                    CheckboxListTile(
-                      value: maps.contains(layer),
-                      title: Text(labelFa(layer.label)),
-                      onChanged: (_) => setState(() {
-                        if (!maps.remove(layer)) maps.add(layer);
-                      }),
-                    ),
-                ],
-              )
-            else
-              const Text('نقشه‌ها فقط برای عکس فعلی در دسترس هستن.'),
-            if (selected == current && widget.skin != null)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('نقشه‌ی ناحیه‌ها و نقاط'),
-                subtitle: const Text(
-                  'جزئیات بیشتری می‌فرسته و ممکنه هزینه بیشتر بشه.',
+              subtitle: Text('پروفایل، عکس و نقشه‌ها • اختیاری'),
+              children: [
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('پروفایل پوستی'),
+                  value: includeProfile,
+                  onChanged: profile.isEmpty
+                      ? null
+                      : (v) => setState(() => includeProfile = v!),
                 ),
-                value: masks,
-                onChanged: (v) => setState(() => masks = v!),
-              ),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('پیش‌نمایش عکس'),
-              subtitle: Text(
-                canInclude ? 'ممکنه از روی عکس شناسایی بشی' : 'عکسی ذخیره نشده',
-              ),
-              value: photo,
-              onChanged: canInclude ? (v) => setState(() => photo = v!) : null,
+                if (past.isNotEmpty)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text('بررسی‌های قبلی (${earlier.length})'),
+                    children: [
+                      for (final e in past) ...[
+                        CheckboxListTile(
+                          value: earlier.contains(e.analysis),
+                          title: Text(e.title),
+                          subtitle: e.name.isEmpty
+                              ? null
+                              : Text(e.analysis!.date),
+                          onChanged: (_) => setState(() {
+                            if (earlier.remove(e.analysis)) {
+                              previews.remove(e);
+                            } else {
+                              earlier.add(e.analysis!);
+                            }
+                          }),
+                        ),
+                        if (earlier.contains(e.analysis) && e.photo != null)
+                          CheckboxListTile(
+                            value: previews.contains(e),
+                            title: const Text('این عکس هم اضافه بشه'),
+                            onChanged: (_) => setState(() {
+                              if (!previews.remove(e)) previews.add(e);
+                            }),
+                          ),
+                      ],
+                    ],
+                  ),
+                if (selected == current && widget.skin != null)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text('نقشه‌های پوست (${maps.length})'),
+                    children: [
+                      for (final layer in HeatLayer.values)
+                        CheckboxListTile(
+                          value: maps.contains(layer),
+                          title: Text(labelFa(layer.label)),
+                          onChanged: (_) => setState(() {
+                            if (!maps.remove(layer)) maps.add(layer);
+                          }),
+                        ),
+                    ],
+                  )
+                else
+                  const Text('نقشه‌ها فقط برای عکس فعلی در دسترس هستن.'),
+                if (selected == current && widget.skin != null)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('نقشه‌ی ناحیه‌ها و نقاط'),
+                    subtitle: const Text(
+                      'جزئیات بیشتری می‌فرسته و ممکنه هزینه بیشتر بشه.',
+                    ),
+                    value: masks,
+                    onChanged: (v) => setState(() => masks = v!),
+                  ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('پیش‌نمایش عکس'),
+                  subtitle: Text(
+                    canInclude
+                        ? 'ممکنه از روی عکس شناسایی بشی'
+                        : 'عکسی ذخیره نشده',
+                  ),
+                  value: photo,
+                  onChanged: canInclude
+                      ? (v) => setState(() => photo = v!)
+                      : null,
+                ),
+              ],
             ),
-            ]),gap,
+            gap,
             Text('انتخاب با توئه', style: text.titleLarge),
             const Text(
               'بسته رو روی گوشی بساز و به هوش مصنوعی دلخواهت بده. کلید لازم نداری.',
@@ -372,11 +385,13 @@ class _AdvicePageState extends State<AdvicePage> {
               icon: const Icon(Icons.folder_zip_outlined),
               label: const Text('دریافت بسته و متن درخواست'),
             ),
-            if(Care.shared.api)OutlinedButton(
-              onPressed: () => proceed(api: true),
-              child: const Text('ارسال با GapGPT'),
-            ),
-            gap,OutlinedButton(
+            if (Care.shared.api)
+              OutlinedButton(
+                onPressed: () => proceed(api: true),
+                child: const Text('ارسال با GapGPT'),
+              ),
+            gap,
+            OutlinedButton(
               onPressed: () => proceed(paste: true),
               child: const Text('وارد کردن پاسخ'),
             ),
@@ -430,7 +445,19 @@ class _ProfileState extends State<_Profile> {
                 initialValue: fields[field],
                 maxLength: 500,
                 maxLines: null,
-                decoration: InputDecoration(labelText: const ['سن','جنسیت','نوع پوست و حساسیت','آلرژی‌ها و واکنش‌ها','محصولات و روتین فعلی','خواسته‌ها و دغدغه‌ها','کشور','بودجه و واحد پول','زبان پاسخ'][profileFields.indexOf(field)]),
+                decoration: InputDecoration(
+                  labelText: const [
+                    'سن',
+                    'جنسیت',
+                    'نوع پوست و حساسیت',
+                    'آلرژی‌ها و واکنش‌ها',
+                    'محصولات و روتین فعلی',
+                    'خواسته‌ها و دغدغه‌ها',
+                    'کشور',
+                    'بودجه و واحد پول',
+                    'زبان پاسخ',
+                  ][profileFields.indexOf(field)],
+                ),
                 onChanged: (value) {
                   fields[field] = value.trim();
                 },
@@ -505,7 +532,7 @@ class _FilesPageState extends State<_FilesPage> {
           if (mounted)
             notifyUser(
               context,
-              'Could not read the original. Check access, image type and the 20 MiB limit.',
+              'عکس اصلی باز نشد. حجم عکس، فرمت و دسترسی رو بررسی کن.',
             );
           return;
         }
@@ -574,7 +601,13 @@ class _FilesPageState extends State<_FilesPage> {
             if (busy) const LinearProgressIndicator(),
             const Divider(height: 32),
             SelectableText(input.prompt),
- ExpansionTile(title:const Text('اطلاعات همراه درخواست'),children:[for(final entry in input.documents.entries)SelectableText(entry.value)]),
+            ExpansionTile(
+              title: const Text('اطلاعات همراه درخواست'),
+              children: [
+                for (final entry in input.documents.entries)
+                  SelectableText(entry.value),
+              ],
+            ),
           ],
         ),
       ),

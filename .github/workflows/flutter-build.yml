@@ -63,8 +63,6 @@ jobs:
           gradle="$host/android/app/build.gradle.kts"
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 28/' "$gradle"
           echo 'dependencies { implementation("org.opencv:opencv:4.11.0"); implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0") }' >> "$gradle"
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$host/android/app/src/main/AndroidManifest.xml"
-          sed -i 's/android:label="dermis"/android:label="Dermis"/' "$host/android/app/src/main/AndroidManifest.xml"
           echo '-keep class ai.onnxruntime.** { *; }' >> "$host/android/app/proguard-rules.pro"
           sed -i '/signingConfig = signingConfigs.getByName("debug")/a\            proguardFiles("proguard-rules.pro")' "$gradle"
           cp -rn "$host/android" .
@@ -93,7 +91,13 @@ jobs:
           name: dermis-synthetic-report
           path: dermis-sample.pdf
           if-no-files-found: error
-      - run: flutter build apk --release --split-per-abi
+      - name: Build Android packages
+        shell: bash
+        run: |
+          if ! flutter build apk --release --split-per-abi 2>&1 | tee "$RUNNER_TEMP/apk.log"; then
+            grep -E '(^e: |error: |FAILURE:|^> |^Execution failed)' "$RUNNER_TEMP/apk.log" | head -10 | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
       - name: Verify architecture, signatures and bundled weights
         run: |
           for abi in arm64-v8a armeabi-v7a x86_64; do

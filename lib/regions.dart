@@ -307,7 +307,8 @@ class SkinOverlay extends CustomPainter {
     }
     for (final entry in map.paths.entries) {
       if (selected != null && selected != entry.key) continue;
-      final paint = Paint()..maskFilter = MaskFilter.blur(BlurStyle.normal, 1.7 / scale)
+      final paint = Paint()
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 1.7 / scale)
         ..color = entry.key.color.withAlpha(110);
       canvas.drawPath(entry.value, paint);
     }

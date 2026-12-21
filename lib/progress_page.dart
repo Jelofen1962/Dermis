@@ -104,19 +104,18 @@ class _ProgressPageState extends State<ProgressPage> {
                     isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'انتخاب معیار',
-                      
                     ),
                     items: [
                       for (final name in metrics)
-                        DropdownMenuItem(value: name, child: Text(labelFa(name))),
+                        DropdownMenuItem(
+                          value: name,
+                          child: Text(labelFa(name)),
+                        ),
                     ],
                     onChanged: (next) => setState(() => metric = next),
                   ),
                   const SizedBox(height: 16),
-                  Text(
-                    'تغییر از اولین بررسی تا امروز',
-                    style: text.titleSmall,
-                  ),
+                  Text('تغییر از اولین بررسی تا امروز', style: text.titleSmall),
                   Text(
                     available.length < 2
                         ? 'دو بررسی لازمه'
@@ -153,7 +152,8 @@ class _ProgressPageState extends State<ProgressPage> {
                       Text(valueText(value), style: text.titleMedium),
                     ],
                   ),
-                  if (quality != null) Text(labelFa(quality), style: text.bodySmall),
+                  if (quality != null)
+                    Text(labelFa(quality), style: text.bodySmall),
                   if (value != null)
                     _Bar((0 - low) / range, (value - low) / range),
                 ],
@@ -295,13 +295,13 @@ class _AnalysisPageState extends State<AnalysisPage> {
             ),
             const SizedBox(height: 12),
             for (final a in items)
-              Text('${a.date} · ${labelFa(a.quality[area] ?? "ناحیه مشخص نیست")}'),
+              Text(
+                '${a.date} · ${labelFa(a.quality[area] ?? "ناحیه مشخص نیست")}',
+              ),
             if (pair)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
-                child: Text(
-                  'تغییر یعنی مقدار جدید منهای مقدار قبلی.',
-                ),
+                child: Text('تغییر یعنی مقدار جدید منهای مقدار قبلی.'),
               ),
             for (final metric in metrics)
               measurement(metric, [
@@ -314,12 +314,12 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 const SizedBox(height: 12),
                 Text(labelFa(key), style: text.titleSmall),
                 for (final a in items)
-                  Text('${a.date} · ${labelFa(a.predictions[key] ?? "Unavailable")}'),
+                  Text(
+                    '${a.date} · ${labelFa(a.predictions[key] ?? "Unavailable")}',
+                  ),
               ],
               const SizedBox(height: 12),
-              const Text(
-                'این مدل‌ها آزمایشی‌ان و برای تشخیص بیماری نیستن.',
-              ),
+              const Text('این مدل‌ها آزمایشی‌ان و برای تشخیص بیماری نیستن.'),
             ],
           ],
         ),
