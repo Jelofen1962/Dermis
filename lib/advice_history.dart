@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'advice.dart';
+import 'care.dart';
 
 const documents = MethodChannel('dermis/photo');
 
@@ -52,7 +53,7 @@ class _ImportPageState extends State<ImportPage> {
       if (mounted) {
         notifyUser(
           context,
-          'Choose a UTF-8 text file up to 60,000 characters.',
+          'یک فایل متنی UTF-8 تا ۶۰ هزار نویسه انتخاب کن.',
         );
       }
     } finally {
@@ -63,7 +64,7 @@ class _ImportPageState extends State<ImportPage> {
   void finish() {
     final value = text.text.trim();
     if (value.isEmpty || value.length > maxResponse) {
-      notifyUser(context, 'Enter up to 60,000 characters.');
+      notifyUser(context, 'پاسخ باید بین یک تا ۶۰ هزار نویسه باشه.');
       return;
     }
     final result = Advice(DateTime.now(), widget.analysis, 'Imported', value);
@@ -72,17 +73,17 @@ class _ImportPageState extends State<ImportPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Import AI response')),
+    appBar: AppBar(title: const Text('وارد کردن پاسخ')),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           const Text(
-            'Paste a response or load plain text. Remove private keys.',
+            'پاسخ رو بچسبون یا فایل متنی باز کن. برای تقویم، هر قدم رو در یک خط بنویس مثل «صبح | نام محصول | روش مصرف».',
           ),
           OutlinedButton(
             onPressed: busy ? null : read,
-            child: const Text('Open text file'),
+            child: const Text('باز کردن فایل پاسخ'),
           ),
           TextField(
             controller: text,
@@ -90,11 +91,11 @@ class _ImportPageState extends State<ImportPage> {
             minLines: 8,
             maxLines: 20,
             maxLength: maxResponse,
-            decoration: const InputDecoration(labelText: 'Response'),
+            decoration: const InputDecoration(labelText: 'پاسخ'),
           ),
           FilledButton(
             onPressed: busy ? null : finish,
-            child: const Text('Preview response'),
+            child: const Text('نمایش پاسخ'),
           ),
         ],
       ),
@@ -124,16 +125,16 @@ class _AdviceViewState extends State<AdviceView> {
         final bytes = await textPdf(widget.item.document);
         if (!mounted) return;
         final ok = await documents.invokeMethod<bool>('saveReport', bytes);
-        if (mounted && ok == true) notifyUser(context, 'PDF saved.');
+        if (mounted && ok == true) notifyUser(context, 'گزارش ذخیره شد.');
       } else {
         await widget.store.save(widget.item);
         saved = true;
         if (mounted) {
-          notifyUser(context, 'Recommendation saved on this device.');
+          notifyUser(context, 'پیشنهاد روی گوشی ذخیره شد.');
         }
       }
     } catch (_) {
-      if (mounted) notifyUser(context, 'Could not save. Please try again.');
+      if (mounted) notifyUser(context, 'ذخیره نشد. دوباره امتحان کن.');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -143,13 +144,13 @@ class _AdviceViewState extends State<AdviceView> {
   Widget build(BuildContext context) {
     final item = widget.item;
     return Scaffold(
-      appBar: AppBar(title: const Text('Recommendation')),
+      appBar: AppBar(title: const Text('پیشنهاد برای تو')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             Text('${item.source} · ${item.date}'),
-            Text('Analysis from ${item.linked}'),
+            Text('بررسی ${item.linked}'),
             const SizedBox(height: 12),
             const Text(aiNotice),
             Wrap(
@@ -158,19 +159,21 @@ class _AdviceViewState extends State<AdviceView> {
                 if (!saved)
                   FilledButton(
                     onPressed: busy ? null : () => save(false),
-                    child: const Text('Save recommendation'),
+                    child: const Text('ذخیره‌ی پیشنهاد'),
                   ),
                 OutlinedButton(
                   onPressed: busy ? null : () => save(true),
-                  child: const Text('Export PDF'),
+                  child: const Text('خروجی PDF'),
                 ),
               ],
             ),
             if (!saved)
               const Text(
-                'Unsaved responses disappear on exit. Saved responses remain separate from analysis history.',
+                'اگر پاسخ رو ذخیره نکنی، با خروج از این صفحه پاک می‌شه. پاسخ‌ها جدا از تاریخچه نگهداری می‌شن.',
               ),
             const Divider(height: 32),
+            if (parseSteps(item.text).isNotEmpty) PlanPreview(parseSteps(item.text)),
+            const Text('پاسخ کامل',style:sub),gap,
             SelectableText(item.text),
           ],
         ),
@@ -196,16 +199,16 @@ class _AdviceHistoryState extends State<AdviceHistory> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete recommendation?'),
-        content: Text('Remove the response from ${item.date} on this device?'),
+        title: const Text('پیشنهاد حذف بشه؟'),
+        content: Text('پاسخ ${item.date} از این گوشی پاک می‌شه.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: const Text('برگشت'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: const Text('حذف'),
           ),
         ],
       ),
@@ -229,7 +232,7 @@ class _AdviceHistoryState extends State<AdviceHistory> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Compare recommendations'),
+          title: const Text('مقایسه‌ی پیشنهادها'),
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Earlier'),
@@ -255,12 +258,12 @@ class _AdviceHistoryState extends State<AdviceHistory> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Recommendation history')),
+    appBar: AppBar(title: const Text('پیشنهادهای قبلی')),
     bottomNavigationBar: SafeArea(
       minimum: const EdgeInsets.all(12),
       child: FilledButton(
         onPressed: selected.length == 2 ? compare : null,
-        child: Text('Compare (${selected.length}/2)'),
+        child: Text('مقایسه (${selected.length}/2)'),
       ),
     ),
     body: SafeArea(
@@ -268,14 +271,14 @@ class _AdviceHistoryState extends State<AdviceHistory> {
         future: items,
         builder: (_, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('Could not read recommendations.'));
+            return const Center(child: Text('پیشنهادها باز نشدن.'));
           }
           final rows = snapshot.data;
           if (rows == null) {
             return const Center(child: CircularProgressIndicator());
           }
           if (rows.isEmpty) {
-            return const Center(child: Text('No saved recommendations'));
+            return const Center(child: Text('هنوز پیشنهادی ذخیره نکردی.'));
           }
           return ListView.builder(
             itemCount: rows.length,

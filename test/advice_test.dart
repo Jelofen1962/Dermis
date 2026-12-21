@@ -35,7 +35,7 @@ void main() {
     ]);
     final prompt = utf8.decode(archive.findFile('prompt.txt')!.content);
     expect(prompt, input.prompt);
-    expect(prompt, contains('Never invent references'));
+    expect(prompt, contains('منبع یا قیمت نساز'));
     expect(input.message, isNot(contains('profile.json')));
     expect(input.message, isNot(contains('history.json')));
     expect(input.message, contains('Limited'));
@@ -148,7 +148,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: GapPage(input)));
     await tester.enterText(find.byType(TextField).first, 'synthetic-key');
     await tester.enterText(find.byType(TextField).last, 'chosen-model');
-    final button = find.text('Review costs and confirm');
+    final button = find.text('بررسی هزینه و تأیید');
     await tester.scrollUntilVisible(
       button,
       400,
@@ -156,11 +156,11 @@ void main() {
     );
     await tester.tap(button);
     await tester.pumpAndSettle();
-    expect(find.textContaining('chosen-model via'), findsOneWidget);
-    expect(find.text('Send request'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
+    expect(find.textContaining('chosen-model از طریق'), findsOneWidget);
+    expect(find.text('تأیید و ارسال'), findsOneWidget);
+    await tester.tap(find.text('برگشت'));
     await tester.pumpAndSettle();
-    expect(find.text('Send request'), findsNothing);
+    expect(find.text('تأیید و ارسال'), findsNothing);
     expect(button, findsOneWidget);
   });
 
@@ -187,7 +187,7 @@ void main() {
     await tester.tap(find.text('Import'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'پاسخ');
-    await tester.tap(find.text('Preview response'));
+    await tester.tap(find.text('نمایش پاسخ'));
     await tester.pumpAndSettle();
     expect(imported!.text, 'پاسخ');
     expect(imported!.analysis, sample(1).time);

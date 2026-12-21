@@ -1,3 +1,4 @@
+import 'dart:typed_data' show Float32List;
 import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -429,7 +430,7 @@ class _PhotoPageState extends State<PhotoPage> {
  if(i==2){history();}else if(i==3){recommendations();}else{setState(()=>tab=i==4?2:i);}
  },child:AnimatedContainer(duration:const Duration(milliseconds:230),height:50,decoration:BoxDecoration(borderRadius:BorderRadius.circular(40),color:active?ink:Colors.white),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(e.$1,size:22,color:active?Colors.white:ink),if(active)Flexible(child:Text(' ${e.$2}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white)))]))));
  }))
- ])))))
+ ]))))
  ]))));
  });
 }

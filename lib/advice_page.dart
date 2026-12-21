@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'advice.dart';
+import 'care.dart';
 import 'advice_history.dart';
 import 'gap_page.dart';
 import 'history.dart';
@@ -40,7 +41,7 @@ class _AdvicePageState extends State<AdvicePage> {
   final previews = <HistoryEntry>{};
   bool photo = false;
   bool masks = false;
-  bool audit = true;
+  bool audit = false;
   bool includeProfile = false;
   bool loading = true;
   bool busy = false;
@@ -180,7 +181,7 @@ class _AdvicePageState extends State<AdvicePage> {
       if (mounted) {
         notifyUser(
           context,
-          'Check the files and keep portraits below 8 MB total.',
+          'حجم کل عکس‌ها باید کمتر از ۸ مگابایت باشه.',
         );
       }
     } finally {
@@ -190,7 +191,7 @@ class _AdvicePageState extends State<AdvicePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('AI recommendations')),
+    appBar: AppBar(title: const Text('راهنمای هوش مصنوعی')),
     body: SafeArea(
       child: loading
           ? const Center(child: CircularProgressIndicator())
@@ -201,7 +202,7 @@ class _AdvicePageState extends State<AdvicePage> {
                   setState(() => loading = true);
                   load();
                 },
-                child: const Text('Could not read local data. Try again.'),
+                child: const Text('اطلاعات باز نشد. دوباره امتحان کن.'),
               ),
             )
           : selection(),
@@ -225,34 +226,34 @@ class _AdvicePageState extends State<AdvicePage> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.person_outline),
-            title: const Text('My skincare profile'),
-            subtitle: Text('${profile.length} optional fields saved locally'),
+            title: const Text('پروفایل پوستی من'),
+            subtitle: Text('${profile.length} مورد روی گوشی ذخیره شده'),
             trailing: const Icon(Icons.chevron_right),
             onTap: editProfile,
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.history),
-            title: const Text('Recommendation history'),
+            title: const Text('پیشنهادهای قبلی'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => open<void>(AdviceHistory(store)),
           ),
           const Divider(height: 32),
           if (selected == null)
-            const Text('Analyze a portrait first or open a saved analysis.')
+            const Text('اول یک عکس بررسی کن تا بتونی برنامه‌ی خودت رو بسازی.')
           else ...[
             DropdownButtonFormField<Analysis>(
               value: selected,
               isExpanded: true,
               decoration: const InputDecoration(
-                labelText: 'Select analysis',
+                labelText: 'انتخاب بررسی',
                 border: OutlineInputBorder(),
               ),
               items: [
                 if (current != null)
                   DropdownMenuItem(
                     value: current,
-                    child: Text('Current · ${current!.date}'),
+                    child: Text('الان • ${current!.date}'),
                   ),
                 for (final e in history)
                   DropdownMenuItem(
@@ -276,10 +277,10 @@ class _AdvicePageState extends State<AdvicePage> {
               }),
             ),
             const SizedBox(height: 12),
-            Text('Include with measurements', style: text.titleMedium),
+            Text('چه چیزهایی همراه نتیجه باشه؟', style: text.titleMedium),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Skincare profile'),
+              title: const Text('پروفایل پوستی'),
               value: includeProfile,
               onChanged: profile.isEmpty
                   ? null
@@ -288,7 +289,7 @@ class _AdvicePageState extends State<AdvicePage> {
             if (past.isNotEmpty)
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
-                title: Text('Earlier measurements (${earlier.length})'),
+                title: Text('بررسی‌های قبلی (${earlier.length})'),
                 children: [
                   for (final e in past) ...[
                     CheckboxListTile(
@@ -306,7 +307,7 @@ class _AdvicePageState extends State<AdvicePage> {
                     if (earlier.contains(e.analysis) && e.photo != null)
                       CheckboxListTile(
                         value: previews.contains(e),
-                        title: const Text('Include this portrait too'),
+                        title: const Text('این عکس هم اضافه بشه'),
                         onChanged: (_) => setState(() {
                           if (!previews.remove(e)) previews.add(e);
                         }),
@@ -317,7 +318,7 @@ class _AdvicePageState extends State<AdvicePage> {
             if (selected == current && widget.skin != null)
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
-                title: Text('Skin maps (${maps.length})'),
+                title: Text('نقشه‌های پوست (${maps.length})'),
                 children: [
                   for (final layer in HeatLayer.values)
                     CheckboxListTile(
@@ -330,37 +331,37 @@ class _AdvicePageState extends State<AdvicePage> {
                 ],
               )
             else
-              const Text('Maps are available only for the current portrait.'),
+              const Text('نقشه‌ها فقط برای عکس فعلی در دسترس هستن.'),
             if (selected == current && widget.skin != null)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Region mask and model boxes'),
+                title: const Text('نقشه‌ی ناحیه‌ها و نقاط'),
                 subtitle: const Text(
-                  'Adds spatial detail to API requests. This can increase cost.',
+                  'جزئیات بیشتری می‌فرسته و ممکنه هزینه بیشتر بشه.',
                 ),
                 value: masks,
                 onChanged: (v) => setState(() => masks = v!),
               ),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Portrait preview'),
+              title: const Text('پیش‌نمایش عکس'),
               subtitle: Text(
-                canInclude ? 'May identify you' : 'No preview available',
+                canInclude ? 'ممکنه از روی عکس شناسایی بشی' : 'عکسی ذخیره نشده',
               ),
               value: photo,
               onChanged: canInclude ? (v) => setState(() => photo = v!) : null,
             ),
             const Divider(height: 24),
-            Text('Use your preferred AI', style: text.titleLarge),
+            Text('انتخاب با توئه', style: text.titleLarge),
             const Text(
-              'Prepare files locally, then choose where to share them. No key required.',
+              'بسته رو روی گوشی بساز و به هوش مصنوعی دلخواهت بده. کلید لازم نداری.',
             ),
             if (selected == current)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('All maps and boxes in offline ZIP'),
+                title: const Text('همه‌ی نقشه‌ها و نقاط در بسته'),
                 subtitle: const Text(
-                  'Includes masks and heatmaps plus individual coordinates. These files can reveal facial features. API requests use only your selections above. Select Portrait preview above or add the original on the next screen.',
+                  'این فایل‌ها می‌تونن ویژگی‌های صورتت رو نشون بدن. برای ارسال مستقیم فقط انتخاب‌های بالا فرستاده می‌شن.',
                 ),
                 value: audit,
                 onChanged: (v) => setState(() => audit = v!),
@@ -368,15 +369,15 @@ class _AdvicePageState extends State<AdvicePage> {
             FilledButton.icon(
               onPressed: () => proceed(),
               icon: const Icon(Icons.folder_zip_outlined),
-              label: const Text('Get files and prompt'),
+              label: const Text('دریافت بسته و متن درخواست'),
             ),
-            OutlinedButton(
+            if(Care.shared.api)OutlinedButton(
               onPressed: () => proceed(api: true),
-              child: const Text('Use GapGPT API'),
+              child: const Text('ارسال با GapGPT'),
             ),
             TextButton(
               onPressed: () => proceed(paste: true),
-              child: const Text('Import AI response'),
+              child: const Text('وارد کردن پاسخ'),
             ),
             if (busy) const LinearProgressIndicator(),
           ],
@@ -406,7 +407,7 @@ class _ProfileState extends State<_Profile> {
       await widget.store.setProfile(data);
       if (mounted) Navigator.pop(context, data);
     } catch (_) {
-      if (mounted) notifyUser(context, 'Could not update your profile.');
+      if (mounted) notifyUser(context, 'پروفایل ذخیره نشد.');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -414,21 +415,21 @@ class _ProfileState extends State<_Profile> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My skincare profile')),
+    appBar: AppBar(title: const Text('پروفایل پوستی من')),
     body: SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
             const Text(
-              'All fields are optional. Saved privately on this device. Include your profile only when you choose to. Leave out names and private keys.',
+              'همه‌ی موارد اختیاری هستن و فقط با انتخاب تو ارسال می‌شن. اطلاعات هویتی و کلید خصوصی ننویس.',
             ),
             for (final field in profileFields)
               TextFormField(
                 initialValue: fields[field],
                 maxLength: 500,
                 maxLines: null,
-                decoration: InputDecoration(labelText: field),
+                decoration: InputDecoration(labelText: const ['سن','جنسیت','نوع پوست و حساسیت','آلرژی‌ها و واکنش‌ها','محصولات و روتین فعلی','خواسته‌ها و دغدغه‌ها','کشور','بودجه و واحد پول','زبان پاسخ'][profileFields.indexOf(field)]),
                 onChanged: (value) {
                   fields[field] = value.trim();
                 },
@@ -440,12 +441,12 @@ class _ProfileState extends State<_Profile> {
                       fields.removeWhere((_, v) => v.isEmpty);
                       save(fields);
                     },
-              child: const Text('Save profile'),
+              child: const Text('ذخیره‌ی پروفایل'),
             ),
             if (widget.initial.isNotEmpty)
               TextButton(
                 onPressed: busy ? null : () => save({}),
-                child: const Text('Delete profile from this device'),
+                child: const Text('حذف پروفایل پوستی از گوشی'),
               ),
           ],
         ),
@@ -514,9 +515,9 @@ class _FilesPageState extends State<_FilesPage> {
         share ? 'shareFiles' : 'saveFiles',
         zip,
       );
-      if (mounted && ok == true) notifyUser(context, 'ZIP saved.');
+      if (mounted && ok == true) notifyUser(context, 'بسته ذخیره شد.');
     } catch (_) {
-      if (mounted) notifyUser(context, 'Could not save your ZIP. Try again.');
+      if (mounted) notifyUser(context, 'بسته ذخیره نشد. دوباره امتحان کن.');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -526,13 +527,13 @@ class _FilesPageState extends State<_FilesPage> {
   Widget build(BuildContext context) {
     final input = widget.input;
     return Scaffold(
-      appBar: AppBar(title: const Text('Get files and prompt')),
+      appBar: AppBar(title: const Text('دریافت بسته و متن درخواست')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             const Text(
-              'Save the ZIP in a private location. Extract it and attach the selected files to your preferred AI. Paste the prompt, then import the response into Dermis. Sharing opens the Android share sheet after saving.',
+              'بسته رو در جای امن ذخیره و باز کن. فایل‌های انتخابی و متن درخواست رو به هوش مصنوعی دلخواهت بده. پاسخ رو به درمیس برگردون تا برنامه‌ات رو ببینی.',
             ),
             const SizedBox(height: 12),
             for (final name in [
@@ -549,25 +550,25 @@ class _FilesPageState extends State<_FilesPage> {
               CheckboxListTile(
                 value: original,
                 onChanged: busy ? null : (v) => setState(() => original = v!),
-                title: const Text('Include original file in ZIP'),
+                title: const Text('افزودن عکس اصلی به بسته'),
                 subtitle: const Text(
-                  'Up to 20 MiB. Includes private metadata such as location. Only share with trusted recipients.',
+                  'تا ۲۰ مگابایت. ممکنه اطلاعات خصوصی مثل موقعیت مکانی همراه عکس باشه.',
                 ),
               ),
             FilledButton(
               onPressed: busy ? null : () => export(false),
-              child: const Text('Download all files'),
+              child: const Text('ذخیره‌ی بسته'),
             ),
             OutlinedButton(
               onPressed: busy ? null : () => export(true),
-              child: const Text('Share files'),
+              child: const Text('اشتراک‌گذاری'),
             ),
             OutlinedButton(
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: input.prompt));
-                if (context.mounted) notifyUser(context, 'Prompt copied.');
+                if (context.mounted) notifyUser(context, 'متن کپی شد.');
               },
-              child: const Text('Copy prompt'),
+              child: const Text('کپی متن درخواست'),
             ),
             if (busy) const LinearProgressIndicator(),
             const Divider(height: 32),

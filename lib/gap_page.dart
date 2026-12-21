@@ -39,7 +39,7 @@ class _GapPageState extends State<GapPage> {
     final key = token.text.trim();
     final id = model.text.trim();
     if (key.isEmpty || (send && (!validModel(id) || id.contains(key)))) {
-      setState(() => error = 'Check your API key and model ID.');
+      setState(() => error = 'کلید و نام مدل رو بررسی کن.');
       return;
     }
     setState(() {
@@ -52,23 +52,23 @@ class _GapPageState extends State<GapPage> {
           context: context,
           builder: (context) => AlertDialog(
             scrollable: true,
-            title: const Text('Send to GapGPT?'),
+            title: const Text('برای GapGPT بفرستم؟'),
             content: Text(
-              'Send the reviewed prompt and analysis to $id via api.gapgpt.ir? '
-              'This includes ${widget.input.history.length} earlier analyses, '
-              '${widget.input.profile.length} profile fields and '
-              '${widget.input.images.length} images. '
-              'The service and model provider may retain the data. '
-              'Your API account may be charged.',
+              'متن و نتیجه برای $id از طریق api.gapgpt.ir فرستاده می‌شه. '
+              'شامل ${widget.input.history.length} بررسی قبلی، '
+              '${widget.input.profile.length} مورد از پروفایل و '
+              '${widget.input.images.length} عکس. '
+              'سرویس و ارائه‌دهنده‌ی مدل ممکنه اطلاعات رو نگه دارن. '
+              'ممکنه از اعتبار حسابت کم بشه.',
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
+                child: const Text('برگشت'),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Send request'),
+                child: const Text('تأیید و ارسال'),
               ),
             ],
           ),
@@ -95,11 +95,11 @@ class _GapPageState extends State<GapPage> {
     } on GapError catch (e) {
       error = e.message;
     } on TimeoutException {
-      error = 'Timed out. Check usage before retrying.';
+      error = 'زمان تمام شد. قبل از تلاش دوباره هزینه رو بررسی کن.';
     } catch (_) {
       error = send
-          ? 'Could not read the response. Check usage before retrying.'
-          : 'Could not load models. Enter an exact model ID instead.';
+          ? 'پاسخ دریافت نشد. قبل از تلاش دوباره هزینه رو بررسی کن.'
+          : 'مدل‌ها پیدا نشدن. نام دقیق مدل رو وارد کن.';
     } finally {
       client?.close();
       client = null;
@@ -109,13 +109,13 @@ class _GapPageState extends State<GapPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Use GapGPT API')),
+    appBar: AppBar(title: const Text('ارسال با GapGPT')),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           const Text(
-            'Your key is used only on this screen. Loading models sends it to api.gapgpt.ir without your analysis.',
+            'کلید فقط در همین صفحه استفاده می‌شه. برای دیدن مدل‌ها فقط کلید به api.gapgpt.ir می‌ره.',
           ),
           TextField(
             controller: token,
@@ -124,14 +124,14 @@ class _GapPageState extends State<GapPage> {
             enableSuggestions: false,
             autocorrect: false,
             keyboardType: TextInputType.visiblePassword,
-            decoration: const InputDecoration(labelText: 'GapGPT API key'),
+            decoration: const InputDecoration(labelText: 'کلید GapGPT'),
             onChanged: (_) {
               if (models.isNotEmpty) setState(() => models = []);
             },
           ),
           OutlinedButton(
             onPressed: busy ? null : () => run(false),
-            child: const Text('Load models'),
+            child: const Text('دیدن مدل‌ها'),
           ),
           if (lookup && error != null)
             Semantics(liveRegion: true, child: Text(error!)),
@@ -139,7 +139,7 @@ class _GapPageState extends State<GapPage> {
           if (models.isNotEmpty)
             DropdownButton<String>(
               isExpanded: true,
-              hint: Text('Choose from ${models.length} models'),
+              hint: Text('انتخاب از ${models.length} مدل'),
               items: [
                 for (final id in models)
                   DropdownMenuItem(value: id, child: Text(id)),
@@ -151,15 +151,15 @@ class _GapPageState extends State<GapPage> {
             controller: model,
             autocorrect: false,
             enableSuggestions: false,
-            decoration: const InputDecoration(labelText: 'Exact model ID'),
+            decoration: const InputDecoration(labelText: 'نام دقیق مدل'),
           ),
           const SizedBox(height: 12),
           const Text(
-            'Choose a chat model. Images require vision support. Web search depends on the provider and model. Verify any cited sources.',
+            'برای عکس‌ها مدلی انتخاب کن که تصویر رو بخونه. دسترسی به جست‌وجو به مدل بستگی داره. منابع رو بررسی کن.',
           ),
           const Divider(height: 32),
           Text(
-            'Request preview',
+            'پیش‌نمایش درخواست',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           SelectableText(widget.input.message),
@@ -172,7 +172,7 @@ class _GapPageState extends State<GapPage> {
           if (busy && !lookup) const LinearProgressIndicator(),
           FilledButton(
             onPressed: busy ? null : () => run(true),
-            child: const Text('Review costs and confirm'),
+            child: const Text('بررسی هزینه و تأیید'),
           ),
         ],
       ),

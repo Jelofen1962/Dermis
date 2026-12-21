@@ -7,11 +7,11 @@ import 'grid.dart';
 import 'patterns.dart';
 
 enum Zone {
-  forehead('Forehead', Color(0xff139e95)),
-  left('Left cheek', Color(0xffde6453)),
-  right('Right cheek', Color(0xff9967d9)),
-  nose('Nose', Color(0xffdf9822)),
-  chin('Chin', Color(0xff317bc6));
+  forehead('Forehead', Color(0xffdecafa)),
+  left('Left cheek', Color(0xffdbb9ec)),
+  right('Right cheek', Color(0xffb5a6e5)),
+  nose('Nose', Color(0xfff8e4ff)),
+  chin('Chin', Color(0xffa29acd));
 
   const Zone(this.label, this.color);
   final String label;
@@ -299,7 +299,7 @@ class SkinOverlay extends CustomPainter {
           box.right * map.size.width,
           box.bottom * map.size.height,
         ).inflate(3 / scale);
-        canvas.drawOval(rect.inflate(1 / scale), pen..color = Colors.black87);
+        canvas.drawOval(rect.inflate(1 / scale), pen..color = Colors.black38);
         canvas.drawOval(rect, pen..color = mark.kind.color);
       }
       canvas.restore();
@@ -307,7 +307,8 @@ class SkinOverlay extends CustomPainter {
     }
     for (final entry in map.paths.entries) {
       if (selected != null && selected != entry.key) continue;
-      final paint = Paint()..color = entry.key.color.withAlpha(145);
+      final paint = Paint()..maskFilter = MaskFilter.blur(BlurStyle.normal, 1.7 / scale)
+        ..color = entry.key.color.withAlpha(110);
       canvas.drawPath(entry.value, paint);
     }
     canvas.restore();

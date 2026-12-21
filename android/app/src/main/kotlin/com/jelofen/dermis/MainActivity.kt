@@ -5,6 +5,13 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import java.nio.FloatBuffer
 import android.app.ActivityManager
+import android.os.PowerManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.view.WindowManager
+import android.provider.MediaStore
+import androidx.core.content.FileProvider
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.pdf.PdfDocument
@@ -35,6 +42,84 @@ import kotlin.math.max
 private const val GRID = 1024
 
 class MainActivity : FlutterActivity() {
+    private lateinit var channel: MethodChannel
+    private var cameraUri: Uri? = null
+    private val capture by lazy { File(cacheDir, "capture/scan.jpg") }
+    @Volatile private var cancelled = false
+    private var running = false
+    private var permissionTimes: List<Int>? = null
+    private val savingPower get() = getSystemService(PowerManager::class.java).isPowerSaveMode
+    private val powerChange = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (running && savingPower) {
+                cancelled = true
+                channel.invokeMethod("powerStop", null)
+                finishScan(true)
+            }
+        }
+    }
+
+    private fun progress(percent: Int) {
+        check(!cancelled && !savingPower)
+        runOnUiThread { if (running) channel.invokeMethod("progress", percent) }
+    }
+
+    private fun forget() {
+        currentPhoto = null
+        cameraUri?.let { revokeUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        cameraUri = null
+        capture.delete()
+    }
+
+    private fun finishScan(discard: Boolean) {
+        if (running) {
+            running = false
+            unregisterReceiver(powerChange)
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            stopService(Intent(this, ScanService::class.java))
+        }
+        if (discard) forget()
+    }
+
+    override fun onDestroy() {
+        cancelled = true
+        finishScan(true)
+        super.onDestroy()
+    }
+
+    private fun reminders(times: List<Int>, reply: MethodChannel.Result) {
+        if (times.any { it >= 0 } && android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pending = reply
+            permissionTimes = times
+            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 82)
+            return
+        }
+        val manager = getSystemService(android.app.NotificationManager::class.java)
+        if (times.any { it >= 0 } && !manager.areNotificationsEnabled()) {
+            reply.success(false)
+            return
+        }
+        val editor = getSharedPreferences("alarms", MODE_PRIVATE).edit()
+        times.forEachIndexed { i, value ->
+            CareAlarm.schedule(this, i, value)
+            editor.putInt(i.toString(), value)
+        }
+        editor.apply()
+        reply.success(true)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, grants: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, grants)
+        if (code != 82) return
+        val reply = pending ?: return
+        val times = permissionTimes ?: return
+        pending = null
+        permissionTimes = null
+        if (grants.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) reminders(times, reply)
+        else reply.success(false)
+    }
+
     private var currentPhoto: Uri? = null
     private var document: ByteArray? = null
     private var share = false
@@ -51,10 +136,35 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
-        MethodChannel(engine.dartExecutor.binaryMessenger, "dermis/photo")
+        channel = MethodChannel(engine.dartExecutor.binaryMessenger, "dermis/photo")
+        channel
             .setMethodCallHandler { call, result ->
                 when {
+                    call.method == "cancelScan" || call.method == "endScan" -> {
+                        cancelled = call.method == "cancelScan"
+                        finishScan(cancelled || call.arguments == true)
+                        result.success(null)
+                    }
+                    call.method == "powerSaver" -> result.success(savingPower)
                     pending != null -> result.error("busy", null, null)
+                    call.method == "reminders" -> {
+                        val times = (call.arguments as List<*>).map { it as Int }
+                        require(times.size == 2 && times.all { it in -1..1439 })
+                        reminders(times, result)
+                    }
+                    call.method == "avatar" -> pick(result, 74, Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "image/*" })
+                    (call.method == "choose" || call.method == "camera") && savingPower -> result.error("power", null, null)
+                    call.method == "camera" -> {
+                        forget()
+                        capture.parentFile!!.mkdirs()
+                        val uri = FileProvider.getUriForFile(this, "$packageName.capture", capture)
+                        cameraUri = uri
+                        pick(result, 75, Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                            clipData = ClipData.newRawUri("portrait", uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                        })
+                    }
                     call.method == "historyPath" -> {
                         result.success(File(noBackupFilesDir, "history").path)
                     }
@@ -75,7 +185,7 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     call.method == "forgetPhoto" -> {
-                        currentPhoto = null
+                        forget()
                         result.success(null)
                     }
                     call.method == "originalPhoto" -> {
@@ -100,7 +210,8 @@ class MainActivity : FlutterActivity() {
                     }
                     call.method == "importAdvice" -> {
                         pick(result, 73, Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                            type = "text/plain"
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain","text/markdown","application/json"))
                         })
                     }
                     call.method == "advicePdf" -> {
@@ -135,7 +246,8 @@ class MainActivity : FlutterActivity() {
         pending = reply
         picker = code
         try {
-            startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE), code)
+            if (code != 75) intent.addCategory(Intent.CATEGORY_OPENABLE)
+            startActivityForResult(intent, code)
         } catch (e: Exception) {
             pending = null
             document = null
@@ -154,16 +266,43 @@ class MainActivity : FlutterActivity() {
         document = null
         share = false
         picker = 0
-        val uri = data?.data
+        val uri = if (requestCode == 75) cameraUri else data?.data
         if (resultCode != RESULT_OK || uri == null) {
+            if (requestCode == 75) forget()
             pending = null
             reply.success(null)
             return
         }
         when (requestCode) {
-            71 -> {
+            74 -> background(reply) {
+                val image = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
+                    val scale = minOf(1.0, 512.0 / max(info.size.width, info.size.height))
+                    decoder.setTargetSize(max(1, (info.size.width * scale).toInt()), max(1, (info.size.height * scale).toInt()))
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+                try { preview(image) } finally { image.recycle() }
+            }
+            71, 75 -> {
+                if (requestCode == 71) forget()
+                if (savingPower) {
+                    forget()
+                    pending = null
+                    reply.error("power", null, null)
+                    return
+                }
                 currentPhoto = uri
-                background(reply) { analyze(uri) }
+                cancelled = false
+                try {
+                    registerReceiver(powerChange, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+                    running = true
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    startForegroundService(Intent(this, ScanService::class.java))
+                    background(reply) { analyze(uri) }
+                } catch (e: Exception) {
+                    finishScan(true)
+                    pending = null
+                    reply.error("scan", null, null)
+                }
             }
             73 -> background(reply) { readBytes(uri, 240000) }
             72 -> background(reply) {
@@ -334,6 +473,7 @@ class MainActivity : FlutterActivity() {
         val input = FloatArray(n * 3)
         try {
             for ((view, crop) in windows.withIndex()) {
+                progress(50 + view * 4)
                 val scale = 640f / max(crop.width, crop.height)
                 val dx = (640 - scale * crop.width) / 2
                 val dy = (640 - scale * crop.height) / 2
@@ -435,6 +575,7 @@ class MainActivity : FlutterActivity() {
 
     private fun analyze(uri: Uri): Map<String, Any> {
         val started = android.os.SystemClock.elapsedRealtime()
+        progress(12)
         val engine = detector
         var originalWidth = 0
         var originalHeight = 0
@@ -480,6 +621,7 @@ class MainActivity : FlutterActivity() {
             } else emptyList()
             val pixels = if (points.isEmpty()) ByteArray(0) else ByteArray(GRID * GRID * 3)
             var gray = ByteArray(0)
+            progress(32)
             val mask = if (points.isEmpty()) ByteArray(0) else {
                 val rgb = Mat()
                 val small = Mat()
@@ -514,6 +656,7 @@ class MainActivity : FlutterActivity() {
             } catch (e: Exception) {
                 null // An unavailable detector must not appear as a negative result.
             }
+            progress(70)
             val portrait = preview(source)
             return mapOf(
                 "originalWidth" to originalWidth,

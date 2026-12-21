@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:dermis/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,15 +29,16 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     var calls = 0;
     messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'choose') return null;
       if (++calls == 1) throw PlatformException(code: 'decode');
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    await tester.pumpWidget(const Dermis());
-    final button = find.text('Choose photo');
+    await tester.pumpWidget(const MaterialApp(home:PhotoPage()));
+    final button = find.text('انتخاب از گالری');
     await tester.tap(button.hitTestable());
     await tester.pumpAndSettle();
-    expect(find.textContaining('Could not'), findsOneWidget);
+    expect(find.textContaining('عکس باز نشد'), findsOneWidget);
     await tester.tap(button.hitTestable());
     await tester.pumpAndSettle();
     expect(calls, 2);
