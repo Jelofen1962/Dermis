@@ -1,0 +1,205 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import 'care.dart';
+import 'gap_api.dart';
+
+enum AssistantMode {
+  offline('فقط روی گوشی', 'بررسی عکس بدون ارسال اطلاعات'),
+  gap('گپ‌جی‌پی‌تی', gapModel),
+  gemini('جمینای • توسعه', geminiModel);
+
+  const AssistantMode(this.title,this.subtitle);
+  final String title,subtitle;
+  static Iterable<AssistantMode> get available => values.where((mode)=>mode!=gemini || devMode);
+}
+
+// Credentials never enter Care, scan files, or model prompts.
+class AiPreferences extends ChangeNotifier {
+  static final shared=AiPreferences();
+  static const _vault=FlutterSecureStorage();
+  static const _slot='dermis.ai.v1';
+  AssistantMode _mode=AssistantMode.gap;
+  AssistantMode get mode=>_mode;
+  final _keys=<AssistantMode,String>{};
+  final _saved=<AssistantMode>{};
+  bool unreadable=false;
+  bool remembers(AssistantMode mode)=>_saved.contains(mode);
+  String? keyFor(AssistantMode mode)=>_keys[mode];
+  bool get ready=>keyFor(_mode)!=null;
+  String get status=>_mode==AssistantMode.offline?_mode.title:'${_mode.title} • ${ready?'کلید وارد شده':'نیاز به کلید'}';
+
+  Future<void> restore() async{
+    try{
+      final raw=await _vault.read(key:_slot);
+      if(raw==null)return;
+      final data=jsonDecode(raw) as Map<String,dynamic>;
+      final mode=AssistantMode.available.where((e)=>e.name==data['provider']).firstOrNull;
+      final keys=<AssistantMode,String>{};
+      for(final p in AssistantMode.available){
+        final key=data[p.name];
+        if(p!=AssistantMode.offline && key is String && key.isNotEmpty) keys[p]=key;
+      }
+      _mode=mode??AssistantMode.offline;
+      _keys..clear()..addAll(keys);
+      _saved..clear()..addAll(keys.keys);
+      unreadable=false;
+    } catch(_){
+      _mode=AssistantMode.offline;
+      unreadable=true;
+    }
+    notifyListeners();
+  }
+
+  Future<void> apply(AssistantMode mode,{String? key, bool remember=false}) async{
+    if(!AssistantMode.available.contains(mode))throw StateError('Unavailable');
+    final keys={..._keys};
+    final saved={..._saved};
+    if(mode!=AssistantMode.offline){
+      if(key==null){
+        keys.remove(mode);
+      }else{
+        keys[mode]=key;
+      }
+      if(remember && key!=null){
+        saved.add(mode);
+      }else{
+        saved.remove(mode);
+      }
+    }
+    final next=key==null&&mode!=AssistantMode.offline?_mode:mode;
+    await _vault.write(key:_slot,value:jsonEncode({
+      'provider':next.name,for(final p in saved)p.name:keys[p]
+    }));
+    _mode=next;
+    _keys..clear()..addAll(keys);
+    _saved..clear()..addAll(saved);
+    unreadable=false;
+    notifyListeners();
+  }
+}
+
+class AiLink extends StatelessWidget{
+  const AiLink({super.key});
+  @override
+  Widget build(BuildContext context)=>ListenableBuilder(listenable:AiPreferences.shared,builder:(_,child)=>ListTile(
+    leading:const CircleAvatar(backgroundColor:lilac,foregroundColor:ink,child:Icon(CupertinoIcons.wand_stars)),
+    title:const Text('تنظیمات هوش مصنوعی',style:sub),
+    subtitle:Text(AiPreferences.shared.status,style:hint),
+    trailing:const Icon(CupertinoIcons.chevron_left),
+    onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AiSettings())),
+  ));
+}
+
+class AiSettings extends StatefulWidget{
+  const AiSettings({super.key});
+  @override
+  State<AiSettings> createState()=>_AiSettingsState();
+}
+
+class _AiSettingsState extends State<AiSettings>{
+  final settings=AiPreferences.shared;
+  final input=TextEditingController();
+  late AssistantMode choice=settings.mode;
+  late bool remember=settings.remembers(choice);
+  bool busy=false;
+  String? error;
+  String? get existing=>settings.keyFor(choice);
+  bool get offline=>choice==AssistantMode.offline;
+
+  @override
+  void dispose(){
+    input.dispose();
+    super.dispose();
+  }
+
+  void select(AssistantMode mode){
+    if(mode==choice || busy)return;
+    setState((){
+      choice=mode;
+      input.clear();
+      remember=settings.remembers(mode);
+      error=null;
+    });
+  }
+
+  Future<void> save({bool remove=false})async{
+    if(busy)return;
+    final typed=input.text.trim();
+    final key=offline||remove?null:typed.isEmpty?existing:typed;
+    if(!offline&&!remove&&key==null){
+      setState(()=>error='کلید رو وارد کن.');
+      return;
+    }
+    setState((){busy=true;error=null;});
+    FocusManager.instance.primaryFocus?.unfocus();
+    bool checking=key!=null && (typed.isNotEmpty || choice==AssistantMode.gemini);
+    try{
+      if(checking && key!=null){
+        final client=http.Client();
+        try{
+          await GuideApi(client,gemini:choice==AssistantMode.gemini).testConnection(key).timeout(const Duration(seconds:40));
+        } finally{
+          client.close();
+        }
+      }
+      checking=false;
+      if(!mounted)return;
+      await settings.apply(choice,key:key,remember:remember);
+      if(!mounted)return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(remove?'کلید پاک شد.':'تنظیمات هوش مصنوعی به‌روز شد.')));
+      Navigator.pop(context);
+    }catch(e){
+      if(mounted)setState((){
+        busy=false;
+        error=e is ProviderError?e.message:checking?'اتصال تأیید نشد. کلید قبلی تغییری نکرد.':'ذخیره انجام نشد. تنظیمات امنیتی گوشی رو بررسی کن.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(
+    appBar:AppBar(title:const Text('هوش مصنوعی'),automaticallyImplyLeading:!busy),
+    body:SafeArea(child:ListView(padding:const EdgeInsets.fromLTRB(16,12,16,34),children:[
+      const Text('راهنمات رو انتخاب کن',style:titleStyle),
+      gap,
+      if(settings.unreadable) const Text('دسترسی به کلیدها ممکن نشد. ذخیره‌ی دوباره، تنظیمات قبلی رو جایگزین می‌کنه.'),
+      panel([
+        for(final mode in AssistantMode.available)
+          ListTile(
+            contentPadding:const EdgeInsets.symmetric(horizontal:8),
+            onTap:busy?null:()=>select(mode),
+            selected:choice==mode,
+            leading:Icon(mode==choice?CupertinoIcons.check_mark_circled_solid:CupertinoIcons.circle,color:mode==choice?ink:quiet),
+            title:Text(mode.title,style:sub),
+            subtitle:Text(mode.subtitle,style:hint,textDirection:mode==AssistantMode.offline?TextDirection.rtl:TextDirection.ltr,textAlign:mode==AssistantMode.offline?TextAlign.start:TextAlign.end),
+          ),
+      ],pad:8),
+      gap,
+      if(!offline)panel([
+        Text(existing==null?'کلید دسترسی':'تغییر کلید دسترسی',style:sub),
+        if(existing!=null)const Text('برای نگه داشتن کلید قبلی این قسمت رو خالی بذار.',style:hint),
+        gap,
+        TextField(key:ValueKey(choice),controller:input,enabled:!busy,obscureText:true,enableSuggestions:false,autocorrect:false,autofillHints:null,
+          keyboardType:TextInputType.visiblePassword,textDirection:TextDirection.ltr,
+          decoration:InputDecoration(labelText:existing==null?'کلید شخصی':'کلید جدید',prefixIcon:const Icon(CupertinoIcons.lock)),
+          onChanged:(_)=>setState(()=>error=null)),
+        SwitchListTile.adaptive(contentPadding:EdgeInsets.zero,title:const Text('روی این گوشی بمونه'),subtitle:Text(remember?'ذخیره‌ی رمزگذاری‌شده روی گوشی':'فقط تا وقتی برنامه در حافظه‌ست',style:hint),value:remember,onChanged:busy?null:(v)=>setState(()=>remember=v)),
+        if(existing!=null)TextButton(onPressed:busy?null:()async{
+          final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+            title:Text('کلید ${choice.title} پاک بشه؟'),content:const Text('برنامه‌های ذخیره‌شده باقی می‌مونن.'),
+            actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('برگشت')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('حذف'))]));
+          if(mounted&&ok==true)await save(remove:true);
+        },child:const Text('حذف کلید')),
+      ]) else panel([const Text('بررسی عکس، تاریخچه و تقویم همچنان در دسترسن. درخواست تازه‌ای برای راهنمای آنلاین فرستاده نمی‌شه. کلیدهای قبلی رو می‌تونی از بخش هر سرویس پاک کنی.',style:hint)]),
+      gap,
+      if(!offline && (input.text.trim().isNotEmpty || choice==AssistantMode.gemini || existing==null))...[
+        const Text('برای آزمایش اتصال فقط یک پیام کوتاه می‌فرستیم. عکس و نتیجه‌ی بررسی ارسال نمی‌شن. ممکنه سرویس هزینه بگیره.',style:hint),gap],
+      if(error!=null)...[Semantics(liveRegion:true,child:Text(error!,style:sub)),gap],
+      FilledButton(onPressed:busy?null:()=>save(),child:Text(busy?'کمی صبر کن…':offline || (existing!=null && input.text.trim().isEmpty && choice!=AssistantMode.gemini)?'ذخیره‌ی تنظیمات':'آزمایش اتصال و ذخیره')),
+    ])),
+  ));
+}

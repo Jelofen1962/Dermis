@@ -6,12 +6,12 @@ import 'package:flutter/services.dart';
 import 'history.dart';
 
 const bridge = MethodChannel('dermis/photo');
-const lilac = Color(0xffe6dbf4),
-    violet = Color(0xffcdb9e8),
+const lilac = Color(0xffe9e2f4),
+    violet = Color(0xffcebee6),
     paper = Color(0xffeeecef),
     card = Color(0xfff7f6f8),
     sand = Color(0xfff3e9d8),
-    ink = Color(0xff0e0d10),
+    ink = Color(0xff282530),
     quiet = Color(0xff615c68);
 const gap = SizedBox(height: 16);
 const titleStyle = TextStyle(
@@ -54,7 +54,8 @@ Widget panel(List<Widget> children, {Color color = card, double pad = 16}) =>
     Container(
       padding: EdgeInsets.all(pad),
       decoration: BoxDecoration(
-        color: color,
+        gradient:LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[Color.lerp(color,Colors.white,.52)!,color]),
+        boxShadow:const [BoxShadow(color:Color(0x0d625273),offset:Offset(0,7),blurRadius:18),BoxShadow(color:Color(0x65ffffff),offset:Offset(-1,-2),blurRadius:5)],
         borderRadius: BorderRadius.circular(22),
       ),
       child: Column(

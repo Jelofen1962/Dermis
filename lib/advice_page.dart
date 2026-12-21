@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:http/http.dart' as http;
 import 'advice.dart';
+import 'ai_settings.dart';
 import 'care.dart';
 import 'elements.dart';
 import 'gap_api.dart';
@@ -18,14 +19,12 @@ class AdvicePage extends StatefulWidget {
 
 class _AdvicePageState extends State<AdvicePage> {
   final care = Care.shared;
-  final token = TextEditingController();
+  final ai=AiPreferences.shared;
   late final answers = Map<int, String>.of(widget.answers ?? {});
   Analysis? analysis;
   List<Analysis> entries = [];
   bool loading = true,
       busy = false,
-      gemini = false,
-      tested = false,
       editing = false,
       saving = false;
   http.Client? request;
@@ -61,8 +60,6 @@ class _AdvicePageState extends State<AdvicePage> {
   @override
   void dispose() {
     request?.close();
-    token.clear();
-    token.dispose();
     super.dispose();
   }
 
@@ -135,15 +132,11 @@ class _AdvicePageState extends State<AdvicePage> {
 
   Future<void> run() async {
     if (busy || analysis == null) return;
-    final key = token.text.trim();
-    if (key.isEmpty) {
-      setState(() => error = 'کلید دسترسی رو وارد کن.');
-      return;
-    }
-    final probe = gemini && !tested;
+    final key = ai.keyFor(ai.mode);
+    if(key==null)return;
     final target = analysis!;
     final client = http.Client();
-    final service = GuideApi(client, gemini: gemini);
+    final service = GuideApi(client, gemini: ai.mode==AssistantMode.gemini);
     setState(() {
       error = null;
       busy = true;
@@ -153,11 +146,6 @@ class _AdvicePageState extends State<AdvicePage> {
     FocusManager.instance.primaryFocus?.unfocus();
     bool current() => mounted && request == client;
     try {
-      if (probe) {
-        await service.testGemini(key).timeout(const Duration(seconds: 40));
-        if (current()) setState(() => tested = true);
-        return;
-      }
       final result = await service
           .generate(key, prompt(target, answers), (data) {
             if (current()) setState(() => parts = data);
@@ -167,8 +155,6 @@ class _AdvicePageState extends State<AdvicePage> {
       setState(() => saving = true);
       await care.install(target.id, result);
       if (current()) {
-        token.clear();
-        tested = false;
         editing = false;
         parts = {};
       }
@@ -343,57 +329,15 @@ class _AdvicePageState extends State<AdvicePage> {
                       ] else ...[
                         Questions(answers),
                         gap,
-                        if (devMode)
-                          SwitchListTile(
-                            title: const Text('آزمایش با جمینای'),
-                            subtitle: const Text('فقط نسخه‌ی توسعه'),
-                            value: gemini,
-                            onChanged: (v) => setState(() {
-                              token.clear();
-                              gemini = v;
-                              tested = false;
-                              error = null;
-                            }),
-                          ),
-                        TextField(
-                          controller: token,
-                          obscureText: true,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          textDirection: TextDirection.ltr,
-                          keyboardType: TextInputType.visiblePassword,
-                          onChanged: (_) => setState(() => tested = false),
-                          decoration: InputDecoration(
-                            labelText: gemini
-                                ? 'کلید جمینای'
-                                : 'کلید گپ‌جی‌پی‌تی',
-                          ),
-                        ),
+                        panel([const AiLink()],pad:4),
                         gap,
-                        Text(
-                          gemini && !tested
-                              ? 'اول یک پیام کوتاه برای آزمایش اتصال می‌فرستیم. هیچ اطلاعاتی از پوستت ارسال نمی‌شه.'
-                              : 'با تأیید تو، فقط اندازه‌گیری‌های همین بررسی و جواب‌های بالا به ${gemini ? 'گوگل' : 'گپ‌جی‌پی‌تی'} می‌ره. عکس، اسم و تاریخچه فرستاده نمی‌شن. سرویس ممکنه داده‌ها رو نگه داره و هزینه بگیره. کلید روی گوشی ذخیره نمی‌شه.',
-                          style: hint,
-                        ),
-                        gap,
-                        if (!gemini || tested) ...[
-                          const Text(
-                            'نتیجه روی گوشی ذخیره و جایگزین برنامه و تیک‌های امروز می‌شه. یادآورها طبق تنظیمات قبلی می‌مونن. این راهنما تشخیص پزشکی نیست.',
-                            style: hint,
-                          ),
+                        ListenableBuilder(listenable:ai,builder:(_,child)=>ai.ready?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                          Text('با تأیید تو، اندازه‌گیری‌های این بررسی و جواب‌هات به ${ai.mode.title} می‌ره. عکس، اسم و تاریخچه فرستاده نمی‌شن. سرویس ممکنه داده‌ها رو نگه داره و هزینه بگیره.',style:hint),
                           gap,
-                        ],
-                        FilledButton(
-                          onPressed: run,
-                          child: Text(
-                            gemini && !tested
-                                ? 'آزمایش اتصال'
-                                : tested
-                                ? 'اتصال برقرار شد • تأیید و ارسال'
-                                : 'تأیید و ساخت برنامه',
-                          ),
-                        ),
+                          const Text('برنامه‌ی تازه جایگزین روتین و تیک‌های امروز می‌شه. ساعت یادآورها عوض نمی‌شه. این راهنما تشخیص پزشکی نیست.',style:hint),
+                          gap,
+                          FilledButton(onPressed:run,child:const Text('تأیید و ساخت برنامه')),
+                        ]):const Text('برای دریافت برنامه، سرویس و کلیدت رو در تنظیمات هوش مصنوعی انتخاب کن.',style:hint)),
                         if (stored != null)
                           TextButton(
                             onPressed: () => setState(() => editing = false),
@@ -407,9 +351,7 @@ class _AdvicePageState extends State<AdvicePage> {
                       Semantics(
                         liveRegion: true,
                         child: Text(
-                          gemini && !tested
-                              ? 'بررسی اتصال به مدل'
-                              : saving
+                          saving
                               ? 'ذخیره روی گوشی'
                               : '${fa(parts.length)} از ۳ بخش آماده‌ست',
                           style: sub,

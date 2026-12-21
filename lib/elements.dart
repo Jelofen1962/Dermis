@@ -20,7 +20,7 @@ class CanvasPage extends StatelessWidget {
         begin: Alignment(-.42, 1),
         end: Alignment(.42, -1),
         stops: [0, .49, 1],
-        colors: [Color(0xffffebf1), Color(0xfffffafd), Color(0xfff9d9ff)],
+        colors: [Color(0xfff3ecee), Color(0xfff6f4f6), Color(0xffeee9f5)],
       ),
     ),
     child: Stack(
@@ -46,7 +46,7 @@ class _Grain extends CustomPainter {
     final rand = math.Random(42);
     final brush = Paint()
       ..strokeWidth = .8
-      ..color = const Color(0x130e0d10);
+      ..color = const Color(0x0e0e0d10);
     canvas.drawPoints(
       ui.PointMode.points,
       List.generate(
@@ -101,14 +101,15 @@ class _Arc extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..color = const Color(0xffeae7ee);
     final r = (Offset.zero & s).deflate(5);
-    c.drawOval(r, p);
+    c.drawOval(r,p..color=ink.withAlpha(22)..maskFilter=const MaskFilter.blur(BlurStyle.normal,3));
+    c.drawOval(r,p..maskFilter=null..color=const Color(0xffeae7ee));
     if (value > 0)
       c.drawArc(
         r,
         -math.pi / 2,
         -2 * math.pi * value,
         false,
-        p..color = const Color(0xffb7a0d6),
+        p..shader=const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xffc8b7ee),Color(0xff967cbe)]).createShader(r),
       );
   }
 
@@ -296,7 +297,7 @@ class _BottlePaint extends CustomPainter {
     void rect(double x, double y, double w, double h, double r, Color color) {
       c.drawRRect(
         RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r)),
-        p..color = color,
+        p..color=color..shader= w<6 || h<5 ? null:LinearGradient(colors:[Color.lerp(color,ink,.18)!,Color.lerp(color,Colors.white,.45)!,color,Color.lerp(color,ink,.32)!],stops:const [0,.28,.6,1]).createShader(Rect.fromLTWH(x,y,w,h)),
       );
     }
 

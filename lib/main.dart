@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'advice_page.dart';
+import 'ai_settings.dart';
 import 'appearance.dart';
 
 import 'history.dart';
@@ -920,6 +921,7 @@ class _PhotoPageState extends State<PhotoPage> {
           subtitle: const Text('ویرایش اسم و عکس'),
           onTap: edit,
         ),
+        const AiLink(),
         SwitchListTile(
           title: const Text('ذخیره‌ی خودکار تاریخچه'),
           subtitle: const Text('عکس و نتیجه روی این گوشی'),

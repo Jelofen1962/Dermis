@@ -143,7 +143,7 @@ void main() {
       }),
       gemini: true,
     );
-    await api.testGemini('synthetic');
+    await api.testConnection('synthetic');
     final guide = await api.generate('synthetic', 'private-input', (_) {});
     expect(guide.steps.length, 2);
   });

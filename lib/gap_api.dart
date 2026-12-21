@@ -56,9 +56,9 @@ class GuideApi {
               }
             : {
                 'model': gapModel,
-                'stream': true,
+                'stream': !probe,
                 'temperature': 0.1,
-                'response_format': {'type': 'json_object'},
+                if (!probe) 'response_format': {'type': 'json_object'},
                 'messages': [
                   {'role': 'user', 'content': input},
                 ],
@@ -90,10 +90,14 @@ class GuideApi {
     }
   }
 
-  Future<void> testGemini(String key) async {
-    if (!gemini) throw StateError('Gemini only');
+  Future<void> testConnection(String key) async {
     final result = await _send(key, 'Reply only OK', probe: true);
     final j = jsonDecode(await utf8.decoder.bind(_bounded(result)).join());
+    if(!gemini){
+      final text=j['choices'][0]['message']['content'];
+      if(text is! String || text.trim().isEmpty) throw const FormatException();
+      return;
+    }
     if ((j['candidates'][0]['content']['parts'] as List).every(
       (p) => p['text']?.toString().trim().isEmpty != false,
     ))
