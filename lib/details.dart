@@ -61,9 +61,7 @@ bool _broadPatch(
   bool warmer(int j) {
     if (!skin.contains(j)) return false;
     final ref = samples[j]!;
-    return ref.l - s.l >= 3 &&
-        s.b - ref.b >= 2 &&
-        (s.a - ref.a).abs() <= 6;
+    return ref.l - s.l >= 3 && s.b - ref.b >= 2 && (s.a - ref.a).abs() <= 6;
   }
 
   var votes = 0;
