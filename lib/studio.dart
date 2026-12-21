@@ -150,7 +150,7 @@ class _WelcomeState extends State<Welcome> {
 
   Future<void> start() async {
     try {
-      await Future.wait([Care.shared.load(),AiPreferences.shared.restore()]);
+      await Future.wait([Care.shared.load(), AiPreferences.shared.restore()]);
     } catch (_) {
       if (mounted) setState(() => phase = -2);
       return;

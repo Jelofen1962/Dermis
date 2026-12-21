@@ -7,74 +7,90 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-void main(){
+void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(()=>FlutterSecureStorage.setMockInitialValues({}));
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-  test('session tokens do not persist and providers have isolated keys',()async{
-    final prefs=AiPreferences();
-    await prefs.apply(AssistantMode.gap,key:'mock-one',remember:true);
-    await prefs.apply(AssistantMode.gemini,key:'mock-two');
-    expect(prefs.keyFor(prefs.mode),'mock-two');
-    expect(prefs.keyFor(AssistantMode.gap),'mock-one');
-    final restarted=AiPreferences();
-    await restarted.restore();
-    expect(restarted.mode,AssistantMode.gemini);
-    expect(restarted.ready,isFalse);
-    expect(restarted.keyFor(AssistantMode.gap),'mock-one');
-    await restarted.apply(AssistantMode.gap,key:'mock-replacement',remember:true);
-    await prefs.restore();
-    expect(prefs.keyFor(prefs.mode),'mock-replacement');
-    await prefs.apply(AssistantMode.offline);
-    expect(prefs.ready,isFalse);
-    await prefs.apply(AssistantMode.gap);
-    await restarted.restore();
-    expect(restarted.mode,AssistantMode.offline);
-    expect(restarted.keyFor(AssistantMode.gap),isNull);
-  });
-  test('removing the active token goes offline without deleting other keys',()async{
-    final prefs=AiPreferences();
-    await prefs.apply(AssistantMode.gemini,key:'mock-two',remember:true);
-    await prefs.apply(AssistantMode.gap,key:'mock-one',remember:true);
-    await prefs.apply(AssistantMode.gap);
-    final restarted=AiPreferences();
-    await restarted.restore();
-    expect(restarted.mode,AssistantMode.offline);
-    expect(restarted.ready,isFalse);
-    expect(restarted.keyFor(AssistantMode.gap),isNull);
-    expect(restarted.keyFor(AssistantMode.gemini),'mock-two');
-  });
-  test('replacing a remembered key with a session key forgets both on restart',()async{
-    final prefs=AiPreferences();
-    await prefs.apply(AssistantMode.gap,key:'mock-one',remember:true);
-    await prefs.apply(AssistantMode.gap,key:'mock-two');
-    expect(prefs.keyFor(prefs.mode),'mock-two');
-    await prefs.restore();
-    expect(prefs.ready,isFalse);
-  });
-  test('GapGPT probe only sends a short check',()async{
-    final client=MockClient((request)async{
-      final body=jsonDecode(request.body);
-      expect(body['stream'],false);
-      expect(body['model'],gapModel);
-      expect(body['messages'].single['content'],'Reply only OK');
-      expect(request.body,isNot(contains('synthetic')));
-      return http.Response('{"choices":[{"message":{"content":"OK"}}]}',200);
+  test(
+    'session tokens do not persist and providers have isolated keys',
+    () async {
+      final prefs = AiPreferences();
+      await prefs.apply(AssistantMode.gap, key: 'mock-one', remember: true);
+      await prefs.apply(AssistantMode.gemini, key: 'mock-two');
+      expect(prefs.keyFor(prefs.mode), 'mock-two');
+      expect(prefs.keyFor(AssistantMode.gap), 'mock-one');
+      final restarted = AiPreferences();
+      await restarted.restore();
+      expect(restarted.mode, AssistantMode.gemini);
+      expect(restarted.ready, isFalse);
+      expect(restarted.keyFor(AssistantMode.gap), 'mock-one');
+      await restarted.apply(
+        AssistantMode.gap,
+        key: 'mock-replacement',
+        remember: true,
+      );
+      await prefs.restore();
+      expect(prefs.keyFor(prefs.mode), 'mock-replacement');
+      await prefs.apply(AssistantMode.offline);
+      expect(prefs.ready, isFalse);
+      await prefs.apply(AssistantMode.gap);
+      await restarted.restore();
+      expect(restarted.mode, AssistantMode.offline);
+      expect(restarted.keyFor(AssistantMode.gap), isNull);
+    },
+  );
+  test(
+    'removing the active token goes offline without deleting other keys',
+    () async {
+      final prefs = AiPreferences();
+      await prefs.apply(AssistantMode.gemini, key: 'mock-two', remember: true);
+      await prefs.apply(AssistantMode.gap, key: 'mock-one', remember: true);
+      await prefs.apply(AssistantMode.gap);
+      final restarted = AiPreferences();
+      await restarted.restore();
+      expect(restarted.mode, AssistantMode.offline);
+      expect(restarted.ready, isFalse);
+      expect(restarted.keyFor(AssistantMode.gap), isNull);
+      expect(restarted.keyFor(AssistantMode.gemini), 'mock-two');
+    },
+  );
+  test(
+    'replacing a remembered key with a session key forgets both on restart',
+    () async {
+      final prefs = AiPreferences();
+      await prefs.apply(AssistantMode.gap, key: 'mock-one', remember: true);
+      await prefs.apply(AssistantMode.gap, key: 'mock-two');
+      expect(prefs.keyFor(prefs.mode), 'mock-two');
+      await prefs.restore();
+      expect(prefs.ready, isFalse);
+    },
+  );
+  test('GapGPT probe only sends a short check', () async {
+    final client = MockClient((request) async {
+      final body = jsonDecode(request.body);
+      expect(body['stream'], false);
+      expect(body['model'], gapModel);
+      expect(body['messages'].single['content'], 'Reply only OK');
+      expect(request.body, isNot(contains('synthetic')));
+      return http.Response('{"choices":[{"message":{"content":"OK"}}]}', 200);
     });
     await GuideApi(client).testConnection('synthetic');
   });
-  testWidgets('switching providers discards a pending edit', (tester)async{
-    tester.view.devicePixelRatio=1;
-    tester.view.physicalSize=const Size(320,740);
+  testWidgets('switching providers discards a pending edit', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 740);
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const MaterialApp(home:AiSettings()));
-    await tester.enterText(find.byType(TextField),'mock-edit');
+    await tester.pumpWidget(const MaterialApp(home: AiSettings()));
+    await tester.enterText(find.byType(TextField), 'mock-edit');
     await tester.pump();
     await tester.tap(find.text(AssistantMode.gemini.title));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,isEmpty);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
     await tester.tap(find.text(AssistantMode.offline.title));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField),findsNothing);
+    expect(find.byType(TextField), findsNothing);
   });
 }

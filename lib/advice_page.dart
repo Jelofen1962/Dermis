@@ -19,14 +19,11 @@ class AdvicePage extends StatefulWidget {
 
 class _AdvicePageState extends State<AdvicePage> {
   final care = Care.shared;
-  final ai=AiPreferences.shared;
+  final ai = AiPreferences.shared;
   late final answers = Map<int, String>.of(widget.answers ?? {});
   Analysis? analysis;
   List<Analysis> entries = [];
-  bool loading = true,
-      busy = false,
-      editing = false,
-      saving = false;
+  bool loading = true, busy = false, editing = false, saving = false;
   http.Client? request;
   String? error;
   Json parts = {};
@@ -133,10 +130,10 @@ class _AdvicePageState extends State<AdvicePage> {
   Future<void> run() async {
     if (busy || analysis == null) return;
     final key = ai.keyFor(ai.mode);
-    if(key==null)return;
+    if (key == null) return;
     final target = analysis!;
     final client = http.Client();
-    final service = GuideApi(client, gemini: ai.mode==AssistantMode.gemini);
+    final service = GuideApi(client, gemini: ai.mode == AssistantMode.gemini);
     setState(() {
       error = null;
       busy = true;
@@ -329,15 +326,36 @@ class _AdvicePageState extends State<AdvicePage> {
                       ] else ...[
                         Questions(answers),
                         gap,
-                        panel([const AiLink()],pad:4),
+                        panel([const AiLink()], pad: 4),
                         gap,
-                        ListenableBuilder(listenable:ai,builder:(_,child)=>ai.ready?Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                          Text('با تأیید تو، اندازه‌گیری‌های این بررسی و جواب‌هات به ${ai.mode.title} می‌ره. عکس، اسم و تاریخچه فرستاده نمی‌شن. سرویس ممکنه داده‌ها رو نگه داره و هزینه بگیره.',style:hint),
-                          gap,
-                          const Text('برنامه‌ی تازه جایگزین روتین و تیک‌های امروز می‌شه. ساعت یادآورها عوض نمی‌شه. این راهنما تشخیص پزشکی نیست.',style:hint),
-                          gap,
-                          FilledButton(onPressed:run,child:const Text('تأیید و ساخت برنامه')),
-                        ]):const Text('برای دریافت برنامه، سرویس و کلیدت رو در تنظیمات هوش مصنوعی انتخاب کن.',style:hint)),
+                        ListenableBuilder(
+                          listenable: ai,
+                          builder: (_, child) => ai.ready
+                              ? Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      'با تأیید تو، اندازه‌گیری‌های این بررسی و جواب‌هات به ${ai.mode.title} می‌ره. عکس، اسم و تاریخچه فرستاده نمی‌شن. سرویس ممکنه داده‌ها رو نگه داره و هزینه بگیره.',
+                                      style: hint,
+                                    ),
+                                    gap,
+                                    const Text(
+                                      'برنامه‌ی تازه جایگزین روتین و تیک‌های امروز می‌شه. ساعت یادآورها عوض نمی‌شه. این راهنما تشخیص پزشکی نیست.',
+                                      style: hint,
+                                    ),
+                                    gap,
+                                    FilledButton(
+                                      onPressed: run,
+                                      child: const Text('تأیید و ساخت برنامه'),
+                                    ),
+                                  ],
+                                )
+                              : const Text(
+                                  'برای دریافت برنامه، سرویس و کلیدت رو در تنظیمات هوش مصنوعی انتخاب کن.',
+                                  style: hint,
+                                ),
+                        ),
                         if (stored != null)
                           TextButton(
                             onPressed: () => setState(() => editing = false),

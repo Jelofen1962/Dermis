@@ -93,13 +93,16 @@ class GuideApi {
   Future<void> testConnection(String key) async {
     final result = await _send(key, 'Reply only OK', probe: true);
     final j = jsonDecode(await utf8.decoder.bind(_bounded(result)).join());
-    if(!gemini){
-      final text=j['choices'][0]['message']['content'];
-      if(text is! String || text.trim().isEmpty) throw const FormatException();
+    if (!gemini) {
+      final text = j['choices'][0]['message']['content'];
+      if (text is! String || text.trim().isEmpty) throw const FormatException();
       return;
     }
     if ((j['candidates'][0]['content']['parts'] as List).every(
-      (p) => p['thought']==true || p['text'] is! String || (p['text'] as String).trim().isEmpty,
+      (p) =>
+          p['thought'] == true ||
+          p['text'] is! String ||
+          (p['text'] as String).trim().isEmpty,
     ))
       throw const FormatException();
   }

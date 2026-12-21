@@ -24,12 +24,20 @@ jobs:
           name: model-validation
           path: assets
       - run: flutter pub get
-      - run: |
-          dart format lib test
-          git diff -- lib test > format.patch
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dart-format
-          path: format.patch
+      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test --reporter expanded
+  concepts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash ci/fonts.sh
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+      - run: node ci/concepts.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dermis-styles
+          path: previews

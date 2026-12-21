@@ -33,8 +33,8 @@ void main() {
     first.done['2026-01-01'] = {0};
     await first.persist();
     FlutterSecureStorage.setMockInitialValues({});
-    final prefs=AiPreferences();
-    await prefs.apply(AssistantMode.gap,key:'mock-one',remember:true);
+    final prefs = AiPreferences();
+    await prefs.apply(AssistantMode.gap, key: 'mock-one', remember: true);
     await prefs.apply(AssistantMode.gap);
     final second = Care();
     await second.load();
