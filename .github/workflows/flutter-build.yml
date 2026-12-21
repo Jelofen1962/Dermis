@@ -79,6 +79,13 @@ jobs:
           git diff --exit-code -- lib test
       - run: flutter analyze
       - run: flutter test --reporter expanded
+        env:
+          BLOOM_PREVIEW: 'true'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bloom-flutter
+          path: bloom-*.png
+          if-no-files-found: error
       - name: Validate the synthetic PDF
         run: |
           if ! command -v pdftotext >/dev/null; then
