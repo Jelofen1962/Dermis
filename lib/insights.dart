@@ -103,8 +103,8 @@ class BloomPhoto extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!original && overlay != null)
-                    RepaintBoundary(child: overlay!),
+                  if (overlay != null)
+                    Offstage(offstage: original,child:RepaintBoundary(child: overlay!)),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

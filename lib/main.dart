@@ -772,13 +772,10 @@ class _PhotoPageState extends State<PhotoPage> {
                     fit: BoxFit.cover,
                     child: SizedBox.fromSize(
                       size: map.size,
-                      child: CustomPaint(
-                        painter: SkinOverlay(
-                          map,
-                          selected,
-                          pattern == null ? null : matching(pattern!),
-                        ),
-                      ),
+                      child: Stack(fit:StackFit.expand,children:[
+                        Offstage(offstage:pattern!=null,child:ZoneOverlay(map,selected)),
+                        if(pattern!=null) CustomPaint(painter:SkinOverlay(map,matching(pattern!))),
+                      ]),
                     ),
                   ),
           ),

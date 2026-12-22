@@ -12,7 +12,9 @@ Duration motion(BuildContext context, [int ms = 240]) =>
 
 // Rasterize fixed artwork once per size and pixel density.
 class Baked extends StatefulWidget {
-  const Baked(this.painter, {super.key});
+  const Baked(this.painter, {super.key, this.tint, this.maskSide});
+  final Color? tint;
+  final int? maskSide;
   final CustomPainter painter;
 
   @override
@@ -28,7 +30,7 @@ class _BakedState extends State<Baked> {
   void didUpdateWidget(Baked oldWidget) {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget.painter;
-    if (old.runtimeType != widget.painter.runtimeType ||
+    if (oldWidget.maskSide != widget.maskSide || old.runtimeType != widget.painter.runtimeType ||
         widget.painter.shouldRepaint(old)) size = null;
   }
 
@@ -46,12 +48,13 @@ class _BakedState extends State<Baked> {
       if (next.isEmpty) return const SizedBox.shrink();
       if (size != next || ratio != dpr) {
         final recorder = ui.PictureRecorder();
-        final canvas = Canvas(recorder)..scale(dpr);
+        final width = widget.maskSide ?? (next.width*dpr).ceil();
+        final height = widget.maskSide ?? (next.height*dpr).ceil();
+        final canvas = Canvas(recorder)..scale(width/next.width,height/next.height);
         widget.painter.paint(canvas,next);
         final picture = recorder.endRecording();
         try {
-          final raster = picture.toImageSync(
-            (next.width*dpr).ceil(),(next.height*dpr).ceil());
+          final raster = picture.toImageSync(width,height);
           image?.dispose();
           image = raster;
           size = next;
@@ -60,7 +63,7 @@ class _BakedState extends State<Baked> {
           picture.dispose();
         }
       }
-      return RawImage(image:image,fit:BoxFit.fill);
+      return RawImage(image:image,fit:BoxFit.fill,color:widget.tint,colorBlendMode:BlendMode.srcIn);
     });
   }
 }

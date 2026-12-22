@@ -280,13 +280,21 @@ class SkinMap {
 SkinMap? extractSkin((Size, List<double>, Uint8List) input) =>
     SkinMap.extract(input.$1, input.$2, input.$3);
 
+class RegionMask extends CustomPainter {
+  const RegionMask(this.path);
+  final Path path;
+  @override
+  void paint(Canvas canvas,Size size) {
+    canvas.drawPath(path,Paint()..color=Colors.white);
+  }
+  @override
+  bool shouldRepaint(RegionMask old)=>path!=old.path;
+}
+
 class SkinOverlay extends CustomPainter {
-  SkinOverlay(this.map, this.selected, this.marks);
-
-  final List<Mark>? marks;
-
+  SkinOverlay(this.map, this.marks);
+  final List<Mark> marks;
   final SkinMap map;
-  final Zone? selected;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -300,11 +308,10 @@ class SkinOverlay extends CustomPainter {
       (size.height - map.size.height * scale) / 2,
     );
     canvas.scale(scale);
-    if (marks != null) {
       final pen = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2 / scale;
-      for (final mark in marks!) {
+      for (final mark in marks) {
         final box = mark.bounds;
         final rect = Rect.fromLTRB(
           box.left * map.size.width,
@@ -315,24 +322,8 @@ class SkinOverlay extends CustomPainter {
         canvas.drawOval(rect.inflate(1 / scale), pen..color = Colors.black38);
         canvas.drawOval(rect, pen..color = mark.kind.color);
       }
-      canvas.restore();
-      return;
-    }
-    for (final entry in map.paths.entries) {
-      final paint = Paint()
-        ..color = entry.key.color.withAlpha(
-          selected == null
-              ? 145
-              : selected == entry.key
-              ? 182
-              : 52,
-        );
-      canvas.drawPath(entry.value, paint);
-    }
     canvas.restore();
   }
-
   @override
-  bool shouldRepaint(SkinOverlay old) =>
-      map != old.map || selected != old.selected || marks != old.marks;
+  bool shouldRepaint(SkinOverlay old)=>map!=old.map || marks!=old.marks;
 }
