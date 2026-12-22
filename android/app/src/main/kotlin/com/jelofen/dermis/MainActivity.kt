@@ -40,6 +40,7 @@ private const val GRID = 1024
 class MainActivity : FlutterActivity() {
     private lateinit var channel: MethodChannel
     private var cameraUri: Uri? = null
+    private val digikala by lazy { DigikalaPage(this) }
     private val capture by lazy { File(cacheDir, "capture/scan.jpg") }
     @Volatile private var cancelled = false
     private var running = false
@@ -81,6 +82,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         cancelled = true
+        digikala.close()
         finishScan(true)
         super.onDestroy()
     }
@@ -143,6 +145,14 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     call.method == "powerSaver" -> result.success(savingPower)
+                    call.method == "digikalaProducts" -> {
+                        val query = call.arguments as? String
+                        if (query.isNullOrBlank() || query.length > 100) {
+                            result.error("input", null, null)
+                        } else {
+                            digikala.search(query, result)
+                        }
+                    }
                     pending != null -> result.error("busy", null, null)
                     call.method == "dialCreator" || call.method == "telegramCreator" -> {
                         val target = if (call.method == "dialCreator") {

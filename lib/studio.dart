@@ -133,19 +133,7 @@ class _BloomRoute extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
-    return FadeTransition(
-      opacity: eased,
-      child: SlideTransition(
-        textDirection: Directionality.of(context),
-        position: Tween(
-          begin: const Offset(.12, 0),
-          end: Offset.zero,
-        ).animate(eased),
-        child: child,
-      ),
-    );
+    return child;
   }
 }
 

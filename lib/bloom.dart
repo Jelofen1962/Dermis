@@ -277,7 +277,13 @@ class Stage extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           children: [
             Positioned.fill(
-              child: RepaintBoundary(child: Baked(ProductStage(mini))),
+              child: RepaintBoundary(
+                child: Baked(
+                  ProductStage(mini),
+                  cache: artCache,
+                  cacheKey: mini,
+                ),
+              ),
             ),
             Container(
               width: double.infinity,

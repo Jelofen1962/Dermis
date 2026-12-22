@@ -7,6 +7,7 @@ import 'package:path_drawing/path_drawing.dart' show parseSvgPathData;
 import 'package:shamsi_date/shamsi_date.dart' show Jalali;
 import 'advice.dart';
 import 'care.dart';
+import 'catalog.dart';
 import 'skin_profile.dart';
 import 'elements.dart';
 
@@ -30,7 +31,10 @@ part 'studio.dart';
 part 'bloom.dart';
 part 'insights.dart';
 
-void main() => runApp(const Dermis());
+void main() {
+  runApp(const Dermis());
+  probeDigikala();
+}
 
 String guidance(
   List<double> face, [
