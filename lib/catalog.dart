@@ -1,8 +1,5 @@
 import 'dart:convert';
-import 'dart:typed_data';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'care.dart';
 
 // Never forward free-form model output, health information or provider tokens.
@@ -46,112 +43,112 @@ String productSearch(String kind, String name) {
   ].join(' ');
 }
 
-typedef Listing = ({int id, String title});
-typedef CatalogPage = ({List<Listing> items, bool more});
-CatalogPage parseCatalog((List<int>, int) input) {
-  final data = jsonDecode(utf8.decode(input.$1))['data'];
-  final items = <int, Listing>{};
-  for (final p in data['products'] as List) {
-    if (p is! Map) continue;
-    final id = p['id'], title = p['title_fa'];
-    if (id is! int ||
-        id <= 0 ||
-        title is! String ||
-        title.trim().isEmpty ||
-        title.length > 300)
-      continue;
-    items[id] = (id: id, title: title.trim());
+typedef Listing = ({int id, String title, String? image});
+
+// The AI's short product phrase is the query. Symbols and extra words go.
+String searchQuery(String name) => name
+    .replaceAll(RegExp(r'[^\u0600-\u06FF\u200Ca-zA-Z0-9 ]'), ' ')
+    .split(' ')
+    .where((w) => w.isNotEmpty)
+    .take(6)
+    .join(' ');
+
+// null while unknown, false when the startup check failed.
+final digikalaOk = ValueNotifier<bool?>(null);
+
+Future<void> probeDigikala() async {
+  // Let the first screens draw before starting a WebView.
+  await Future<void>.delayed(const Duration(seconds: 3));
+  try {
+    await searchProducts('کرم');
+    digikalaOk.value = true;
+  } catch (_) {
+    digikalaOk.value = false;
   }
-  final pages = data['pager']?['total_pages'];
-  return (
-    items: items.values.toList(),
-    more: items.isNotEmpty && pages is int && input.$2 < pages,
-  );
 }
 
-Future<CatalogPage> searchCatalog(
-  http.Client client,
-  String query,
-  int page,
-) async {
-  final url = Uri.https('api.digikala.com', '/v1/search/', {
-    'q': query,
-    'page': '$page',
-  });
-  final response = await client.send(
-    http.Request('GET', url)
-      ..headers['Accept'] = 'application/json'
-      ..followRedirects = false,
-  );
-  if (response.statusCode != 200 ||
-      response.headers['content-type']?.startsWith('text/html') == true) {
-    await response.stream.listen(null).cancel();
-    throw const FormatException();
+List<Listing> parseProducts(String json) {
+  final items = <int, Listing>{};
+  for (final p in jsonDecode(json) as List) {
+    if (p is! Map) continue;
+    final id = p['id'], title = p['title'], image = p['image'];
+    if (id is! int || id <= 0 || title is! String || title.trim().isEmpty) {
+      continue;
+    }
+    items[id] = (
+      id: id,
+      title: title.trim(),
+      image: image is String && image.startsWith('https://') ? image : null,
+    );
   }
-  final bytes = BytesBuilder(copy: false);
-  await for (final chunk in response.stream) {
-    if (bytes.length + chunk.length > 4000000) throw const FormatException();
-    bytes.add(chunk);
+  return items.values.take(20).toList();
+}
+
+final _cache = <String, (DateTime, List<Listing>)>{};
+Future<void> _queue = Future.value();
+DateTime _last = DateTime(0);
+
+// One page load at a time, spaced out, and remembered for six hours.
+Future<List<Listing>> searchProducts(String query) {
+  final job = _queue.then((_) => _load(query));
+  _queue = job.then<void>((_) {}, onError: (_) {});
+  return job;
+}
+
+Future<List<Listing>> _load(String query) async {
+  final hit = _cache[query];
+  if (hit != null && DateTime.now().difference(hit.$1).inHours < 6) {
+    return hit.$2;
   }
-  return compute(parseCatalog, (bytes.takeBytes(), page));
+  final wait = const Duration(seconds: 4) - DateTime.now().difference(_last);
+  if (wait > Duration.zero) await Future<void>.delayed(wait);
+  try {
+    final json = await bridge
+        .invokeMethod<String>('digikalaProducts', query)
+        .timeout(const Duration(seconds: 35));
+    final items = parseProducts(json ?? '[]');
+    if (items.isEmpty) throw const FormatException();
+    _cache[query] = (DateTime.now(), items);
+    return items;
+  } finally {
+    _last = DateTime.now();
+  }
 }
 
 class ProductMatches extends StatefulWidget {
-  const ProductMatches(this.query, {super.key});
+  const ProductMatches(
+    this.query, {
+    this.found,
+    this.picked = const [],
+    super.key,
+  });
   final String query;
+  final List<Listing>? found;
+  final List<Listing> picked;
   @override
   State<ProductMatches> createState() => _ProductMatchesState();
 }
 
 class _ProductMatchesState extends State<ProductMatches> {
-  final items = <int, Listing>{};
-  http.Client? client;
-  int page = 1;
-  bool more = false, failed = false, expanded = false;
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  @override
-  void dispose() {
-    client?.close();
-    super.dispose();
-  }
+  List<Listing>? loaded;
+  bool busy = false, failed = false;
 
   Future<void> load() async {
-    if (client != null) return;
-    final active = http.Client();
+    if (busy || loaded != null || widget.found != null) return;
     setState(() {
-      client = active;
+      busy = true;
       failed = false;
     });
     try {
-      final data = await searchCatalog(
-        active,
-        widget.query,
-        page,
-      ).timeout(const Duration(seconds: 14));
-      if (!mounted) return;
-      final count = items.length;
-      for (final item in data.items) {
-        items[item.id] = item;
-      }
-      more = data.more && items.length > count;
-      page++;
+      loaded = await searchProducts(widget.query);
     } catch (_) {
       failed = true;
     } finally {
-      active.close();
-      if (mounted) setState(() => client = null);
+      if (mounted) setState(() => busy = false);
     }
   }
 
-  Future<void> open([int? id]) async {
-    final target = id == null
-        ? Uri.https('www.digikala.com', '/search/', {'q': widget.query})
-        : Uri.https('www.digikala.com', '/product/dkp-$id/');
+  Future<void> open(Uri target) async {
     try {
       await bridge.invokeMethod<void>('digikala', target.toString());
     } catch (_) {
@@ -162,44 +159,70 @@ class _ProductMatchesState extends State<ProductMatches> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      gap,
-      Text('دیجی‌کالا، ${widget.query}', style: hint),
-      if (client != null) const LinearProgressIndicator(),
-      if (failed)
-        const Text(
-          'دریافت فهرست ممکن نشد. برنامه‌ی شما همچنان در دسترس است.',
-          style: hint,
+  Widget card(Listing item) => InkWell(
+    onTap: () =>
+        open(Uri.https('www.digikala.com', '/product/dkp-${item.id}/')),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: item.image == null
+              ? const Icon(Icons.image_not_supported_outlined)
+              : Image.network(
+                  item.image!,
+                  cacheWidth: 300,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) =>
+                      const Icon(Icons.image_not_supported_outlined),
+                ),
         ),
-      if (!failed && client == null && items.isEmpty)
-        const Text('محصولی پیدا نشد.', style: hint),
-      for (final item in items.values.take(expanded ? items.length : 2))
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(fa(item.title)),
-          trailing: const Icon(Icons.open_in_new, size: 18),
-          onTap: () => open(item.id),
-        ),
-      if (items.length > 2)
-        TextButton(
-          onPressed: () => setState(() => expanded = !expanded),
-          child: Text(
-            expanded ? 'نمایش کمتر' : 'نمایش همه (${fa(items.length)})',
-          ),
-        ),
-      if (client == null &&
-          (failed || more && expanded || more && items.length <= 2))
-        TextButton(
-          onPressed: load,
-          child: Text(failed ? 'تلاش دوباره' : 'محصولات بیشتر'),
-        ),
-      TextButton(
-        onPressed: () => open(),
-        child: const Text('جست‌وجو در دیجی‌کالا'),
-      ),
-    ],
+        if (widget.picked.any((p) => p.id == item.id))
+          const Text('انتخاب هوش مصنوعی', style: hint, maxLines: 1),
+        Text(fa(item.title), maxLines: 2, overflow: TextOverflow.ellipsis),
+      ],
+    ),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final picked = widget.picked.map((p) => p.id).toSet();
+    final items = [
+      ...widget.picked,
+      for (final item in widget.found ?? loaded ?? const <Listing>[])
+        if (!picked.contains(item.id)) item,
+    ];
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: const Text('محصولات دیجی‌کالا'),
+      onExpansionChanged: (open) {
+        if (open) load();
+      },
+      children: [
+        if (busy) const LinearProgressIndicator(),
+        if (failed)
+          TextButton(onPressed: load, child: const Text('تلاش دوباره')),
+        if (items.isNotEmpty)
+          SizedBox(
+            height: 380,
+            child: GridView.builder(
+              scrollDirection: Axis.horizontal,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisExtent: 140,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+              ),
+              itemCount: items.length,
+              itemBuilder: (_, i) => card(items[i]),
+            ),
+          ),
+        TextButton(
+          onPressed: () => open(
+            Uri.https('www.digikala.com', '/search/', {'q': widget.query}),
+          ),
+          child: const Text('مشاهده‌ی بیشتر در دیجی‌کالا'),
+        ),
+      ],
+    );
+  }
 }

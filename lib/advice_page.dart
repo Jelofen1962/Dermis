@@ -47,11 +47,16 @@ class _AdvicePageState extends State<AdvicePage> {
     if (mounted) setState(resetConsent);
   }
 
-  Widget catalogToggle(String id) => SwitchListTile.adaptive(
+  Widget catalogToggle(String id) => ValueListenableBuilder(
+    valueListenable: digikalaOk,
+    builder: (_, ok, _) =>
+        ok == false ? const SizedBox.shrink() : catalogSwitch(id),
+  );
+  Widget catalogSwitch(String id) => SwitchListTile.adaptive(
     contentPadding: EdgeInsets.zero,
     title: const Text('یافتن محصولات در دیجی‌کالا'),
     subtitle: const Text(
-      'دیجی‌کالا فقط واژه‌های عمومی را دریافت می‌کند. هنگام ساخت برنامه، نام محصولات پیداشده و مشخصاتِ تأییدشده در یک درخواست دوم (با هزینه) به مدل فرستاده می‌شود. ترکیبات را خودتان بررسی کنید.',
+      'نام محصول پیشنهادی برای جست‌وجو به دیجی‌کالا فرستاده می‌شود. هنگام ساخت برنامه، نام محصولات پیداشده و مشخصاتِ تأییدشده در یک درخواست دوم (با هزینه) به مدل فرستاده می‌شود. ترکیبات را خودتان بررسی کنید.',
       style: hint,
     ),
     value: shopping == id,
@@ -202,7 +207,7 @@ class _AdvicePageState extends State<AdvicePage> {
     final target = analysis!;
     final includePhoto = sharePhoto && canSendPhoto;
     final included = shareProfile ? profile : const <String, String>{};
-    final shop = shopping == target.id;
+    final shop = shopping == target.id && digikalaOk.value != false;
     final gemini = ai.mode == AssistantMode.gemini;
     final model = ai.model;
     resetConsent();
@@ -323,37 +328,25 @@ class _AdvicePageState extends State<AdvicePage> {
                     ),
                   ],
                 ),
-                if (id != null)
-                  ListenableBuilder(
-                    listenable: Shop.shared,
-                    builder: (_, _) {
-                      final pick = Shop.shared.picks[id]?[row['id']];
-                      final status = Shop.shared.status[id];
-                      if (pick == null) {
-                        return status == null
-                            ? const SizedBox.shrink()
-                            : Text(status, style: hint);
-                      }
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(fa(pick.title)),
-                        subtitle: const Text('انتخاب هوش مصنوعی از دیجی‌کالا'),
-                        trailing: const Icon(Icons.open_in_new, size: 18),
-                        onTap: () async {
-                          try {
-                            await bridge.invokeMethod<void>(
-                              'digikala',
-                              'https://www.digikala.com/product/dkp-${pick.id}/',
-                            );
-                          } catch (_) {}
-                        },
-                      );
-                    },
-                  ),
                 if (guide != null && id != null && shopping == id)
-                  ProductMatches(
-                    productSearch(row['kind'], row['name']),
-                    key: ValueKey((id, row['id'], row['name'])),
+                  ListenableBuilder(
+                    listenable: Listenable.merge([Shop.shared, digikalaOk]),
+                    builder: (_, _) => digikalaOk.value == false
+                        ? const SizedBox.shrink()
+                        : Column(
+                            children: [
+                              if (Shop.shared.status[id] != null)
+                                Text(Shop.shared.status[id]!, style: hint),
+                              ProductMatches(
+                                searchQuery(row['name']),
+                                found: Shop.shared.found[id]?[row['id']],
+                                picked:
+                                    Shop.shared.picks[id]?[row['id']] ??
+                                    const [],
+                                key: ValueKey((id, row['id'], row['name'])),
+                              ),
+                            ],
+                          ),
                   ),
               ]),
             ),

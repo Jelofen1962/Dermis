@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -20,8 +19,8 @@ class Baked extends StatefulWidget {
     this.cache,
     this.cacheKey,
   });
-  final Map<ui.Path, ui.Image>? cache;
-  final ui.Path? cacheKey;
+  final Map<Object, ui.Image>? cache;
+  final Object? cacheKey;
   final Color? tint;
   final int? maskSide;
   final CustomPainter painter;
@@ -29,6 +28,8 @@ class Baked extends StatefulWidget {
   @override
   State<Baked> createState() => _BakedState();
 }
+
+final artCache = <Object, ui.Image>{};
 
 class _BakedState extends State<Baked> {
   ui.Image? image;
@@ -61,7 +62,10 @@ class _BakedState extends State<Baked> {
         final next = constraints.biggest;
         if (next.isEmpty) return const SizedBox.shrink();
         if (size != next || ratio != dpr) {
-          final key = widget.cacheKey;
+          // Mask paths have a fixed raster size. Art also depends on layout.
+          final key = widget.cacheKey is ui.Path || widget.cacheKey == null
+              ? widget.cacheKey
+              : (widget.cacheKey, next, dpr);
           var raster = key == null ? null : widget.cache?[key]?.clone();
           if (raster == null) {
             final recorder = ui.PictureRecorder();
@@ -73,7 +77,16 @@ class _BakedState extends State<Baked> {
             final picture = recorder.endRecording();
             try {
               raster = picture.toImageSync(width, height);
-              if (key != null) widget.cache?[key] = raster.clone();
+              final cache = widget.cache;
+              if (key != null && cache != null) {
+                if (cache.length >= 24) {
+                  for (final old in cache.values) {
+                    old.dispose();
+                  }
+                  cache.clear();
+                }
+                cache[key] = raster.clone();
+              }
             } finally {
               picture.dispose();
             }
@@ -94,69 +107,59 @@ class _BakedState extends State<Baked> {
   }
 }
 
-class CanvasPage extends StatelessWidget {
+class CanvasPage extends StatefulWidget {
   const CanvasPage(this.child, {super.key});
   final Widget child;
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: paper,
-      gradient: LinearGradient(
-        begin: Alignment(-1, -1),
-        end: Alignment(1, 1),
-        stops: [0, .84],
-        colors: [Color(0xffe4dcf1), Color(0xfff7f2f3)],
-      ),
-    ),
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        const RepaintBoundary(child: Baked(_Grain())),
-        Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 700),
-            child: child,
-          ),
-        ),
-      ],
-    ),
-  );
+  State<CanvasPage> createState() => _CanvasPageState();
 }
 
-class _Grain extends CustomPainter {
-  const _Grain();
+class _CanvasPageState extends State<CanvasPage> {
+  final clock = Stopwatch()..start();
+  late final Timer timer;
+
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width, size.height);
-    canvas.drawRect(
-      const Rect.fromLTWH(0, 0, 1, 1),
-      Paint()
-        ..shader = ui.Gradient.radial(const Offset(.25, .2), .34, const [
-          Color(0xfffaf7fd),
-          Color(0x00faf7fd),
-        ]),
-    );
-    canvas.restore();
-    final rand = math.Random(42);
-    final brush = Paint()
-      ..strokeWidth = .8
-      ..color = const Color(0x060e0d10);
-    final tile = Float32List(2048);
-    for (int i = 0; i < tile.length; i++) tile[i] = rand.nextDouble() * 128;
-    for (double y = 0; y < size.height; y += 128) {
-      for (double x = 0; x < size.width; x += 128) {
-        canvas.save();
-        canvas.translate(x, y);
-        canvas.drawRawPoints(ui.PointMode.points, tile, brush);
-        canvas.restore();
-      }
-    }
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 6), (_) => setState(() {}));
   }
 
   @override
-  bool shouldRepaint(_Grain old) => false;
+  void dispose() {
+    timer.cancel();
+    super.dispose();
+  }
+
+  // -5 to +5 degrees in ten minutes, then ten minutes back.
+  Color shifted(Color color) {
+    final t = (clock.elapsed.inSeconds % 1200) / 600;
+    final degrees = -5 + 10 * (t <= 1 ? t : 2 - t);
+    final hsl = HSLColor.fromColor(color);
+    return hsl.withHue((hsl.hue + degrees) % 360).toColor();
+  }
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: paper,
+      gradient: LinearGradient(
+        begin: const Alignment(-1, -1),
+        end: const Alignment(1, 1),
+        stops: const [0, .84],
+        colors: [
+          shifted(const Color(0xffe4dcf1)),
+          shifted(const Color(0xfff7f2f3)),
+        ],
+      ),
+    ),
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 700),
+        child: widget.child,
+      ),
+    ),
+  );
 }
 
 class Questions extends StatefulWidget {
@@ -404,8 +407,11 @@ class Bottle extends StatelessWidget {
   final String kind;
   const Bottle(this.kind, {super.key});
   @override
-  Widget build(BuildContext context) =>
-      SizedBox(width: 48, height: 68, child: Baked(_BottlePaint(kind)));
+  Widget build(BuildContext context) => SizedBox(
+    width: 48,
+    height: 68,
+    child: Baked(_BottlePaint(kind), cache: artCache, cacheKey: kind),
+  );
 }
 
 class _BottlePaint extends CustomPainter {

@@ -14,17 +14,6 @@ import 'package:http/testing.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
-  test('catalog HTML responses fail without inventing listings', () async {
-    final client = MockClient((request) async {
-      expect(request.headers['Accept'], 'application/json');
-      return http.Response(
-        '<html/>',
-        200,
-        headers: {'content-type': 'text/html'},
-      );
-    });
-    await expectLater(searchCatalog(client, 'کرم', 1), throwsFormatException);
-  });
   testWidgets(
     'profile saves Persian age and selected concerns separately from private blood type',
     (tester) async {
@@ -136,34 +125,15 @@ void main() {
       );
     },
   );
-  test(
-    'catalog searches use generic keywords and only validated listings',
-    () async {
-      final query = productSearch('serum', 'سرم صورت هیالورونیک private-name');
-      expect(query, 'سرم صورت هیالورونیک');
-      final client = MockClient((req) async {
-        expect(req.url.host, 'api.digikala.com');
-        expect(req.url.queryParameters, {'q': query, 'page': '1'});
-        expect(req.headers.containsKey('Authorization'), isFalse);
-        return http.Response.bytes(
-          utf8.encode(
-            jsonEncode({
-              'data': {
-                'products': [
-                  {'id': 42, 'title_fa': 'سرم', 'url': 'https://example.org'},
-                  {'id': 42, 'title_fa': 'سرم'},
-                  {'id': -1, 'title_fa': 'نامعتبر'},
-                ],
-                'pager': {'total_pages': 2},
-              },
-            }),
-          ),
-          200,
-        );
-      });
-      final results = await searchCatalog(client, query, 1);
-      expect(results.items.single, (id: 42, title: 'سرم'));
-      expect(results.more, isTrue);
-    },
-  );
+  test('only validated Digikala listings are kept', () {
+    final items = parseProducts(
+      jsonEncode([
+        {'id': 42, 'title': 'سرم', 'image': 'http://example.org/a.jpg'},
+        {'id': 42, 'title': 'سرم'},
+        {'id': -1, 'title': 'نامعتبر'},
+      ]),
+    );
+    expect(items.single, (id: 42, title: 'سرم', image: null));
+    expect(productSearch('serum', 'سرم private-name'), 'سرم');
+  });
 }
