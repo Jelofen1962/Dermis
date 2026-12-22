@@ -40,7 +40,7 @@ class SkinProfile {
   }
 
   static Map<String, String> forGuide(Map<String, String> data) => {
-        for (final key in [
+    for (final key in [
       age,
       gender,
       tone,
