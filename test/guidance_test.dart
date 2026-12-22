@@ -134,6 +134,6 @@ void main() {
       ]),
     );
     expect(items.single, (id: 42, title: 'سرم', image: null));
-    expect(productSearch('serum', 'سرم private-name'), 'سرم');
+    expect(productSearch('serum', 'سرم private-name'), 'سرم صورت');
   });
 }
