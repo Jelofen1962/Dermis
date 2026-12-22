@@ -45,9 +45,10 @@ List<SkinMetric> skinMetrics(Analysis analysis, Zone? zone) {
   ];
 }
 
-ImageProvider portraitForScreen(BuildContext context,ImageProvider source){
-  final physicalWidth=MediaQuery.sizeOf(context).width*MediaQuery.devicePixelRatioOf(context);
-  return ResizeImage(source,width:physicalWidth.round().clamp(1,2048));
+ImageProvider portraitForScreen(BuildContext context, ImageProvider source) {
+  final physicalWidth =
+      MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context);
+  return ResizeImage(source, width: physicalWidth.round().clamp(1, 2048));
 }
 
 class BloomPhoto extends StatelessWidget {
@@ -96,7 +97,7 @@ class BloomPhoto extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Image(
-                    image: portraitForScreen(context,image),
+                    image: portraitForScreen(context, image),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => const ColoredBox(
                       color: ink,
@@ -109,7 +110,10 @@ class BloomPhoto extends StatelessWidget {
                     ),
                   ),
                   if (overlay != null)
-                    Offstage(offstage: original,child:RepaintBoundary(child: overlay!)),
+                    Offstage(
+                      offstage: original,
+                      child: RepaintBoundary(child: overlay!),
+                    ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

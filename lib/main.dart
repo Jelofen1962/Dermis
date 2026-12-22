@@ -772,10 +772,19 @@ class _PhotoPageState extends State<PhotoPage> {
                     fit: BoxFit.cover,
                     child: SizedBox.fromSize(
                       size: map.size,
-                      child: Stack(fit:StackFit.expand,children:[
-                        Offstage(offstage:pattern!=null,child:ZoneOverlay(map,selected)),
-                        if(pattern!=null) CustomPaint(painter:SkinOverlay(map,matching(pattern!))),
-                      ]),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Offstage(
+                            offstage: pattern != null,
+                            child: ZoneOverlay(map, selected),
+                          ),
+                          if (pattern != null)
+                            CustomPaint(
+                              painter: SkinOverlay(map, matching(pattern!)),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
           ),
@@ -1095,7 +1104,11 @@ Future<void> creatorMessage(BuildContext context) => showDialog<void>(
         children: [
           const Text(
             'درمیس را ساختم تا هر روز چند دقیقه برای خودتان وقت بگذارید. پوست شما هر روز می‌تواند کمی متفاوت باشد. امیدوارم در این مسیر، با خودتان مهربان باشید.',
-            style: TextStyle(fontFamily: 'Sepahbod', fontSize: 22, height: 1.55),
+            style: TextStyle(
+              fontFamily: 'Sepahbod',
+              fontSize: 22,
+              height: 1.55,
+            ),
           ),
           gap,
           const Text('<JelofenTheDev./>', textDirection: TextDirection.ltr),

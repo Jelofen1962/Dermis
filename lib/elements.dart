@@ -30,8 +30,10 @@ class _BakedState extends State<Baked> {
   void didUpdateWidget(Baked oldWidget) {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget.painter;
-    if (oldWidget.maskSide != widget.maskSide || old.runtimeType != widget.painter.runtimeType ||
-        widget.painter.shouldRepaint(old)) size = null;
+    if (oldWidget.maskSide != widget.maskSide ||
+        old.runtimeType != widget.painter.runtimeType ||
+        widget.painter.shouldRepaint(old))
+      size = null;
   }
 
   @override
@@ -43,28 +45,36 @@ class _BakedState extends State<Baked> {
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    return LayoutBuilder(builder: (_, constraints) {
-      final next = constraints.biggest;
-      if (next.isEmpty) return const SizedBox.shrink();
-      if (size != next || ratio != dpr) {
-        final recorder = ui.PictureRecorder();
-        final width = widget.maskSide ?? (next.width*dpr).ceil();
-        final height = widget.maskSide ?? (next.height*dpr).ceil();
-        final canvas = Canvas(recorder)..scale(width/next.width,height/next.height);
-        widget.painter.paint(canvas,next);
-        final picture = recorder.endRecording();
-        try {
-          final raster = picture.toImageSync(width,height);
-          image?.dispose();
-          image = raster;
-          size = next;
-          ratio = dpr;
-        } finally {
-          picture.dispose();
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final next = constraints.biggest;
+        if (next.isEmpty) return const SizedBox.shrink();
+        if (size != next || ratio != dpr) {
+          final recorder = ui.PictureRecorder();
+          final width = widget.maskSide ?? (next.width * dpr).ceil();
+          final height = widget.maskSide ?? (next.height * dpr).ceil();
+          final canvas = Canvas(recorder)
+            ..scale(width / next.width, height / next.height);
+          widget.painter.paint(canvas, next);
+          final picture = recorder.endRecording();
+          try {
+            final raster = picture.toImageSync(width, height);
+            image?.dispose();
+            image = raster;
+            size = next;
+            ratio = dpr;
+          } finally {
+            picture.dispose();
+          }
         }
-      }
-      return RawImage(image:image,fit:BoxFit.fill,color:widget.tint,colorBlendMode:BlendMode.srcIn);
-    });
+        return RawImage(
+          image: image,
+          fit: BoxFit.fill,
+          color: widget.tint,
+          colorBlendMode: BlendMode.srcIn,
+        );
+      },
+    );
   }
 }
 
@@ -378,11 +388,8 @@ class Bottle extends StatelessWidget {
   final String kind;
   const Bottle(this.kind, {super.key});
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 48,
-    height: 68,
-    child: Baked(_BottlePaint(kind)),
-  );
+  Widget build(BuildContext context) =>
+      SizedBox(width: 48, height: 68, child: Baked(_BottlePaint(kind)));
 }
 
 class _BottlePaint extends CustomPainter {

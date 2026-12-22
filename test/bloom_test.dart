@@ -92,14 +92,26 @@ void main() {
       final care = Care.shared;
       await tester.runAsync(() async {
         for (final name in ['SFArabic', 'Sepahbod']) {
-          await (FontLoader(
-            name,
-          )..addFont(rootBundle.load(name=='SFArabic'?'fonts/SFArabic.ttf':'fonts/Sepahbod.otf'))).load();
+          await (FontLoader(name)..addFont(
+                rootBundle.load(
+                  name == 'SFArabic'
+                      ? 'fonts/SFArabic.ttf'
+                      : 'fonts/Sepahbod.otf',
+                ),
+              ))
+              .load();
         }
         // The host test engine has no Android system fallback for Latin.
-        final latin=File('${Platform.environment["FLUTTER_ROOT"]}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
-        final face=await latin.exists()?latin:File('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
-        await (FontLoader('Roboto')..addFont(face.readAsBytes().then((bytes)=>ByteData.sublistView(bytes)))).load();
+        final latin = File(
+          '${Platform.environment["FLUTTER_ROOT"]}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+        );
+        final face = await latin.exists()
+            ? latin
+            : File('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
+        await (FontLoader('Roboto')..addFont(
+              face.readAsBytes().then((bytes) => ByteData.sublistView(bytes)),
+            ))
+            .load();
         care.avatar = await File('art/portrait.png').readAsBytes();
       });
       care.name = 'باران';
@@ -194,13 +206,14 @@ void main() {
                     Scaffold(
                       body: Stack(
                         children: [
-                          Positioned.fill(bottom: i==3?0:84, child: page),
-                          if(i!=3)PositionedDirectional(
-                            bottom: size.height < 780 ? 10 : 18,
-                            start: 0,
-                            end: 0,
-                            child: Center(child: BloomNav(i, (_) {})),
-                          ),
+                          Positioned.fill(bottom: i == 3 ? 0 : 84, child: page),
+                          if (i != 3)
+                            PositionedDirectional(
+                              bottom: size.height < 780 ? 10 : 18,
+                              start: 0,
+                              end: 0,
+                              child: Center(child: BloomNav(i, (_) {})),
+                            ),
                         ],
                       ),
                     ),
@@ -209,17 +222,23 @@ void main() {
               ),
             ),
           );
-          await tester.runAsync(
-            () async {
-              final ctx=key.currentContext!;
-              await precacheImage(portrait,ctx);
-              if(ctx.mounted) await precacheImage(portraitForScreen(ctx,portrait),ctx);
-              if(ctx.mounted) await precacheImage(ResizeImage(const AssetImage('icon.png'),width:300),ctx);
-            },
-          );
+          await tester.runAsync(() async {
+            final ctx = key.currentContext!;
+            await precacheImage(portrait, ctx);
+            if (ctx.mounted)
+              await precacheImage(portraitForScreen(ctx, portrait), ctx);
+            if (ctx.mounted)
+              await precacheImage(
+                ResizeImage(const AssetImage('icon.png'), width: 300),
+                ctx,
+              );
+          });
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          expect(find.text(i==3?'درمیس':BloomNav.labels[i]), findsWidgets);
+          expect(
+            find.text(i == 3 ? 'درمیس' : BloomNav.labels[i]),
+            findsWidgets,
+          );
           if (Platform.environment['BLOOM_PREVIEW'] == 'true') {
             await tester.runAsync(() async {
               final boundary =

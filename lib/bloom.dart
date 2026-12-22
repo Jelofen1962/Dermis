@@ -277,9 +277,7 @@ class Stage extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           children: [
             Positioned.fill(
-              child: RepaintBoundary(
-                child: Baked(ProductStage(mini)),
-              ),
+              child: RepaintBoundary(child: Baked(ProductStage(mini))),
             ),
             Container(
               width: double.infinity,
@@ -654,14 +652,27 @@ int stepMinute(List<StepItem> steps, StepItem item) => item.minute >= 0
           steps.where((s) => s.period == item.period).toList().indexOf(item) *
               5;
 
-class ZoneOverlay extends StatelessWidget{
-  const ZoneOverlay(this.map,this.selected,{super.key});
+class ZoneOverlay extends StatelessWidget {
+  const ZoneOverlay(this.map, this.selected, {super.key});
   final SkinMap map;
   final Zone? selected;
   @override
-  Widget build(BuildContext context)=>Stack(fit:StackFit.expand,children:[
-    for(final e in map.paths.entries)
-      Baked(RegionMask(e.value),key:ValueKey(e.key),maskSide:512,
-        tint:e.key.color.withAlpha(selected==null?145:selected==e.key?182:52)),
-  ]);
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      for (final e in map.paths.entries)
+        Baked(
+          RegionMask(e.value),
+          key: ValueKey(e.key),
+          maskSide: 512,
+          tint: e.key.color.withAlpha(
+            selected == null
+                ? 145
+                : selected == e.key
+                ? 182
+                : 52,
+          ),
+        ),
+    ],
+  );
 }

@@ -181,32 +181,95 @@ class BloomSplash extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.disableAnimationsOf(context);
-    return SafeArea(child:LayoutBuilder(builder:(_,box)=>SingleChildScrollView(
-      child:ConstrainedBox(constraints:BoxConstraints(minHeight:box.maxHeight),
-        child:Padding(padding:const EdgeInsets.symmetric(horizontal:24,vertical:24),
-          child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-            SizedBox(height:box.maxHeight*.10),
-            TweenAnimationBuilder<double>(
-              tween:Tween(begin:reduce?1.0:0.0,end:1),duration:motion(context,300),
-              curve:Curves.easeOutCubic,
-              builder:(_,t,child)=>Transform.scale(scale:.88+.12*t,child:Opacity(opacity:t,child:child)),
-              child:Container(width:112,height:112,alignment:Alignment.center,
-                decoration:const BoxDecoration(shape:BoxShape.circle,
-                  gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.white,Color(0xffeee7f7)]),
-                  boxShadow:lift),
-                child:Image.asset('icon.png',width:90,cacheWidth:300,excludeFromSemantics:true)),
+    return SafeArea(
+      child: LayoutBuilder(
+        builder: (_, box) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(height: box.maxHeight * .10),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: reduce ? 1.0 : 0.0, end: 1),
+                    duration: motion(context, 300),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, t, child) => Transform.scale(
+                      scale: .88 + .12 * t,
+                      child: Opacity(opacity: t, child: child),
+                    ),
+                    child: Container(
+                      width: 112,
+                      height: 112,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.white, Color(0xffeee7f7)],
+                        ),
+                        boxShadow: lift,
+                      ),
+                      child: Image.asset(
+                        'icon.png',
+                        width: 90,
+                        cacheWidth: 300,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  const Rise(
+                    Text(
+                      'درمیس',
+                      style: TextStyle(
+                        fontFamily: 'Sepahbod',
+                        fontSize: 36,
+                        height: 1.4,
+                        color: ink,
+                      ),
+                    ),
+                    delay: 65,
+                  ),
+                  const SizedBox(height: 8),
+                  const Rise(
+                    Text(
+                      'هر روز، چند دقیقه برای خودتان',
+                      textAlign: TextAlign.center,
+                      style: hint,
+                    ),
+                    delay: 140,
+                  ),
+                  SizedBox(height: box.maxHeight * .22),
+                  const Rise(
+                    Column(
+                      children: [
+                        Text('با مهر، برای شما', style: hint),
+                        SizedBox(height: 4),
+                        Text(
+                          '<JelofenTheDev./>',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            fontFamily: 'Roboto',
+                            fontSize: 13,
+                            color: ink,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                    delay: 210,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height:24),
-            const Rise(Text('درمیس',style:TextStyle(fontFamily:'Sepahbod',fontSize:36,height:1.4,color:ink)),delay:65),
-            const SizedBox(height:8),
-            const Rise(Text('هر روز، چند دقیقه برای خودتان',textAlign:TextAlign.center,style:hint),delay:140),
-            SizedBox(height:box.maxHeight*.22),
-            const Rise(Column(children:[
-              Text('با مهر، برای شما',style:hint),
-              SizedBox(height:4),
-              Text('<JelofenTheDev./>',textDirection:TextDirection.ltr,style:TextStyle(fontFamily:'Roboto',fontSize:13,color:ink,fontWeight:FontWeight.w600)),
-            ]),delay:210),
-          ]))))));
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -321,7 +384,10 @@ class _WelcomeState extends State<Welcome> {
             child: child,
           ),
         ),
-        child: KeyedSubtree(key: ValueKey(phase == -1 ? 0 : phase), child: page),
+        child: KeyedSubtree(
+          key: ValueKey(phase == -1 ? 0 : phase),
+          child: page,
+        ),
       ),
     );
   }
@@ -607,10 +673,7 @@ class _RoutineState extends State<Routine> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${persianDate(day)}، مجموع صبح و شب',
-                        style: small,
-                      ),
+                      Text('${persianDate(day)}، مجموع صبح و شب', style: small),
                       Text(
                         '${fa(done.length)} قدم از ${fa(steps.length)} قدم',
                         style: type(17, 740),

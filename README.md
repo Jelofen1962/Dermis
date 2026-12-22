@@ -21,19 +21,21 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/bloom-390-0.png" width="30%" alt="Home · خانه">
-  <img src="docs/screenshots/bloom-390-1.png" width="30%" alt="Calendar · تقویم">
-  <img src="docs/screenshots/bloom-390-2.png" width="30%" alt="Photo analysis · بررسی عکس">
+  <img src="docs/screenshots/bloom-390-3.png" width="23%" alt="Welcome · آغاز">
+  <img src="docs/screenshots/bloom-390-0.png" width="23%" alt="Home · خانه">
+  <img src="docs/screenshots/bloom-390-1.png" width="23%" alt="Calendar · تقویم">
+  <img src="docs/screenshots/bloom-390-2.png" width="23%" alt="Photo analysis · بررسی عکس">
 </p>
 
-<p align="center"><sub>Home · Calendar · Photo analysis &nbsp; | &nbsp; خانه · تقویم · بررسی عکس</sub></p>
+<p align="center"><sub>Welcome · Home · Calendar · Photo analysis &nbsp; | &nbsp; آغاز · خانه · تقویم · بررسی عکس</sub></p>
 
 <details>
 <summary>Compact phone previews · پیش‌نمایش گوشی‌های کوچک</summary>
 <p align="center">
-  <img src="docs/screenshots/bloom-320-0.png" width="30%" alt="Home · خانه">
-  <img src="docs/screenshots/bloom-320-1.png" width="30%" alt="Calendar · تقویم">
-  <img src="docs/screenshots/bloom-320-2.png" width="30%" alt="Photo analysis · بررسی عکس">
+  <img src="docs/screenshots/bloom-320-3.png" width="23%" alt="Welcome · آغاز">
+  <img src="docs/screenshots/bloom-320-0.png" width="23%" alt="Home · خانه">
+  <img src="docs/screenshots/bloom-320-1.png" width="23%" alt="Calendar · تقویم">
+  <img src="docs/screenshots/bloom-320-2.png" width="23%" alt="Photo analysis · بررسی عکس">
 </p>
 </details>
 

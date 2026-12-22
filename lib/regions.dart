@@ -284,11 +284,12 @@ class RegionMask extends CustomPainter {
   const RegionMask(this.path);
   final Path path;
   @override
-  void paint(Canvas canvas,Size size) {
-    canvas.drawPath(path,Paint()..color=Colors.white);
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(path, Paint()..color = Colors.white);
   }
+
   @override
-  bool shouldRepaint(RegionMask old)=>path!=old.path;
+  bool shouldRepaint(RegionMask old) => path != old.path;
 }
 
 class SkinOverlay extends CustomPainter {
@@ -308,22 +309,23 @@ class SkinOverlay extends CustomPainter {
       (size.height - map.size.height * scale) / 2,
     );
     canvas.scale(scale);
-      final pen = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2 / scale;
-      for (final mark in marks) {
-        final box = mark.bounds;
-        final rect = Rect.fromLTRB(
-          box.left * map.size.width,
-          box.top * map.size.height,
-          box.right * map.size.width,
-          box.bottom * map.size.height,
-        ).inflate(3 / scale);
-        canvas.drawOval(rect.inflate(1 / scale), pen..color = Colors.black38);
-        canvas.drawOval(rect, pen..color = mark.kind.color);
-      }
+    final pen = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2 / scale;
+    for (final mark in marks) {
+      final box = mark.bounds;
+      final rect = Rect.fromLTRB(
+        box.left * map.size.width,
+        box.top * map.size.height,
+        box.right * map.size.width,
+        box.bottom * map.size.height,
+      ).inflate(3 / scale);
+      canvas.drawOval(rect.inflate(1 / scale), pen..color = Colors.black38);
+      canvas.drawOval(rect, pen..color = mark.kind.color);
+    }
     canvas.restore();
   }
+
   @override
-  bool shouldRepaint(SkinOverlay old)=>map!=old.map || marks!=old.marks;
+  bool shouldRepaint(SkinOverlay old) => map != old.map || marks != old.marks;
 }
