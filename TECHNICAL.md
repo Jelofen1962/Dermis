@@ -39,7 +39,9 @@ The preview uses the existing portrait and Vazirmatn files. The GitHub Actions p
 
 A push to main that changes application or build files starts [Model export](.github/workflows/model-export.yml). A successful export triggers [Flutter build](.github/workflows/flutter-build.yml) using the same revision. The runners prepare Flutter 3.32.8, Java 17, Android 35 and the verified model bundle. The app targets Android 9 or newer. The launcher, FileProvider, scan service and alarm receiver are declared in the checked-in Android manifest. The rest of the Android host is generated in CI.
 
-Vazirmatn is bundled with its OFL. [ci/fonts.sh](ci/fonts.sh) fetches Alexandria and Markazi Text and their licenses from a pinned Google Fonts commit and verifies SHA-256 before Flutter resolves assets. The app uses explicit variable-font weight axes. The supplied emoji font is used on the welcome screen. No fonts are downloaded at runtime.
+[ci/fonts.sh](ci/fonts.sh) extracts SF Arabic VF and Sepahbod from the supplied archives on GitHub Actions. Package verification compares both font files byte for byte. The Android app loads its fonts offline. The original HTML design reference keeps its original type.
+
+Static grain and product art are rasterized per size and pixel density. The photo view caches five 512 × 512 masks and changes their tint on selection. The display decode follows screen density up to 2048 pixels wide. The map view uses a 2048-pixel decode. These limits apply only to display. For frame timing, compare UI and raster times on the same physical phone in profile mode during startup, tab changes, scrolling and region selection. Widget checks verify texture reuse and decode targets but cannot measure device FPS.
 
 ### Network and privacy
 

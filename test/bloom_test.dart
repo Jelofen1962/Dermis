@@ -91,10 +91,10 @@ void main() {
       final today = DateTime(2025, 12, 9);
       final care = Care.shared;
       await tester.runAsync(() async {
-        for (final name in ['Vazirmatn', 'Alexandria']) {
+        for (final name in ['SFArabic', 'Sepahbod']) {
           await (FontLoader(
             name,
-          )..addFont(rootBundle.load('fonts/$name.ttf'))).load();
+          )..addFont(rootBundle.load(name=='SFArabic'?'fonts/SFArabic.ttf':'fonts/Sepahbod.otf'))).load();
         }
         care.avatar = await File('art/portrait.png').readAsBytes();
       });
@@ -175,6 +175,7 @@ void main() {
           ],
         ),
       ];
+      pages.add(const BloomSplash());
       for (final size in [const Size(390, 806), const Size(320, 700)]) {
         tester.view.physicalSize = size;
         for (final (i, page) in pages.indexed) {
@@ -189,8 +190,8 @@ void main() {
                     Scaffold(
                       body: Stack(
                         children: [
-                          Positioned.fill(bottom: 84, child: page),
-                          PositionedDirectional(
+                          Positioned.fill(bottom: i==3?0:84, child: page),
+                          if(i!=3)PositionedDirectional(
                             bottom: size.height < 780 ? 10 : 18,
                             start: 0,
                             end: 0,
@@ -205,11 +206,16 @@ void main() {
             ),
           );
           await tester.runAsync(
-            () => precacheImage(portrait, key.currentContext!),
+            () async {
+              final ctx=key.currentContext!;
+              await precacheImage(portrait,ctx);
+              if(ctx.mounted) await precacheImage(portraitForScreen(ctx,portrait),ctx);
+              if(ctx.mounted) await precacheImage(ResizeImage(const AssetImage('icon.png'),width:300),ctx);
+            },
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          expect(find.text(BloomNav.labels[i]), findsWidgets);
+          expect(find.text(i==3?'درمیس':BloomNav.labels[i]), findsWidgets);
           if (Platform.environment['BLOOM_PREVIEW'] == 'true') {
             await tester.runAsync(() async {
               final boundary =

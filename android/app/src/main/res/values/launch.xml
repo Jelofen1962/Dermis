@@ -1,0 +1,11 @@
+<resources>
+    <style name="DermisLaunch" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/bloom_launch</item>
+        <item name="android:statusBarColor">#E4DCF1</item>
+        <item name="android:navigationBarColor">#F7F2F3</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowSplashScreenBackground">#EEE8F3</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+</resources>

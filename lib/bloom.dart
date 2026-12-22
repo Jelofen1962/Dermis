@@ -50,7 +50,7 @@ Widget glyph(String name, {double size = 22, Color color = ink}) =>
     CustomPaint(size: Size.square(size), painter: _Stroke(name, color));
 TextStyle type(double size, [double weight = 550, Color color = ink]) =>
     TextStyle(
-      fontFamily: 'Vazirmatn',
+      fontFamily: 'SFArabic',
       fontVariations: [ui.FontVariation('wght', weight)],
       fontSize: size,
       height: 1.7,

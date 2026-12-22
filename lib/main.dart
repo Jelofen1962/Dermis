@@ -1095,7 +1095,7 @@ Future<void> creatorMessage(BuildContext context) => showDialog<void>(
         children: [
           const Text(
             'درمیس را ساختم تا هر روز چند دقیقه برای خودتان وقت بگذارید. پوست شما هر روز می‌تواند کمی متفاوت باشد. امیدوارم در این مسیر، با خودتان مهربان باشید.',
-            style: TextStyle(fontFamily: 'Markazi', fontSize: 22, height: 1.55),
+            style: TextStyle(fontFamily: 'Sepahbod', fontSize: 22, height: 1.55),
           ),
           gap,
           const Text('<JelofenTheDev./>', textDirection: TextDirection.ltr),

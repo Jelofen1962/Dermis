@@ -1,0 +1,9 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient android:angle="315" android:startColor="#E4DCF1" android:endColor="#F7F2F3"/>
+        </shape>
+    </item>
+    <item android:gravity="center" android:width="90dp" android:height="81dp"
+        android:drawable="@drawable/creator_icon"/>
+</layer-list>

@@ -2,7 +2,7 @@ part of 'main.dart';
 
 TextTheme studioText() {
   TextStyle at(double size, double weight) => TextStyle(
-    fontFamily: 'Vazirmatn',
+    fontFamily: 'SFArabic',
     fontVariations: [ui.FontVariation('wght', weight)],
     letterSpacing: 0,
     fontSize: size,
@@ -42,7 +42,7 @@ ThemeData studioTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    fontFamily: 'Vazirmatn',
+    fontFamily: 'SFArabic',
     scaffoldBackgroundColor: Colors.transparent,
     textTheme: studioText(),
     dividerColor: Colors.transparent,
@@ -91,7 +91,7 @@ ThemeData studioTheme() {
       style: FilledButton.styleFrom(
         minimumSize: const Size(64, 52),
         textStyle: const TextStyle(
-          fontFamily: 'Vazirmatn',
+          fontFamily: 'SFArabic',
           fontVariations: [ui.FontVariation('wght', 700)],
           fontSize: 16,
         ),
@@ -175,6 +175,41 @@ class Rise extends StatelessWidget {
         );
 }
 
+class BloomSplash extends StatelessWidget {
+  const BloomSplash({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return SafeArea(child:LayoutBuilder(builder:(_,box)=>SingleChildScrollView(
+      child:ConstrainedBox(constraints:BoxConstraints(minHeight:box.maxHeight),
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:24,vertical:24),
+          child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+            SizedBox(height:box.maxHeight*.10),
+            TweenAnimationBuilder<double>(
+              tween:Tween(begin:reduce?1.0:0.0,end:1),duration:motion(context,300),
+              curve:Curves.easeOutCubic,
+              builder:(_,t,child)=>Transform.scale(scale:.88+.12*t,child:Opacity(opacity:t,child:child)),
+              child:Container(width:112,height:112,alignment:Alignment.center,
+                decoration:const BoxDecoration(shape:BoxShape.circle,
+                  gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.white,Color(0xffeee7f7)]),
+                  boxShadow:lift),
+                child:Image.asset('icon.png',width:90,cacheWidth:300,excludeFromSemantics:true)),
+            ),
+            const SizedBox(height:24),
+            const Rise(Text('درمیس',style:TextStyle(fontFamily:'Sepahbod',fontSize:36,height:1.4,color:ink)),delay:65),
+            const SizedBox(height:8),
+            const Rise(Text('هر روز، چند دقیقه برای خودتان',textAlign:TextAlign.center,style:hint),delay:140),
+            SizedBox(height:box.maxHeight*.22),
+            const Rise(Column(children:[
+              Text('با مهر، برای شما',style:hint),
+              SizedBox(height:4),
+              Text('<JelofenTheDev./>',textDirection:TextDirection.ltr,style:TextStyle(fontFamily:'sans-serif',fontSize:13,color:ink,fontWeight:FontWeight.w600)),
+            ]),delay:210),
+          ]))))));
+  }
+}
+
 class Welcome extends StatefulWidget {
   const Welcome({super.key});
   @override
@@ -211,7 +246,7 @@ class _WelcomeState extends State<Welcome> {
     if (!mounted) return;
     setState(() => phase = Care.shared.name.isEmpty ? 0 : 3);
     if (phase != 0) return;
-    await Future.delayed(const Duration(milliseconds: 2600));
+    await Future.delayed(const Duration(milliseconds: 1350));
     if (mounted) setState(() => phase = 1);
     await Future.delayed(const Duration(milliseconds: 6500));
     if (mounted && phase == 1) setState(() => phase = 2);
@@ -224,33 +259,6 @@ class _WelcomeState extends State<Welcome> {
         child: TextButton(
           onPressed: start,
           child: const Text('باز کردن پروفایل ممکن نشد؛ تلاش دوباره'),
-        ),
-      ),
-      0 => Center(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 12, end: 0),
-          duration: motion(context, 300),
-          curve: Curves.easeOutCubic,
-          builder: (_, blur, c) => ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-            child: c,
-          ),
-          child: const Padding(
-            padding: EdgeInsets.all(25),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: 'به درمیس خوش اومدی '),
-                  TextSpan(
-                    text: '🙌',
-                    style: TextStyle(fontFamily: 'WelcomeEmoji'),
-                  ),
-                ],
-              ),
-              textAlign: TextAlign.center,
-              style: titleStyle,
-            ),
-          ),
         ),
       ),
       1 => SafeArea(
@@ -298,36 +306,7 @@ class _WelcomeState extends State<Welcome> {
       ),
       2 => ProfileEditor(first: true, finish: () => setState(() => phase = 3)),
       3 => const PhotoPage(loadLatest: true),
-      _ => Center(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          curve: Curves.easeOutCubic,
-          duration: motion(context, 450),
-          builder: (_, v, child) => Opacity(
-            opacity: v,
-            child: Transform.translate(
-              offset: Offset(0, 10 * (1 - v)),
-              child: child,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Image.asset('icon.png', width: 122, cacheWidth: 320),
-              const SizedBox(height: 12),
-              const Rise(
-                Text(
-                  'made with love and care by <JelofenTheDev./>',
-                  textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.center,
-                  style: hint,
-                ),
-                delay: 100,
-              ),
-            ],
-          ),
-        ),
-      ),
+      _ => const BloomSplash(),
     };
     return Scaffold(
       body: AnimatedSwitcher(
@@ -342,7 +321,7 @@ class _WelcomeState extends State<Welcome> {
             child: child,
           ),
         ),
-        child: KeyedSubtree(key: ValueKey(phase), child: page),
+        child: KeyedSubtree(key: ValueKey(phase == -1 ? 0 : phase), child: page),
       ),
     );
   }
