@@ -79,9 +79,12 @@ Future<CatalogPage> searchCatalog(
     'page': '$page',
   });
   final response = await client.send(
-    http.Request('GET', url)..followRedirects = false,
+    http.Request('GET', url)
+      ..headers['Accept'] = 'application/json'
+      ..followRedirects = false,
   );
-  if (response.statusCode != 200) {
+  if (response.statusCode != 200 ||
+      response.headers['content-type']?.startsWith('text/html') == true) {
     await response.stream.listen(null).cancel();
     throw const FormatException();
   }
