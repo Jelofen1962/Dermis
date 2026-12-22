@@ -207,7 +207,7 @@ class BloomPhoto extends StatelessWidget {
                                             ),
                                           ),
                                           child: Text(
-                                            '${value.label} ‌·‌ ${value.value}',
+                                            '${value.label}، ${value.value}',
                                             textAlign: TextAlign.center,
                                             style: type(12, 550, Colors.white),
                                           ),

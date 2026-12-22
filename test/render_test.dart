@@ -26,6 +26,13 @@ void main(){
     }
     final first=await show(null);
     expect(first,hasLength(5));
+    await tester.runAsync(()async{
+      final nose=first[map.paths.keys.toList().indexOf(Zone.nose)].image!;
+      final rgba=(await nose.toByteData())!;
+      int alpha(int x,int y)=>rgba.getUint8((y*512+x)*4+3);
+      expect(alpha(256,260),greaterThan(200));
+      expect(alpha(180,260),0);
+    });
     final next=await show(Zone.nose);
     for(final (i,zone) in map.paths.keys.indexed){
       expect(first[i].image!.width,512);

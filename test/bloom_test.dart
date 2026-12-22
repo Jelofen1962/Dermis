@@ -96,6 +96,10 @@ void main() {
             name,
           )..addFont(rootBundle.load(name=='SFArabic'?'fonts/SFArabic.ttf':'fonts/Sepahbod.otf'))).load();
         }
+        // The host test engine has no Android system fallback for Latin.
+        final latin=File('${Platform.environment["FLUTTER_ROOT"]}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
+        final face=await latin.exists()?latin:File('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
+        await (FontLoader('Roboto')..addFont(face.readAsBytes().then((bytes)=>ByteData.sublistView(bytes)))).load();
         care.avatar = await File('art/portrait.png').readAsBytes();
       });
       care.name = 'باران';

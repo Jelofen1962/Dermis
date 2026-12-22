@@ -555,7 +555,7 @@ class Today extends StatelessWidget {
                                 Text(
                                   last == null
                                       ? 'شروعی دلنشین'
-                                      : 'آخرین بررسی ‌·‌ ${persianDate(last!)}',
+                                      : 'آخرین بررسی، ${persianDate(last!)}',
                                   style: small.copyWith(color: Colors.white),
                                 ),
                                 Text(
@@ -621,7 +621,7 @@ class Today extends StatelessWidget {
                               Text(
                                 next == null
                                     ? 'امروز'
-                                    : 'قدم بعدی ‌·‌ ${clock(stepMinute(steps, next))}',
+                                    : 'قدم بعدی، ${clock(stepMinute(steps, next))}',
                                 style: small,
                               ),
                               Text(

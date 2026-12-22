@@ -204,7 +204,7 @@ class BloomSplash extends StatelessWidget {
             const Rise(Column(children:[
               Text('با مهر، برای شما',style:hint),
               SizedBox(height:4),
-              Text('<JelofenTheDev./>',textDirection:TextDirection.ltr,style:TextStyle(fontFamily:'sans-serif',fontSize:13,color:ink,fontWeight:FontWeight.w600)),
+              Text('<JelofenTheDev./>',textDirection:TextDirection.ltr,style:TextStyle(fontFamily:'Roboto',fontSize:13,color:ink,fontWeight:FontWeight.w600)),
             ]),delay:210),
           ]))))));
   }
@@ -608,7 +608,7 @@ class _RoutineState extends State<Routine> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${persianDate(day)} ‌·‌ مجموع صبح و شب',
+                        '${persianDate(day)}، مجموع صبح و شب',
                         style: small,
                       ),
                       Text(
