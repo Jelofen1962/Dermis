@@ -13,12 +13,16 @@ class SkinProfile {
       blood = 'گروه خون',
       conditions = 'شرایط پزشکی مرتبط و داروها',
       allergies = 'حساسیت‌ها و ترکیبات نامناسب',
-      concerns = 'ویژگی‌های پوست';
+      concerns = 'ویژگی‌های پوست',
+      pregnancy = 'بارداری یا شیردهی';
   static const choices = {
     gender: ['زن', 'مرد', 'سایر'],
     tone: ['بسیار روشن', 'روشن', 'میانه', 'گندمی', 'تیره', 'بسیار تیره'],
     blood: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'],
+    pregnancy: ['بله', 'خیر'],
     concerns: [
+      'اگزما (تشخیص پزشک)',
+      'روزاسه (تشخیص پزشک)',
       'خشکی',
       'چربی',
       'قرمزی',
@@ -36,7 +40,7 @@ class SkinProfile {
   }
 
   static Map<String, String> forGuide(Map<String, String> data) => {
-    for (final key in [age, gender, tone, concerns, conditions, allergies])
+    for (final key in [age, gender, tone, concerns, conditions, allergies, pregnancy])
       if (data[key]?.isNotEmpty == true) key: data[key]!,
   };
 }
@@ -203,6 +207,7 @@ class _SkinProfilePageState extends State<SkinProfilePage> {
                 options(SkinProfile.concerns),
                 field(SkinProfile.allergies),
                 field(SkinProfile.conditions),
+                options(SkinProfile.pregnancy),
                 options(SkinProfile.blood),
               ]),
               gap,

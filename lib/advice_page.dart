@@ -11,6 +11,7 @@ import 'catalog.dart';
 import 'elements.dart';
 import 'gap_api.dart';
 import 'history.dart';
+import 'shop.dart';
 
 class AdvicePage extends StatefulWidget {
   final Analysis? analysis;
@@ -50,7 +51,7 @@ class _AdvicePageState extends State<AdvicePage> {
     contentPadding: EdgeInsets.zero,
     title: const Text('یافتن محصولات در دیجی‌کالا'),
     subtitle: const Text(
-      'برای هر پیشنهاد، فقط واژه‌های عمومی محصول به دیجی‌کالا فرستاده می‌شود. پیش از خرید، ترکیبات را بررسی کنید.',
+      'دیجی‌کالا فقط واژه‌های عمومی را دریافت می‌کند. هنگام ساخت برنامه، نام محصولات پیداشده و مشخصاتِ تأییدشده در یک درخواست دوم (با هزینه) به مدل فرستاده می‌شود. ترکیبات را خودتان بررسی کنید.',
       style: hint,
     ),
     value: shopping == id,
@@ -201,6 +202,9 @@ class _AdvicePageState extends State<AdvicePage> {
     final target = analysis!;
     final includePhoto = sharePhoto && canSendPhoto;
     final included = shareProfile ? profile : const <String, String>{};
+    final shop = shopping == target.id;
+    final gemini = ai.mode == AssistantMode.gemini;
+    final model = ai.model;
     resetConsent();
     final client = http.Client();
     final service = GuideApi(
@@ -236,6 +240,18 @@ class _AdvicePageState extends State<AdvicePage> {
       if (!current()) return;
       setState(() => saving = true);
       await care.install(target.id, result);
+      if (shop) {
+        unawaited(
+          Shop.shared.find(
+            target.id,
+            result,
+            key: key,
+            gemini: gemini,
+            model: model,
+            profile: included,
+          ),
+        );
+      }
       if (current()) {
         editing = false;
         parts = {};
@@ -307,6 +323,33 @@ class _AdvicePageState extends State<AdvicePage> {
                     ),
                   ],
                 ),
+                if (id != null)
+                  ListenableBuilder(
+                    listenable: Shop.shared,
+                    builder: (_, _) {
+                      final pick = Shop.shared.picks[id]?[row['id']];
+                      final status = Shop.shared.status[id];
+                      if (pick == null) {
+                        return status == null
+                            ? const SizedBox.shrink()
+                            : Text(status, style: hint);
+                      }
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(fa(pick.title)),
+                        subtitle: const Text('انتخاب هوش مصنوعی از دیجی‌کالا'),
+                        trailing: const Icon(Icons.open_in_new, size: 18),
+                        onTap: () async {
+                          try {
+                            await bridge.invokeMethod<void>(
+                              'digikala',
+                              'https://www.digikala.com/product/dkp-${pick.id}/',
+                            );
+                          } catch (_) {}
+                        },
+                      );
+                    },
+                  ),
                 if (guide != null && id != null && shopping == id)
                   ProductMatches(
                     productSearch(row['kind'], row['name']),

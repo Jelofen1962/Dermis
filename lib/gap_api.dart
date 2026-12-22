@@ -183,6 +183,16 @@ class GuideApi {
       throw const FormatException();
   }
 
+  Future<String> ask(String key, String input) async {
+    final r = await _send(key, input, probe: true);
+    final j = jsonDecode(await utf8.decoder.bind(_bounded(r)).join());
+    if (!gemini) return j['choices'][0]['message']['content'] as String;
+    return (j['candidates'][0]['content']['parts'] as List)
+        .where((p) => p['thought'] != true)
+        .map((p) => p['text'] ?? '')
+        .join();
+  }
+
   Future<Guide> generate(
     String key,
     String input,
