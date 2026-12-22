@@ -15,7 +15,8 @@ jobs:
       - name: Check public catalog availability without private data
         continue-on-error: true
         run: |
-          curl --max-time 14 -sSG -H 'Accept: application/json' -o "$RUNNER_TEMP/catalog" -w 'Catalog HTTP %{response_code} type %{content_type} bytes %{size_download}\n' --data-urlencode 'q=ضد آفتاب' --data-urlencode 'page=1' https://api.digikala.com/v1/search/
+          curl --max-time 14 -sSG -H 'Accept: application/json' --proto-redir =https --max-redirs 3 -L -D "$RUNNER_TEMP/headers" -o "$RUNNER_TEMP/catalog" -w 'Catalog HTTP %{response_code} type %{content_type} bytes %{size_download}\n' --data-urlencode 'q=ضد آفتاب' --data-urlencode 'page=1' https://api.digikala.com/v1/search/
+          grep -iE '^(location:|HTTP/)' "$RUNNER_TEMP/headers" | cut -d '?' -f1
           jq -e '.data.products | map(select(.id > 0 and (.title_fa | type == "string"))) | length > 0' "$RUNNER_TEMP/catalog"
       - run: bash ci/fonts.sh
       - uses: subosito/flutter-action@v2

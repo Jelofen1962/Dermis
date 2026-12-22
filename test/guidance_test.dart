@@ -17,7 +17,11 @@ void main() {
   test('catalog HTML responses fail without inventing listings', () async {
     final client = MockClient((request) async {
       expect(request.headers['Accept'], 'application/json');
-      return http.Response('<html/>', 200, headers: {'content-type': 'text/html'});
+      return http.Response(
+        '<html/>',
+        200,
+        headers: {'content-type': 'text/html'},
+      );
     });
     await expectLater(searchCatalog(client, 'کرم', 1), throwsFormatException);
   });
