@@ -7,6 +7,7 @@ import 'package:path_drawing/path_drawing.dart' show parseSvgPathData;
 import 'package:shamsi_date/shamsi_date.dart' show Jalali;
 import 'advice.dart';
 import 'care.dart';
+import 'skin_profile.dart';
 import 'elements.dart';
 
 import 'package:flutter/foundation.dart' show compute;
@@ -193,7 +194,8 @@ class _PhotoPageState extends State<PhotoPage> {
   bool saved = false;
   HistoryEntry? latest;
   int metric = 1;
-  int direction = 1;
+  final masks = <ui.Path,ui.Image>{};
+  void releaseMasks(){for(final image in masks.values){image.dispose();}masks.clear();}
   int? startPeriod;
   bool reminders = false;
   int latestRequest = 0;
@@ -270,11 +272,13 @@ class _PhotoPageState extends State<PhotoPage> {
 
   @override
   void dispose() {
+    releaseMasks();
     channel.setMethodCallHandler(null);
     super.dispose();
   }
 
   void clear() {
+    releaseMasks();
     preview = null;
     report = null;
     captured = null;
@@ -345,6 +349,7 @@ class _PhotoPageState extends State<PhotoPage> {
   void recommendations() {
     final page = AdvicePage(
       analysis: captured,
+      livePhoto:captured!=null,
       rememberAnswers: saved,
       answers: report == null ? null : answers,
     );
@@ -598,7 +603,6 @@ class _PhotoPageState extends State<PhotoPage> {
     if (busy || target == tab) return;
     HapticFeedback.selectionClick();
     setState(() {
-      direction = target > tab ? 1 : -1;
       tab = target;
       care.resume.tab = target;
       if (target == 1 && period != null) {
@@ -777,7 +781,7 @@ class _PhotoPageState extends State<PhotoPage> {
                         children: [
                           Offstage(
                             offstage: pattern != null,
-                            child: ZoneOverlay(map, selected),
+                            child: ZoneOverlay(map, selected, cache:masks),
                           ),
                           if (pattern != null)
                             CustomPaint(
@@ -902,6 +906,7 @@ class _PhotoPageState extends State<PhotoPage> {
           title: const Text('تاریخچه'),
           onTap: history,
         ),
+        ListTile(leading:const Icon(CupertinoIcons.heart), title:const Text('درباره‌ی پوست شما'),onTap:()=>showPage(const SkinProfilePage())),
         const AiLink(),
         SwitchListTile(
           title: const Text('ذخیره‌ی خودکار تاریخچه'),
@@ -1011,39 +1016,7 @@ class _PhotoPageState extends State<PhotoPage> {
                     children: [
                       Positioned.fill(
                         bottom: 84,
-                        child: AnimatedSwitcher(
-                          duration: motion(context, 300),
-                          reverseDuration: motion(context, 200),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeIn,
-                          layoutBuilder: (current, old) => Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              for (final w in old)
-                                IgnorePointer(
-                                  child: ExcludeSemantics(child: w),
-                                ),
-                              if (current != null) current,
-                            ],
-                          ),
-                          transitionBuilder: (item, a) => FadeTransition(
-                            opacity: a,
-                            child: SlideTransition(
-                              textDirection: TextDirection.rtl,
-                              position: Tween(
-                                begin: Offset(
-                                  (item.key == ValueKey(tab)
-                                          ? direction
-                                          : -direction) *
-                                      .115,
-                                  0,
-                                ),
-                                end: Offset.zero,
-                              ).animate(a),
-                              child: item,
-                            ),
-                          ),
-                          child: KeyedSubtree(
+                        child: KeyedSubtree(
                             key: ValueKey(tab),
                             child: ResumeScroll(
                               ['home', 'routine', 'photo'][tab],
@@ -1057,7 +1030,6 @@ class _PhotoPageState extends State<PhotoPage> {
                               },
                             ),
                           ),
-                        ),
                       ),
                       PositionedDirectional(
                         bottom: compact(context) ? 10 : 18,

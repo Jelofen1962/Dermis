@@ -154,25 +154,7 @@ class Rise extends StatelessWidget {
   final int delay;
   const Rise(this.child, {this.delay = 0, super.key});
   @override
-  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
-      ? child
-      : TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: Duration(milliseconds: delay + 260),
-          builder: (_, v, c) {
-            final t = Curves.easeOut.transform(
-              ((v * (delay + 260) - delay) / 260).clamp(0.0, 1.0),
-            );
-            return Opacity(
-              opacity: t,
-              child: Transform.translate(
-                offset: Offset(0, 9 * (1 - t)),
-                child: c,
-              ),
-            );
-          },
-          child: child,
-        );
+  Widget build(BuildContext context) => child;
 }
 
 class BloomSplash extends StatelessWidget {
@@ -292,15 +274,6 @@ class _WelcomeState extends State<Welcome> {
       await Future.wait([
         Care.shared.load(),
         AiPreferences.shared.restore(),
-        Future<void>.delayed(
-          WidgetsBinding
-                  .instance
-                  .platformDispatcher
-                  .accessibilityFeatures
-                  .disableAnimations
-              ? Duration.zero
-              : const Duration(milliseconds: 680),
-        ),
       ]);
     } catch (_) {
       if (mounted) setState(() => phase = -2);
@@ -415,6 +388,9 @@ class _ProfileEditorState extends State<ProfileEditor> {
         care.name = name.trim();
         care.avatar = avatar;
         await care.persist();
+        if(mounted&&widget.first){
+          await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SkinProfilePage()));
+        }
         if (mounted) widget.finish();
       }
     } catch (_) {
@@ -495,7 +471,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
                 onPressed: waiting || name.trim().isEmpty
                     ? null
                     : () => act(false),
-                child: Text(widget.first ? 'شروع مراقبت' : 'ذخیره'),
+                child: Text(widget.first ? 'ادامه' : 'ذخیره'),
               ),
             ],
           ),

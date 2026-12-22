@@ -60,7 +60,10 @@ class MainActivity : FlutterActivity() {
         runOnUiThread { if (running) channel.invokeMethod("progress", percent) }
     }
 
+    private var scanSource: Uri? = null
+
     private fun forget() {
+        scanSource = null
         cameraUri?.let { revokeUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         cameraUri = null
         capture.delete()
@@ -149,6 +152,40 @@ class MainActivity : FlutterActivity() {
                         }
                         try {
                             startActivity(target)
+                            result.success(null)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            result.error("unavailable", null, null)
+                        }
+                    }
+                    call.method == "originalPhoto" -> {
+                        val uri = scanSource
+                        if (uri == null) {
+                            result.error("no_photo", null, null)
+                        } else {
+                            pending = result
+                            background(result) {
+                                checkNotNull(contentResolver.openInputStream(uri)).use { stream ->
+                                    val bytes = ByteArrayOutputStream()
+                                    val chunk = ByteArray(65536)
+                                    while (true) {
+                                        val n = stream.read(chunk)
+                                        if (n < 0) break
+                                        require(bytes.size() + n <= 8 * 1024 * 1024)
+                                        bytes.write(chunk, 0, n)
+                                    }
+                                    bytes.toByteArray()
+                                }
+                            }
+                        }
+                    }
+                    call.method == "digikala" -> {
+                        val target = call.arguments as? String
+                        val link = target?.let { Uri.parse(it) }
+                        if (link == null || link.scheme != "https" || link.authority != "www.digikala.com" ||
+                            !(link.path == "/search/" || link.path?.matches(Regex("/product/dkp-[0-9]+/")) == true)) {
+                            result.error("invalid", null, null)
+                        } else try {
+                            startActivity(Intent(Intent.ACTION_VIEW, link))
                             result.success(null)
                         } catch (_: android.content.ActivityNotFoundException) {
                             result.error("unavailable", null, null)
@@ -262,6 +299,7 @@ class MainActivity : FlutterActivity() {
                     running = true
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     startForegroundService(Intent(this, ScanService::class.java))
+                    scanSource = uri
                     background(reply) { analyze(uri) }
                 } catch (e: Exception) {
                     finishScan(true)

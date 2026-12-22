@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io' show gzip;
+import 'dart:typed_data';
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode,compute;
 import 'package:http/http.dart' as http;
 import 'advice.dart';
 
@@ -22,6 +24,28 @@ class ProviderError implements Exception {
   const ProviderError(this.message);
 }
 
+// Gzip the HTTP envelope. The model receives a valid, byte-identical image.
+List<int> encodePhotoRequest((Json,bool,Uint8List) args) {
+  final (body,gemini,photo)=args;
+  if(photo.length<12||photo.length>8*1024*1024)throw const FormatException();
+  final kind=photo[0]==255&&photo[1]==216&&photo[2]==255?'jpeg':
+    photo[0]==137&&ascii.decode(photo.sublist(1,4),allowInvalid:true)=='PNG'?'png':
+    ascii.decode(photo.sublist(0,4),allowInvalid:true)=='RIFF'&&ascii.decode(photo.sublist(8,12),allowInvalid:true)=='WEBP'?'webp':null;
+  if(kind==null)throw const FormatException();
+  final encoded=base64Encode(photo);
+  if(gemini){
+    final parts=body['contents'][0]['parts'];
+    body['contents']=[{'parts':[...parts,{'inline_data':{'mime_type':'image/$kind','data':encoded}}]}];
+  }else{
+    final text=body['messages'][0]['content'];
+    body['messages']=[{'role':'user','content':[
+      {'type':'text','text':text},
+      {'type':'image_url','image_url':{'url':'data:image/$kind;base64,$encoded'}}
+    ]}];
+  }
+  return gzip.encode(utf8.encode(jsonEncode(body)));
+}
+
 class GuideApi {
   final http.Client client;
   final bool gemini;
@@ -30,7 +54,7 @@ class GuideApi {
   Future<http.StreamedResponse> _send(
     String key,
     String input, {
-    bool probe = false,
+    bool probe = false,Uint8List? photo,
   }) async {
     if (!gemini && !validGapModel(model)) {
       throw const ProviderError('شناسه‌ی مدل را بررسی کنید.');
@@ -51,9 +75,7 @@ class GuideApi {
     req.headers[gemini ? 'x-goog-api-key' : 'Authorization'] = gemini
         ? key
         : 'Bearer $key';
-    req.bodyBytes = utf8.encode(
-      jsonEncode(
-        gemini
+    final Json body = gemini
             ? {
                 'contents': [
                   {
@@ -75,13 +97,22 @@ class GuideApi {
                 'messages': [
                   {'role': 'user', 'content': input},
                 ],
-              },
-      ),
-    );
+              };
+    if(photo==null){
+      req.bodyBytes=utf8.encode(jsonEncode(body));
+    }else{
+      try{
+        req.bodyBytes=await compute(encodePhotoRequest,(body,gemini,photo));
+        req.headers['Content-Encoding']='gzip';
+      }on FormatException{
+        throw const ProviderError('عکس باید از نوع JPEG، PNG یا WebP و حداکثر ۸ مگابایت باشد.');
+      }
+    }
     final r = await client.send(req).timeout(const Duration(seconds: 35));
     if (r.statusCode != 200) {
       await r.stream.listen(null).cancel();
       throw ProviderError(switch (r.statusCode) {
+        400 || 413 || 415 || 422 when photo!=null => 'سرویس این عکس یا درخواست فشرده را نپذیرفت. مدل تصویری دیگری انتخاب کنید یا بدون عکس ادامه دهید.',
         401 || 403 => 'کلید یا دسترسی به مدل را بررسی کنید.',
         402 => 'اعتبار حساب شما کافی نیست.',
         404 => 'مدل در این سرویس در دسترس نیست.',
@@ -123,9 +154,9 @@ class GuideApi {
   Future<Guide> generate(
     String key,
     String input,
-    void Function(Json) onPart,
+    void Function(Json) onPart,{Uint8List? photo}
   ) async {
-    final r = await _send(key, input);
+    final r = await _send(key, input,photo:photo);
     final parser = GuideStream((part) {
       if (jsonEncode(part).contains(key)) throw const FormatException();
       onPart(part);

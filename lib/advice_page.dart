@@ -5,6 +5,9 @@ import 'package:http/http.dart' as http;
 import 'advice.dart';
 import 'ai_settings.dart';
 import 'care.dart';
+import 'package:flutter/services.dart' show Uint8List;
+import 'skin_profile.dart';
+import 'catalog.dart';
 import 'elements.dart';
 import 'gap_api.dart';
 import 'history.dart';
@@ -13,8 +16,9 @@ class AdvicePage extends StatefulWidget {
   final Analysis? analysis;
   final Map<int, String>? answers;
   final bool rememberAnswers;
+  final bool livePhoto;
   const AdvicePage({
-    this.analysis,
+    this.analysis,this.livePhoto=false,
     this.answers,
     this.rememberAnswers = true,
     super.key,
@@ -27,8 +31,22 @@ class _AdvicePageState extends State<AdvicePage> {
   final care = Care.shared;
   final ai = AiPreferences.shared;
   final answers = <int, String>{};
+  Map<String,String> profile={};
+  bool sharePhoto=false,shareProfile=false;
+  String? shopping;
+  bool get canSendPhoto=>widget.livePhoto&&analysis!=null&&analysis==widget.analysis;
+  void resetConsent(){sharePhoto=false;shareProfile=false;}
+  void changedProvider(){if(mounted)setState(resetConsent);}
+  Widget catalogToggle(String id)=>SwitchListTile.adaptive(
+    contentPadding:EdgeInsets.zero,
+    title:const Text('یافتن محصولات در دیجی‌کالا'),
+    subtitle:const Text('برای هر پیشنهاد، فقط واژه‌های عمومی محصول به دیجی‌کالا فرستاده می‌شود. پیش از خرید، ترکیبات را بررسی کنید.',style:hint),
+    value:shopping==id,onChanged:(v)=>setState(()=>shopping=v?id:null),
+  );
   void restoreAnswers() {
     final id = analysis?.id;
+    resetConsent();
+    shopping=null;
     answers.clear();
     if (id == null) return;
     if (care.resume.guideId != id) care.resume.offsets.remove('guide');
@@ -60,10 +78,13 @@ class _AdvicePageState extends State<AdvicePage> {
   @override
   void initState() {
     super.initState();
+    ai.addListener(changedProvider);
     load();
   }
 
   Future<void> load() async {
+    try{profile=SkinProfile.forGuide(await SkinProfile.read());}catch(_){}
+    if(!mounted)return;
     try {
       final history = await HistoryStore.open();
       final list = await history.load();
@@ -87,6 +108,7 @@ class _AdvicePageState extends State<AdvicePage> {
 
   @override
   void dispose() {
+    ai.removeListener(changedProvider);
     request?.close();
     super.dispose();
   }
@@ -119,7 +141,7 @@ class _AdvicePageState extends State<AdvicePage> {
               id == care.active ? 'برنامه‌ی فعلی تقویم' : 'بدون ذخیره‌ی عکس',
             ),
             children: [
-              content(care.guides[id]!.data),
+              content(care.guides[id]!.data,id:id),
               TextButton(
                 onPressed: () async {
                   final yes = await showDialog<bool>(
@@ -162,6 +184,9 @@ class _AdvicePageState extends State<AdvicePage> {
     final key = ai.keyFor(ai.mode);
     if (key == null) return;
     final target = analysis!;
+    final includePhoto=sharePhoto&&canSendPhoto;
+    final included=shareProfile?profile:const <String,String>{};
+    resetConsent();
     final client = http.Client();
     final service = GuideApi(
       client,
@@ -177,10 +202,16 @@ class _AdvicePageState extends State<AdvicePage> {
     FocusManager.instance.primaryFocus?.unfocus();
     bool current() => mounted && request == client;
     try {
+      Uint8List? photo;
+      if(includePhoto){
+        try{photo=await bridge.invokeMethod<Uint8List>('originalPhoto');}catch(_){}
+        if(!current())return;
+        if(photo==null)throw const ProviderError('اصل عکس در دسترس نیست یا بیش از ۸ مگابایت است. عکس دیگری انتخاب کنید یا بدون عکس ادامه دهید.');
+      }
       final result = await service
-          .generate(key, prompt(target, answers), (data) {
+          .generate(key, prompt(target, answers,profile:included), (data) {
             if (current()) setState(() => parts = data);
-          })
+          },photo:photo)
           .timeout(const Duration(seconds: 100));
       if (!current()) return;
       setState(() => saving = true);
@@ -213,7 +244,7 @@ class _AdvicePageState extends State<AdvicePage> {
     }
   }
 
-  Widget content(Json data) {
+  Widget content(Json data,{String? id}) {
     final info = data['explanation'];
     final guide = data.length == 3 ? Guide(data) : null;
     return Column(
@@ -228,12 +259,14 @@ class _AdvicePageState extends State<AdvicePage> {
               style: const TextStyle(fontSize: 17, height: 1.8),
             ),
             gap,
+            const Text('اولویت‌های مراقبت و دلیل آن‌ها',style:sub),
             Text(fa(info['why']), style: hint),
           ]),
           gap,
         ],
         if (data['products'] != null) ...[
           const Text('محصولات پیشنهادی', style: sub),
+          if(guide!=null&&id!=null)catalogToggle(id),
           gap,
           for (final row in data['products'])
             Padding(
@@ -254,6 +287,8 @@ class _AdvicePageState extends State<AdvicePage> {
                     ),
                   ],
                 ),
+                if(guide!=null&&id!=null&&shopping==id)
+                  ProductMatches(productSearch(row['kind'],row['name']),key:ValueKey((id,row['id'],row['name']))),
               ]),
             ),
         ],
@@ -345,7 +380,7 @@ class _AdvicePageState extends State<AdvicePage> {
                           Text('بررسی ${moment(analysis!.time)}', style: hint),
                         gap,
                         if (ready) ...[
-                          content(stored!.data),
+                          content(stored!.data,id:analysis!.id),
                           gap,
                           Text(
                             care.active == analysis!.id
@@ -373,8 +408,19 @@ class _AdvicePageState extends State<AdvicePage> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: [
+                                      if(canSendPhoto) CheckboxListTile(
+                                        contentPadding:EdgeInsets.zero,
+                                        title:const Text('ارسال اصل عکس برای همین درخواست'),
+                                        subtitle:const Text('فقط برای مدل تصویری با پشتیبانی از gzip. فایل اصلی تا ۸ مگابایت، همراه با چهره و اطلاعات احتمالی مکان دوربین ارسال می‌شود.',style:hint),
+                                        value:sharePhoto,onChanged:(v)=>setState(()=>sharePhoto=v==true)),
+                                      if(profile.isNotEmpty) CheckboxListTile(
+                                        contentPadding:EdgeInsets.zero,
+                                        title:const Text('ارسال مشخصات و شرایط پوستی برای همین درخواست'),
+                                        subtitle:Text(profile.keys.join('، '),style:hint),
+                                        value:shareProfile,onChanged:(v)=>setState(()=>shareProfile=v==true)),
+                                      catalogToggle(analysis!.id),
                                       Text(
-                                        'با تأیید شما، اندازه‌گیری‌های این بررسی و پاسخ‌هایتان به ${ai.mode.title} ارسال می‌شود. عکس، نام و تاریخچه ارسال نمی‌شوند. ممکن است سرویس اطلاعات را نگه دارد و هزینه دریافت کند.',
+                                        'با تأیید شما، اندازه‌گیری‌ها، پاسخ‌های اختیاری و موارد انتخاب‌شده به ${ai.mode.title} ارسال می‌شوند. ممکن است سرویس اطلاعات را نگه دارد و هزینه دریافت کند.',
                                         style: hint,
                                       ),
                                       gap,
