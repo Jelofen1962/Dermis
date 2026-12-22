@@ -40,7 +40,15 @@ class SkinProfile {
   }
 
   static Map<String, String> forGuide(Map<String, String> data) => {
-    for (final key in [age, gender, tone, concerns, conditions, allergies, pregnancy])
+        for (final key in [
+      age,
+      gender,
+      tone,
+      concerns,
+      conditions,
+      allergies,
+      pregnancy,
+    ])
       if (data[key]?.isNotEmpty == true) key: data[key]!,
   };
 }
