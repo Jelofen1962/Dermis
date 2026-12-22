@@ -7,6 +7,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main(){
+  testWidgets('portrait decode width follows screen density with a safe upper bound',(tester)async{
+    for(final dpr in [2.0,4.0]){
+      late ResizeImage provider;
+      await tester.pumpWidget(MediaQuery(data:MediaQueryData(size:const Size(640,800),devicePixelRatio:dpr),child:Builder(builder:(context){
+        provider=portraitForScreen(context,const AssetImage('art/portrait.png')) as ResizeImage;
+        return const SizedBox.shrink();
+      })));
+      expect(provider.width,dpr==2?1280:2048);
+    }
+  });
   testWidgets('region textures retain alignment and only retint on selection',(tester)async{
     final map=SkinMap.extract(const Size(256,256),[98,100,158,100,128,131,109,157,147,157],Uint8List(gridCells)..fillRange(0,gridCells,1))!;
     Future<List<RawImage>> show(Zone? zone) async {

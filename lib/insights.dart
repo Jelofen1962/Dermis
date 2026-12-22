@@ -45,6 +45,11 @@ List<SkinMetric> skinMetrics(Analysis analysis, Zone? zone) {
   ];
 }
 
+ImageProvider portraitForScreen(BuildContext context,ImageProvider source){
+  final physicalWidth=MediaQuery.sizeOf(context).width*MediaQuery.devicePixelRatioOf(context);
+  return ResizeImage(source,width:physicalWidth.round().clamp(1,2048));
+}
+
 class BloomPhoto extends StatelessWidget {
   final ImageProvider image;
   final DateTime date;
@@ -91,7 +96,7 @@ class BloomPhoto extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Image(
-                    image: image,
+                    image: portraitForScreen(context,image),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => const ColoredBox(
                       color: ink,

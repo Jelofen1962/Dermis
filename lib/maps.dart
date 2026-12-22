@@ -181,7 +181,7 @@ class _MapViewerState extends State<MapViewer> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.memory(widget.photo, fit: BoxFit.fill),
+                Image.memory(widget.photo, fit: BoxFit.fill,cacheWidth:2048),
                 if (!original && image != null) ...[
                   ClipRect(
                     clipper: _Reveal(split),

@@ -149,9 +149,8 @@ class Care extends ChangeNotifier {
     if (entry.photo != null) {
       final image = FileImage(entry.photo!);
       await image.evict();
-      for (final width in [460, 520]) {
-        await ResizeImage.resizeIfNeeded(width, null, image).evict();
-      }
+      // Drop resized variants across rotations, including MemoryImage previews.
+      PaintingBinding.instance.imageCache.clear();
     }
   }
 
