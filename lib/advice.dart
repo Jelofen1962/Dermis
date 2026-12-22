@@ -354,9 +354,13 @@ const instructions = '''
 هر محصول حداقل یک بار در برنامه باشد. برای صبح am و شب pm هر دو، مراحل روزانه به ترتیب ساعت، با شناسه همان محصول و ساعت ۲۴ ساعته انگلیسی بده. هر محصول در هر نوبت فقط یک بار. هر بخش توضیح حداکثر ۴۵۰ نویسه.
 ''';
 
-String prompt(Analysis analysis, Map<int, String> answers,{Map<String,String> profile=const {}}) {
+String prompt(
+  Analysis analysis,
+  Map<int, String> answers, {
+  Map<String, String> profile = const {},
+}) {
   final data = {
-    if(profile.isNotEmpty)'profile':profile,
+    if (profile.isNotEmpty) 'profile': profile,
     'measurements': {
       for (final area in analysis.values.entries)
         area.key: {

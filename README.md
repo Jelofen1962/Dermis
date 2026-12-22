@@ -63,7 +63,9 @@ Dermis helps you compare photos over time and follow a morning and evening routi
 
 History auto-save is on by default. Turn it off under **فضای من** to save scans individually. Photo previews, your profile and saved routines stay on the device. Live face coordinates are excluded from history.
 
-For a suggested plan, choose GapGPT in **فضای من ← تنظیمات هوش مصنوعی**. The default model is `gapgpt/deepseek-v4.1-flash`. Choose Gemma or enter a custom GapGPT chat model ID. Enable **ذخیره‌ی کلید روی این گوشی** to remember the key across restarts. You can test and save together or save without a network request. Generating a plan requires separate confirmation and sends measurements and optional answers to the provider. Your photo, name and archive stay on the phone. Requests may cost money and the provider may retain submitted data. Encrypted key storage is optional.
+For a suggested plan, choose GapGPT in **فضای من ← تنظیمات هوش مصنوعی**. The default model is `gapgpt/deepseek-v4.1-flash`. Choose Gemma or add multiple custom GapGPT model IDs to the saved list. Enable **ذخیره‌ی کلید روی این گوشی** to remember the key across restarts. You can test and save together or save without a network request. Generating a plan requires separate confirmation and sends measurements and optional answers to the provider. Your name and archive stay on the phone. Optional profile details are stored separately in encrypted storage. You can choose to include them in one request, excluding blood type. An independent checkbox sends the original image of the current scan, including any embedded location data, in a gzip-compressed request. Only use this with a compatible vision model. Gzip is lossless transport compression and does not improve image quality. Saved previews are never substituted for the original.
+
+Enable Digikala matches to search in the background for each recommended product. The store receives generic search terms. Results link to live listings and may vary by availability. Check the ingredients before buying. Requests may cost money and the provider may retain submitted data. Encrypted key storage is optional.
 
 <a id="fa"></a>
 <div dir="rtl" lang="fa">
@@ -96,7 +98,7 @@ For a suggested plan, choose GapGPT in **فضای من ← تنظیمات هوش
 
 <p>ذخیره‌ی خودکار تاریخچه به‌صورت پیش‌فرض روشن است. اگر ترجیح می‌دهید هر بار خودتان درباره‌ی ذخیره تصمیم بگیرید، این گزینه را در «فضای من» خاموش کنید. عکس‌ها، پروفایل و برنامه‌های مراقبتی روی گوشی می‌مانند. مختصات نقاط چهره در تاریخچه ذخیره نمی‌شود.</p>
 
-<p>برای دریافت پیشنهاد، در «فضای من» وارد «تنظیمات هوش مصنوعی» شوید و گپ‌جی‌پی‌تی را انتخاب کنید. مدل پیش‌فرض <bdi>gapgpt/deepseek-v4.1-flash</bdi> است. می‌توانید مدل دیگری انتخاب کنید یا شناسه‌ی آن را بنویسید. برای نگهداری کلید پس از بستن برنامه، «ذخیره‌ی کلید روی این گوشی» را روشن کنید. امکان ذخیره با یا بدون آزمایش اتصال وجود دارد. برای ساخت برنامه، تنها پس از تأیید شما اندازه‌گیری‌ها و پاسخ‌های اختیاری ارسال می‌شوند. عکس، نام و تاریخچه ارسال نمی‌شوند. ممکن است سرویس هزینه دریافت کند یا اطلاعات ارسالی را نگه دارد. ذخیره‌ی رمزگذاری‌شده‌ی کلید اختیاری است.</p>
+<p>برای دریافت پیشنهاد، در «فضای من» وارد «تنظیمات هوش مصنوعی» شوید و گپ‌جی‌پی‌تی را انتخاب کنید. مدل پیش‌فرض <bdi>gapgpt/deepseek-v4.1-flash</bdi> است. می‌توانید مدل دیگری انتخاب کنید یا شناسه‌ی آن را بنویسید. برای نگهداری کلید پس از بستن برنامه، «ذخیره‌ی کلید روی این گوشی» را روشن کنید. امکان ذخیره با یا بدون آزمایش اتصال وجود دارد. برای ساخت برنامه، تنها پس از تأیید شما اندازه‌گیری‌ها و پاسخ‌های اختیاری ارسال می‌شوند. نام، تاریخچه و گروه خون ارسال نمی‌شوند. برای هر درخواست می‌توانید جداگانه مشخصات پوستی و اصل عکس فعلی را اضافه کنید. اصل عکس می‌تواند اطلاعات مکان داشته باشد. برای ارسال عکس، مدل تصویری با پشتیبانی از درخواست فشرده لازم است. جست‌وجوی دیجی‌کالا اختیاری است و فقط با واژه‌های عمومی محصول انجام می‌شود. ممکن است سرویس هزینه دریافت کند یا اطلاعات ارسالی را نگه دارد. ذخیره‌ی رمزگذاری‌شده‌ی کلید اختیاری است.</p>
 
 </div>
 

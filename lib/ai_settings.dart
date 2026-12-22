@@ -25,7 +25,7 @@ class AiPreferences extends ChangeNotifier {
   static const _slot = 'dermis.ai.v1';
   AssistantMode _mode = AssistantMode.gap;
   String _model = gapModel;
-  final customModels=<String>{};
+  final customModels = <String>{};
   String get model => _model;
   AssistantMode get mode => _mode;
   final _keys = <AssistantMode, String>{};
@@ -56,10 +56,11 @@ class AiPreferences extends ChangeNotifier {
       }
       final stored = data['gapModel'];
       _model = stored is String && validGapModel(stored) ? stored : gapModel;
-      final ids=data['customModels'];
-      if(ids is List) customModels.addAll(ids.whereType<String>().where(validGapModel));
+      final ids = data['customModels'];
+      if (ids is List)
+        customModels.addAll(ids.whereType<String>().where(validGapModel));
       customModels.add(_model);
-      customModels.removeAll([gapModel,gemmaModel]);
+      customModels.removeAll([gapModel, gemmaModel]);
       _mode = mode ?? AssistantMode.offline;
       _keys
         ..clear()
@@ -91,8 +92,9 @@ class AiPreferences extends ChangeNotifier {
     if (!validGapModel(nextModel) || (key != null && !validApiKey(key))) {
       throw const FormatException();
     }
-    final updated={...(models??customModels),nextModel}..removeAll([gapModel,gemmaModel]);
-    if(!updated.every(validGapModel))throw const FormatException();
+    final updated = {...(models ?? customModels), nextModel}
+      ..removeAll([gapModel, gemmaModel]);
+    if (!updated.every(validGapModel)) throw const FormatException();
     final keys = {..._keys};
     final saved = {..._saved};
     if (mode != AssistantMode.offline) {
@@ -114,11 +116,14 @@ class AiPreferences extends ChangeNotifier {
       key: _slot,
       value: jsonEncode({
         'provider': next.name,
-        'gapModel': nextModel,'customModels':updated.toList(),
+        'gapModel': nextModel,
+        'customModels': updated.toList(),
         for (final p in saved) p.name: keys[p],
       }),
     );
-    customModels..clear()..addAll(updated);
+    customModels
+      ..clear()
+      ..addAll(updated);
     _model = nextModel;
     _mode = next;
     _keys
@@ -163,7 +168,7 @@ class AiSettings extends StatefulWidget {
 class _AiSettingsState extends State<AiSettings> {
   final settings = AiPreferences.shared;
   late final model = TextEditingController(text: settings.model);
-  late final models={...settings.customModels};
+  late final models = {...settings.customModels};
   final input = TextEditingController();
   late AssistantMode choice = settings.mode;
   late bool remember = settings.remembers(choice);
@@ -240,7 +245,13 @@ class _AiSettingsState extends State<AiSettings> {
       }
       checking = false;
       if (!mounted) return;
-      await settings.apply(choice, key: key, remember: remember, model: id,models:choice==AssistantMode.gap?models:null);
+      await settings.apply(
+        choice,
+        key: key,
+        remember: remember,
+        model: id,
+        models: choice == AssistantMode.gap ? models : null,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -321,7 +332,7 @@ class _AiSettingsState extends State<AiSettings> {
                     for (final entry in {
                       gapModel: 'DeepSeek Flash',
                       gemmaModel: 'Gemma',
-                      for(final id in models)id:id,
+                      for (final id in models) id: id,
                     }.entries)
                       ChoiceChip(
                         label: Text(entry.value),
@@ -344,11 +355,37 @@ class _AiSettingsState extends State<AiSettings> {
                   decoration: const InputDecoration(labelText: 'شناسه‌ی مدل'),
                   onChanged: (_) => setState(() => error = null),
                 ),
-                Wrap(children:[
-                  TextButton(onPressed:busy||!validGapModel(model.text.trim())||{gapModel,gemmaModel,...models}.contains(model.text.trim())?null:()=>setState(()=>models.add(model.text.trim())),child:const Text('افزودن به فهرست')),
-                  if(models.contains(model.text.trim()))TextButton(onPressed:busy?null:()=>setState((){models.remove(model.text.trim());model.text=gapModel;}),child:const Text('حذف مدل')),
-                ]),
-                const Text('برای نگهداری فهرست، تنظیمات را ذخیره کنید.',style:hint),
+                Wrap(
+                  children: [
+                    TextButton(
+                      onPressed:
+                          busy ||
+                              !validGapModel(model.text.trim()) ||
+                              {
+                                gapModel,
+                                gemmaModel,
+                                ...models,
+                              }.contains(model.text.trim())
+                          ? null
+                          : () => setState(() => models.add(model.text.trim())),
+                      child: const Text('افزودن به فهرست'),
+                    ),
+                    if (models.contains(model.text.trim()))
+                      TextButton(
+                        onPressed: busy
+                            ? null
+                            : () => setState(() {
+                                models.remove(model.text.trim());
+                                model.text = gapModel;
+                              }),
+                        child: const Text('حذف مدل'),
+                      ),
+                  ],
+                ),
+                const Text(
+                  'برای نگهداری فهرست، تنظیمات را ذخیره کنید.',
+                  style: hint,
+                ),
               ]),
               gap,
             ],

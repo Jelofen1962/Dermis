@@ -12,8 +12,15 @@ Duration motion(BuildContext context, [int ms = 240]) =>
 
 // Rasterize fixed artwork once per size and pixel density.
 class Baked extends StatefulWidget {
-  const Baked(this.painter, {super.key, this.tint, this.maskSide,this.cache,this.cacheKey});
-  final Map<ui.Path,ui.Image>? cache;
+  const Baked(
+    this.painter, {
+    super.key,
+    this.tint,
+    this.maskSide,
+    this.cache,
+    this.cacheKey,
+  });
+  final Map<ui.Path, ui.Image>? cache;
   final ui.Path? cacheKey;
   final Color? tint;
   final int? maskSide;
@@ -32,7 +39,9 @@ class _BakedState extends State<Baked> {
   void didUpdateWidget(Baked oldWidget) {
     super.didUpdateWidget(oldWidget);
     final old = oldWidget.painter;
-    if (oldWidget.cacheKey != widget.cacheKey || oldWidget.cache != widget.cache || oldWidget.maskSide != widget.maskSide ||
+    if (oldWidget.cacheKey != widget.cacheKey ||
+        oldWidget.cache != widget.cache ||
+        oldWidget.maskSide != widget.maskSide ||
         old.runtimeType != widget.painter.runtimeType ||
         widget.painter.shouldRepaint(old))
       size = null;
@@ -52,22 +61,22 @@ class _BakedState extends State<Baked> {
         final next = constraints.biggest;
         if (next.isEmpty) return const SizedBox.shrink();
         if (size != next || ratio != dpr) {
-          final key=widget.cacheKey;
-          var raster=key==null?null:widget.cache?[key]?.clone();
-          if(raster==null){
-          final recorder = ui.PictureRecorder();
-          final width = widget.maskSide ?? (next.width * dpr).ceil();
-          final height = widget.maskSide ?? (next.height * dpr).ceil();
-          final canvas = Canvas(recorder)
-            ..scale(width / next.width, height / next.height);
-          widget.painter.paint(canvas, next);
-          final picture = recorder.endRecording();
-          try {
-            raster = picture.toImageSync(width, height);
-            if(key!=null) widget.cache?[key]=raster.clone();
-          } finally {
-            picture.dispose();
-          }
+          final key = widget.cacheKey;
+          var raster = key == null ? null : widget.cache?[key]?.clone();
+          if (raster == null) {
+            final recorder = ui.PictureRecorder();
+            final width = widget.maskSide ?? (next.width * dpr).ceil();
+            final height = widget.maskSide ?? (next.height * dpr).ceil();
+            final canvas = Canvas(recorder)
+              ..scale(width / next.width, height / next.height);
+            widget.painter.paint(canvas, next);
+            final picture = recorder.endRecording();
+            try {
+              raster = picture.toImageSync(width, height);
+              if (key != null) widget.cache?[key] = raster.clone();
+            } finally {
+              picture.dispose();
+            }
           }
           image?.dispose();
           image = raster;

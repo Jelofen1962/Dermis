@@ -271,10 +271,7 @@ class _WelcomeState extends State<Welcome> {
 
   Future<void> start() async {
     try {
-      await Future.wait([
-        Care.shared.load(),
-        AiPreferences.shared.restore(),
-      ]);
+      await Future.wait([Care.shared.load(), AiPreferences.shared.restore()]);
     } catch (_) {
       if (mounted) setState(() => phase = -2);
       return;
@@ -388,8 +385,11 @@ class _ProfileEditorState extends State<ProfileEditor> {
         care.name = name.trim();
         care.avatar = avatar;
         await care.persist();
-        if(mounted&&widget.first){
-          await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SkinProfilePage()));
+        if (mounted && widget.first) {
+          await Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const SkinProfilePage()),
+          );
         }
         if (mounted) widget.finish();
       }

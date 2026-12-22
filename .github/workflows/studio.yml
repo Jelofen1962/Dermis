@@ -12,6 +12,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check public catalog availability without private data
+        continue-on-error: true
+        run: |
+          curl --max-time 14 -fsSG --data-urlencode 'q=ضد آفتاب' --data-urlencode 'page=1' https://api.digikala.com/v1/search/ | jq -e '.data.products | map(select(.id > 0 and (.title_fa | type == "string"))) | length > 0'
       - run: bash ci/fonts.sh
       - uses: subosito/flutter-action@v2
         with:

@@ -653,8 +653,8 @@ int stepMinute(List<StepItem> steps, StepItem item) => item.minute >= 0
               5;
 
 class ZoneOverlay extends StatelessWidget {
-  const ZoneOverlay(this.map, this.selected, {super.key,this.cache});
-  final Map<ui.Path,ui.Image>? cache;
+  const ZoneOverlay(this.map, this.selected, {super.key, this.cache});
+  final Map<ui.Path, ui.Image>? cache;
   final SkinMap map;
   final Zone? selected;
   @override
@@ -666,7 +666,8 @@ class ZoneOverlay extends StatelessWidget {
           RegionMask(e.value),
           key: ValueKey(e.key),
           maskSide: 512,
-          cache:cache,cacheKey:e.value,
+          cache: cache,
+          cacheKey: e.value,
           tint: e.key.color.withAlpha(
             selected == null
                 ? 145

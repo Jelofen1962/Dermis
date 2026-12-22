@@ -33,9 +33,9 @@ Motion conveys where the user went, what changed and what is still running. Timi
 
 | Interaction | Independent tracks and timing | Final state |
 | --- | --- | --- |
-| Opening credit | Scale the launcher artwork from 88% to full size over 300 ms. Stagger the wordmark, tagline and credit by 65, 140 and 210 ms while settings load. | با مهر، برای شما · `<JelofenTheDev./>` |
-| Welcome | Hold the first-use welcome without replaying the logo. Fade and move down into the feature sequence in 290 ms. Stagger the three feature reveals during the existing reading time. | Sharp welcome, then profile form |
-| Main destination | Begin exit and entry together. Ease out opacity and a short directional horizontal slide over 260–300 ms. Lift content 9 px over 260 ms with a 40 ms secondary offset. | One interactive page at zero offset |
+| Opening credit | Scale the launcher artwork from 88% to full size over 300 ms. Show text immediately and open the saved destination as soon as settings load. | با مهر، برای شما · `<JelofenTheDev./>` |
+| Welcome | Hold the first-use welcome without replaying the logo. Fade and move down into the feature sequence in 290 ms. Keep the three features visible together during the reading time. | Sharp welcome, then profile form |
+| Main destination | Switch the keyed page immediately and restore its scroll position. Animate only the navigation pill. Reuse the five cached region images until the scan ends. | One interactive page at zero offset |
 | Floating pill | Start on tap. Glide the indicator to its RTL target while morphing width over 280 ms. Independently reveal the label and interpolate icon color. | One selected destination with no residual scale |
 | Secondary route | Use a directional slide and fade, reversed on return. Preserve system back behavior. | Stable heading and scroll position |
 | Buttons and tiles | Compress to 0.95 on press and release in 150–180 ms. Apply a single light selection haptic on successful selection. | Full size, clear focus and selection |

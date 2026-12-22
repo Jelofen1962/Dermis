@@ -194,8 +194,14 @@ class _PhotoPageState extends State<PhotoPage> {
   bool saved = false;
   HistoryEntry? latest;
   int metric = 1;
-  final masks = <ui.Path,ui.Image>{};
-  void releaseMasks(){for(final image in masks.values){image.dispose();}masks.clear();}
+  final masks = <ui.Path, ui.Image>{};
+  void releaseMasks() {
+    for (final image in masks.values) {
+      image.dispose();
+    }
+    masks.clear();
+  }
+
   int? startPeriod;
   bool reminders = false;
   int latestRequest = 0;
@@ -349,7 +355,7 @@ class _PhotoPageState extends State<PhotoPage> {
   void recommendations() {
     final page = AdvicePage(
       analysis: captured,
-      livePhoto:captured!=null,
+      livePhoto: captured != null,
       rememberAnswers: saved,
       answers: report == null ? null : answers,
     );
@@ -781,7 +787,7 @@ class _PhotoPageState extends State<PhotoPage> {
                         children: [
                           Offstage(
                             offstage: pattern != null,
-                            child: ZoneOverlay(map, selected, cache:masks),
+                            child: ZoneOverlay(map, selected, cache: masks),
                           ),
                           if (pattern != null)
                             CustomPaint(
@@ -906,7 +912,11 @@ class _PhotoPageState extends State<PhotoPage> {
           title: const Text('تاریخچه'),
           onTap: history,
         ),
-        ListTile(leading:const Icon(CupertinoIcons.heart), title:const Text('درباره‌ی پوست شما'),onTap:()=>showPage(const SkinProfilePage())),
+        ListTile(
+          leading: const Icon(CupertinoIcons.heart),
+          title: const Text('درباره‌ی پوست شما'),
+          onTap: () => showPage(const SkinProfilePage()),
+        ),
         const AiLink(),
         SwitchListTile(
           title: const Text('ذخیره‌ی خودکار تاریخچه'),
@@ -1017,19 +1027,19 @@ class _PhotoPageState extends State<PhotoPage> {
                       Positioned.fill(
                         bottom: 84,
                         child: KeyedSubtree(
-                            key: ValueKey(tab),
-                            child: ResumeScroll(
-                              ['home', 'routine', 'photo'][tab],
-                              switch (tab) {
-                                1 => Routine(
-                                  initial: startPeriod,
-                                  showReminders: reminders,
-                                ),
-                                2 => result(),
-                                _ => home(),
-                              },
-                            ),
+                          key: ValueKey(tab),
+                          child: ResumeScroll(
+                            ['home', 'routine', 'photo'][tab],
+                            switch (tab) {
+                              1 => Routine(
+                                initial: startPeriod,
+                                showReminders: reminders,
+                              ),
+                              2 => result(),
+                              _ => home(),
+                            },
                           ),
+                        ),
                       ),
                       PositionedDirectional(
                         bottom: compact(context) ? 10 : 18,

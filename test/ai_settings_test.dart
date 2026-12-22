@@ -155,7 +155,8 @@ void main() {
     final list = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(token, 150, scrollable: list);
     await tester.enterText(token, 'mock-edit');
-    await tester.drag(find.byType(ListView), const Offset(0, 900));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text(AssistantMode.gemini.title), -150,scrollable:list);
     await tester.pumpAndSettle();
     await tester.tap(find.text(AssistantMode.gemini.title));
     await tester.pumpAndSettle();
