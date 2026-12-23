@@ -173,6 +173,31 @@ jobs:
           archive: false
           if-no-files-found: error
           path: dermis-release.aab
+      # Diagnostic builds for DevTools. A failure here does not block the release.
+      - name: Build profile and debug APKs
+        continue-on-error: true
+        shell: bash
+        run: |
+          rm -f dermis-release.aab
+          (cd android && bash gradlew --stop)
+          flutter clean
+          flutter pub get
+          # Install beside the release app, so its history is kept.
+          echo 'android { buildTypes.configureEach { if (name != "release") applicationIdSuffix = ".dev" } }' >> android/app/build.gradle.kts
+          for mode in profile debug; do
+            flutter build apk --$mode --target-platform android-arm64 --split-per-abi
+            mv "build/app/outputs/flutter-apk/app-arm64-v8a-$mode.apk" "dermis-$mode-arm64.apk"
+          done
+      - uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          archive: false
+          path: dermis-profile-arm64.apk
+      - uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          archive: false
+          path: dermis-debug-arm64.apk
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

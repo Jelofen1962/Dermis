@@ -53,19 +53,8 @@ String searchQuery(String name) => name
     .take(6)
     .join(' ');
 
-// null while unknown, false when the startup check failed.
+// null until the first search, false when that search failed.
 final digikalaOk = ValueNotifier<bool?>(null);
-
-Future<void> probeDigikala() async {
-  // Let the first screens draw before starting a WebView.
-  await Future<void>.delayed(const Duration(seconds: 3));
-  try {
-    await searchProducts('کرم');
-    digikalaOk.value = true;
-  } catch (_) {
-    digikalaOk.value = false;
-  }
-}
 
 List<Listing> parseProducts(String json) {
   final items = <int, Listing>{};
@@ -109,7 +98,12 @@ Future<List<Listing>> _load(String query) async {
     final items = parseProducts(json ?? '[]');
     if (items.isEmpty) throw const FormatException();
     _cache[query] = (DateTime.now(), items);
+    digikalaOk.value = true;
     return items;
+  } catch (_) {
+    // Hide the feature only if it has never worked in this session.
+    digikalaOk.value ??= false;
+    rethrow;
   } finally {
     _last = DateTime.now();
   }
