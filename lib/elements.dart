@@ -156,7 +156,7 @@ class _CanvasPageState extends State<CanvasPage> {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 700),
-        child: widget.child,
+        child: RepaintBoundary(child: widget.child),
       ),
     ),
   );
