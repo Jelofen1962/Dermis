@@ -1,6 +1,7 @@
 """Private research weights. Pin by content, never execute repository code."""
 import hashlib
-from urllib.request import urlopen
+
+from fetch import fetch
 
 NAME = "segformer.onnx"
 SPOTS = "spots.onnx"
@@ -33,8 +34,7 @@ Do not redistribute without resolving these terms.
 
 
 def download(contract):
-    with urlopen(contract["url"], timeout=240) as response:
-        data = response.read()
+    data = fetch(contract["url"], 240)
     if hashlib.sha256(data).hexdigest() != contract["weights_sha256"]:
         raise ValueError("Unexpected weights for " + contract["model"])
     return data

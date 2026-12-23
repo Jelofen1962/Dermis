@@ -2,7 +2,8 @@
 import hashlib
 import json
 from pathlib import Path
-from urllib.request import urlopen
+
+from fetch import fetch
 
 MODELS = {
     "acne": ("f6ac6218b590f518d0a831472c7528b12bd53ae2",
@@ -29,8 +30,7 @@ def digest(data):
 
 
 def read(url):
-    with urlopen(url, timeout=180) as response:
-        return response.read()
+    return fetch(url, 180)
 
 
 def share_weights(path):
