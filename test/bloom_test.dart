@@ -283,6 +283,7 @@ void main() {
     await tester.tap(nav('تقویم'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 90));
+    final routine=tester.state(find.byType(Routine));
     await tester.tap(nav('بررسی عکس'));
     await tester.pumpAndSettle();
     expect(find.byType(Routine), findsNothing);
@@ -290,5 +291,8 @@ void main() {
     await tester.tap(nav('خانه'));
     await tester.pumpAndSettle();
     expect(find.byType(Today), findsOneWidget);
+    await tester.tap(nav('تقویم'));
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(Routine)),same(routine));
   });
 }

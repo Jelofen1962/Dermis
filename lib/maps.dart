@@ -1,6 +1,8 @@
 import 'care.dart' show fa;
 import 'labels.dart';
 import 'dart:typed_data';
+import 'dart:async';
+import 'package:flutter/foundation.dart' show compute;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -92,27 +94,65 @@ class HeatField {
 
   double? get mean => values.length < 20 ? null : sum / values.length;
 
-  ui.Image? raster(HeatLayer layer) {
-    if (mean == null) return null;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final paint = Paint()..isAntiAlias = false;
-    for (final entry in values.entries) {
-      final x = (entry.key % grid).toDouble();
-      final y = (entry.key ~/ grid).toDouble();
-      paint.color = layer.color(entry.value);
-      canvas.drawRect(Rect.fromLTWH(x, y, 1, 1), paint);
+}
+
+// Construct once in the measurement worker. Each subsequent request copies
+// only the indices and one compact channel, never the Reading object graph.
+class HeatSamples {
+  final Uint32List cells;
+  final List<Float64List> channels;
+  HeatSamples._(this.cells,this.channels);
+  factory HeatSamples(Uint8List parts,Map<Zone,Reading> readings){
+    final n=readings.values.fold<int>(0,(n,r)=>n+r.pixels.length);
+    final cells=Uint32List(n);
+    final channels=List.generate(HeatLayer.values.length,(_)=>Float64List(n));
+    var i=0;
+    for(final r in readings.values){
+      for(final p in r.pixels){
+        cells[i]=parts[p.index]*gridCells+p.index;
+        for(final layer in HeatLayer.values){
+          channels[layer.index][i]=layer.value(p)??double.nan;
+        }
+        i++;
+      }
     }
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(grid, grid);
-    picture.dispose();
-    return image;
+    return HeatSamples._(cells,channels);
   }
+  HeatRequest request(HeatLayer layer, Enum region)=>(cells,channels[layer.index],layer,region);
+}
+
+typedef HeatRequest=(Uint32List,Float64List,HeatLayer,Enum);
+typedef HeatResult=({Uint8List rgba,int count,int total,double? mean});
+
+HeatResult colorize(HeatRequest request){
+  final (cells,values,layer,region)=request;
+  final bytes=Uint8List(gridCells*4);
+  var count=0,total=0;
+  double sum=0;
+  for(int i=0;i<cells.length;i++){
+    final code=cells[i]~/gridCells;
+    if(code==0)continue;
+    final area=Area.values[code-1];
+    if(region is Group?!region.includes(area):region!=area)continue;
+    total++;
+    final v=values[i];
+    if(v.isNaN)continue;
+    sum+=v;
+    count++;
+    final offset=(cells[i]%gridCells)*4;
+    final color=layer.color(v).toARGB32();
+    bytes[offset]=color>>16;
+    bytes[offset+1]=color>>8;
+    bytes[offset+2]=color;
+    bytes[offset+3]=255;
+  }
+  return (rgba:bytes,count:count,total:total,mean:count<20?null:sum/count);
 }
 
 class MapViewer extends StatefulWidget {
-  const MapViewer(this.photo, this.map, this.readings, {super.key});
+  const MapViewer(this.photo, this.map, this.readings, {this.samples,super.key});
 
+  final HeatSamples? samples;
   final Uint8List photo;
   final SkinMap map;
   final Map<Zone, Reading> readings;
@@ -129,7 +169,10 @@ class _MapViewerState extends State<MapViewer> {
   double split = 0;
   bool original = false;
   ui.Image? image;
-  late HeatField field;
+  late final samples=widget.samples??HeatSamples(widget.map.parts,widget.readings);
+  double? mean;
+  int count=0,total=0,generation=0;
+  bool loading=false,failed=false;
 
   @override
   void initState() {
@@ -137,10 +180,41 @@ class _MapViewerState extends State<MapViewer> {
     refresh();
   }
 
-  void refresh() {
-    field = HeatField(widget.map, widget.readings, layer, region);
+  void refresh(){
+    generation++;
     image?.dispose();
-    image = field.raster(layer);
+    image=null;
+    mean=null;
+    failed=false;
+    if(!loading) render();
+  }
+
+  // Coalesce rapid taps and ignore stale results after navigation.
+  Future<void> render() async{
+    loading=true;
+    final id=generation;
+    try{
+      final result=await compute(colorize,samples.request(layer,region));
+      if(!mounted||generation!=id)return;
+      ui.Image? next;
+      if(result.mean!=null){
+        final ready=Completer<ui.Image>();
+        ui.decodeImageFromPixels(result.rgba,grid,grid,ui.PixelFormat.rgba8888,ready.complete);
+        next=await ready.future;
+      }
+      if(!mounted||generation!=id){next?.dispose();return;}
+      image=next;
+      count=result.count;
+      total=result.total;
+      mean=result.mean;
+    } catch(_){
+      failed=true;
+    }finally{
+      loading=false;
+      if(mounted){
+        if(generation!=id){failed=false;render();}else{setState((){});}
+      }
+    }
   }
 
   void select(Enum choice) {
@@ -302,17 +376,19 @@ class _MapViewerState extends State<MapViewer> {
                 ),
                 if (original)
                   const Text('عکس اصلی')
-                else if (field.mean == null)
+                else if(loading) const Text('در حال آماده‌سازی نقشه…')
+                else if(failed) TextButton(onPressed:()=>setState(refresh),child:const Text('تلاش دوباره'))
+                else if (mean == null)
                   const Text('ناحیه‌ی واضح‌تری انتخاب کنید.'),
-                if (!original && field.mean != null) ...[
+                if (!original && mean != null) ...[
                   Text(
                     fa(
-                      '${labelFa(layer.label)} • میانگین ${field.mean!.toStringAsFixed(1)} ${layer.unit}',
+                      '${labelFa(layer.label)} • میانگین ${mean!.toStringAsFixed(1)} ${layer.unit}',
                     ),
                   ),
                   Text(
                     fa(
-                      '${field.values.length} از ${field.total} پیکسل بررسی شد',
+                      '${count} از ${total} پیکسل بررسی شد',
                     ),
                   ),
                   const SizedBox(height: 8),

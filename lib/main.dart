@@ -89,6 +89,128 @@ class Dermis extends StatelessWidget {
   );
 }
 
+// Only the small picker result travels through the UI isolate. Decode the
+// native payload here, then transfer ownership of the final result on exit.
+Future<({SkinMap? map, PhotoReport? report, Analysis? analysis, HeatSamples? samples, Uint8List? preview,String? issue})> _readScan(ui.RootIsolateToken token)async {
+  BackgroundIsolateBinaryMessenger.ensureInitialized(token);
+  const channel=MethodChannel('dermis/photo');
+    Future<Map<String, List<double>>> classify() async {
+    try {
+      final raw = await channel.invokeMapMethod<String, dynamic>(
+        'classify',
+      );
+      if (raw == null) return {};
+      return {
+        for (final entry in raw.entries)
+          entry.key: (entry.value as List).cast<double>(),
+      };
+    } on PlatformException {
+      return {};
+    }
+  }
+
+
+  final result=(await channel.invokeMapMethod<String,dynamic>('takeScan'))!;
+        final faces = (result['faces'] as List).cast<double>();
+      final quality = (result['quality'] as List).cast<double>();
+      final issue = retake(faces, quality);
+      final workerTimer = Stopwatch()..start();
+      final map = faces.length == 4 && issue == null
+          ? extractSkin((
+              Size(result['width'].toDouble(), result['height'].toDouble()),
+              (result['points'] as List).cast<double>(),
+              result['mask'] as Uint8List,
+            ))
+          : null;
+
+        final measured = map != null && issue == null
+          ? measureScan((
+              boxes: result['detectorAvailable'] == true
+                  ? result['spots'] as Float32List
+                  : null,
+              expected: map.expected,
+              windowSkin: map.windowSkin!,
+              coreCoverage: map.coreCoverage!,
+              eyeSupport: map.eyeSupport,
+              frontFacing: map.frontal,
+              photo: (
+                rgb: result['rgb'] as Uint8List,
+                zones: map.zones,
+                areas: map.areas,
+                focus: quality[1],
+                light: quality[0],
+              ),
+              detail: (
+                parts: map.parts,
+                gray: result['gray'] as Uint8List,
+                width: result['detailWidth'] as int,
+                height: result['detailHeight'] as int,
+                eyeSpan:
+                    map.eyeSpan *
+                    (result['detailWidth'] as int) /
+                    map.size.width,
+              ),
+            ))
+          : <Zone, Reading>{};
+
+  if(measured.isEmpty || map==null)return (map:null,report:null,analysis:null,samples:null,preview:null,issue:issue);
+  final scores=measured.length>=3 ? await classify():<String,List<double>>{};
+        var message = guidance(faces, quality, measured);
+      if (measured.isNotEmpty) {
+        message +=
+            ' Source ${result["originalWidth"]} × ${result["originalHeight"]}. Decoded ${result["detailWidth"]} × ${result["detailHeight"]}. Scan 1024 × 1024. Parser ${result["parserSide"]} × ${result["parserSide"]}.';
+        if (result['detailWidth'] < 1024 || result['detailHeight'] < 1024) {
+          message +=
+              ' Low resolution limits fine detail. Choose the original file from storage.';
+        }
+        if (map.eyeSupport != true) {
+          message += ' Under-eye results withheld. Keep both eyes visible.';
+        }
+        if (result['detectorAvailable'] != true)
+          message += ' Spot detector unavailable.';
+      }
+      final report=PhotoReport(
+              DateTime.now(),
+              measured,
+              message,
+              scores,
+              scan: {
+                'image': {
+                  'originalWidth': result['originalWidth'],
+                  'originalHeight': result['originalHeight'],
+                  'decodedWidth': result['detailWidth'],
+                  'decodedHeight': result['detailHeight'],
+                  'faceLocator': [result['width'], result['height']],
+                  'parserSide': result['parserSide'],
+                  'orientation':
+                      'Upright image, origin top left, x right, y down. Left means image left.',
+                },
+                'qualityMetrics': {
+                  'laplacianVariance160': quality[1],
+                  'meanGray160': quality[0],
+                  'noseOffsetEyeDistances': map.frame.nose.dx,
+                  'eyeDistancePx':
+                      map.eyeSpan * result['detailWidth'] / map.size.width,
+                  'eyeMaskSupport': map.eyeSupport,
+                  'cheekLightnessGap':
+                      measured[Zone.left] != null &&
+                          measured[Zone.right] != null
+                      ? (measured[Zone.left]!.color.l -
+                                measured[Zone.right]!.color.l)
+                            .abs()
+                      : null,
+                  'repeatabilityICC': null,
+                },
+                'detectorAvailable': result['detectorAvailable'],
+                'processingMs':
+                    (result['nativeMs'] as int) +
+                    workerTimer.elapsedMilliseconds,
+              },
+            );
+
+  return (map:map,report:report,analysis:Analysis.capture(report),samples:HeatSamples(map.parts,measured),preview:result['preview'] as Uint8List,issue:issue);
+}
+
 class PhotoPage extends StatefulWidget {
   final bool loadLatest;
   const PhotoPage({super.key, this.loadLatest = false});
@@ -175,22 +297,7 @@ class _PhotoPageState extends State<PhotoPage> {
     );
   }
 
-  Future<Map<String, List<double>>> classify(Uint8List rgb) async {
-    try {
-      final raw = await channel.invokeMapMethod<String, dynamic>(
-        'classify',
-        rgb,
-      );
-      if (raw == null) return {};
-      return {
-        for (final entry in raw.entries)
-          entry.key: (entry.value as List).cast<double>(),
-      };
-    } on PlatformException {
-      return {};
-    }
-  }
-
+  HeatSamples? samples;
   bool saved = false;
   HistoryEntry? latest;
   int metric = 1;
@@ -202,8 +309,27 @@ class _PhotoPageState extends State<PhotoPage> {
     masks.clear();
   }
 
-  int? startPeriod;
-  bool reminders = false;
+  final pages = <int,Widget>{};
+  Object? homeKey,photoKey;
+
+  Widget tabs(){
+    final h=(latest,preview,report,problem,dayKey(DateTime.now()));
+    final p=(latest,preview,report,saved,original,pattern,selected,metric);
+    if(h!=homeKey){pages.remove(0);homeKey=h;}
+    if(p!=photoKey){pages.remove(2);photoKey=p;}
+    pages.putIfAbsent(tab,()=>switch(tab){
+      0=>ResumeScroll('home',ListenableBuilder(listenable:care,builder:(_,child)=>home())),
+      1=>calendarPage(),
+      _=>ResumeScroll('photo',result()),
+    });
+    return Stack(fit:StackFit.expand,children:[
+      for(int i=0;i<3;i++)
+        Offstage(offstage:i!=tab,child:TickerMode(enabled:i==tab,child:pages[i]??const SizedBox.shrink())),
+    ]);
+  }
+
+  Widget calendarPage({int? period,bool alarm=false})=>ResumeScroll('routine',
+    ListenableBuilder(listenable:care,builder:(_,child)=>Routine(initial:period,showReminders:alarm)));
   int latestRequest = 0;
   Future<void> refreshLatest() async {
     final request = ++latestRequest;
@@ -264,9 +390,10 @@ class _PhotoPageState extends State<PhotoPage> {
       }
       if (call.method == 'progress') {
         final part = call.arguments as int;
+        if(part/100<=fraction)return;
         setState(() {
           fraction = part / 100;
-          stage = part < 30
+          stage = part>=90?'نتیجه‌ی شما به‌زودی آماده می‌شود':part < 30
               ? 'در حال بررسی نور و زاویه‌ی عکس'
               : part < 50
               ? 'در حال شناسایی نواحی پوست'
@@ -285,9 +412,12 @@ class _PhotoPageState extends State<PhotoPage> {
 
   void clear() {
     releaseMasks();
+    pages.remove(2);
+    photoKey=null;
     preview = null;
     report = null;
     captured = null;
+    samples=null;
     readings = {};
     selected = null;
     skin = null;
@@ -417,130 +547,21 @@ class _PhotoPageState extends State<PhotoPage> {
       stage = 'در انتظار انتخاب عکس';
     });
     try {
-      final result = await channel.invokeMapMethod<String, dynamic>(
-        camera ? 'camera' : 'choose',
-      );
-      if (!mounted || cancelled || result == null) return;
+      final picked=await channel.invokeMethod<bool>(camera?'camera':'choose');
+      if(!mounted||cancelled||picked!=true)return;
       clear();
-      final faces = (result['faces'] as List).cast<double>();
-      final quality = (result['quality'] as List).cast<double>();
-      final issue = retake(faces, quality);
-      final workerTimer = Stopwatch()..start();
-      final map = faces.length == 4 && issue == null
-          ? await compute(extractSkin, (
-              Size(result['width'].toDouble(), result['height'].toDouble()),
-              (result['points'] as List).cast<double>(),
-              result['mask'] as Uint8List,
-            ))
-          : null;
-      if (!mounted || cancelled) return;
-      if (map != null && issue == null) {
-        setState(() {
-          fraction = .72;
-          stage = 'در حال بررسی رنگ و بافت پوست';
-        });
-      }
-      final measured = map != null && issue == null
-          ? await compute(measureScan, (
-              boxes: result['detectorAvailable'] == true
-                  ? result['spots'] as Float32List
-                  : null,
-              expected: map.expected,
-              windowSkin: map.windowSkin!,
-              coreCoverage: map.coreCoverage!,
-              eyeSupport: map.eyeSupport,
-              frontFacing: map.frontal,
-              photo: (
-                rgb: result['rgb'] as Uint8List,
-                zones: map.zones,
-                areas: map.areas,
-                focus: quality[1],
-                light: quality[0],
-              ),
-              detail: (
-                parts: map.parts,
-                gray: result['gray'] as Uint8List,
-                width: result['detailWidth'] as int,
-                height: result['detailHeight'] as int,
-                eyeSpan:
-                    map.eyeSpan *
-                    (result['detailWidth'] as int) /
-                    map.size.width,
-              ),
-            ))
-          : <Zone, Reading>{};
-      if (!mounted || cancelled) return;
-      if (measured.length >= 3) {
-        setState(() {
-          fraction = .9;
-          stage = 'نتیجه‌ی شما به‌زودی آماده می‌شود';
-        });
-      }
-      final scores = measured.length >= 3
-          ? await classify(result['rgb'] as Uint8List)
-          : <String, List<double>>{};
-      if (!mounted || cancelled) return;
-      if (measured.isEmpty) {
-        problem = photoHelp(issue);
+      setState((){fraction=.72;stage='در حال بررسی رنگ و بافت پوست';});
+      final scan=await compute(_readScan,ui.RootIsolateToken.instance!);
+      if(!mounted||cancelled)return;
+      if(scan.report==null){
+        problem=photoHelp(scan.issue);
         return;
       }
-      readings = measured;
-      skin = map;
-      preview = result['preview'] as Uint8List;
-      var message = guidance(faces, quality, measured);
-      if (measured.isNotEmpty) {
-        message +=
-            ' Source ${result["originalWidth"]} × ${result["originalHeight"]}. Decoded ${result["detailWidth"]} × ${result["detailHeight"]}. Scan 1024 × 1024. Parser ${result["parserSide"]} × ${result["parserSide"]}.';
-        if (result['detailWidth'] < 1024 || result['detailHeight'] < 1024) {
-          message +=
-              ' Low resolution limits fine detail. Choose the original file from storage.';
-        }
-        if (map?.eyeSupport != true) {
-          message += ' Under-eye results withheld. Keep both eyes visible.';
-        }
-        if (result['detectorAvailable'] != true)
-          message += ' Spot detector unavailable.';
-      }
-      report = measured.isEmpty
-          ? null
-          : PhotoReport(
-              DateTime.now(),
-              measured,
-              message,
-              scores,
-              scan: {
-                'image': {
-                  'originalWidth': result['originalWidth'],
-                  'originalHeight': result['originalHeight'],
-                  'decodedWidth': result['detailWidth'],
-                  'decodedHeight': result['detailHeight'],
-                  'faceLocator': [result['width'], result['height']],
-                  'parserSide': result['parserSide'],
-                  'orientation':
-                      'Upright image, origin top left, x right, y down. Left means image left.',
-                },
-                'qualityMetrics': {
-                  'laplacianVariance160': quality[1],
-                  'meanGray160': quality[0],
-                  'noseOffsetEyeDistances': map!.frame.nose.dx,
-                  'eyeDistancePx':
-                      map.eyeSpan * result['detailWidth'] / map.size.width,
-                  'eyeMaskSupport': map.eyeSupport,
-                  'cheekLightnessGap':
-                      measured[Zone.left] != null &&
-                          measured[Zone.right] != null
-                      ? (measured[Zone.left]!.color.l -
-                                measured[Zone.right]!.color.l)
-                            .abs()
-                      : null,
-                  'repeatabilityICC': null,
-                },
-                'detectorAvailable': result['detectorAvailable'],
-                'processingMs':
-                    (result['nativeMs'] as int) +
-                    workerTimer.elapsedMilliseconds,
-              },
-            );
+      report=scan.report;
+      readings=report!.readings;
+      samples=scan.samples;
+      skin=scan.map;
+      preview=scan.preview;
       if (await channel.invokeMethod<bool>('powerSaver') == true) {
         cancel(true);
         return;
@@ -551,7 +572,7 @@ class _PhotoPageState extends State<PhotoPage> {
         stage = 'آماده شد';
         fraction = 1;
       });
-      captured = Analysis.capture(report!);
+      captured = scan.analysis;
       care.resume.offsets.remove('photo');
       tab = 2;
       care.resume.tab = tab;
@@ -617,8 +638,10 @@ class _PhotoPageState extends State<PhotoPage> {
         care.resume.offsets.remove('routine');
       }
       care.resume.checkpoint();
-      startPeriod = period;
-      reminders = alarm;
+      if(target==1 && (alarm || period!=null)){
+        // Explicit shortcuts reset the day or open the reminder sheet.
+        pages[1]=KeyedSubtree(key:UniqueKey(),child:calendarPage(period:period,alarm:alarm));
+      }
       problem = null;
     });
   }
@@ -719,6 +742,7 @@ class _PhotoPageState extends State<PhotoPage> {
             borderRadius: BorderRadius.circular(34),
             child: Image.asset(
               'art/portrait.png',
+              cacheWidth: 960,
               fit: BoxFit.cover,
               height: MediaQuery.sizeOf(context).height * .38,
             ),
@@ -835,7 +859,7 @@ class _PhotoPageState extends State<PhotoPage> {
                   ListTile(
                     leading: const Icon(CupertinoIcons.square_stack_3d_up),
                     title: const Text('نقشه‌ها و مقایسه با عکس'),
-                    onTap: () => showPage(MapViewer(preview!, skin!, readings)),
+                    onTap: () => showPage(MapViewer(preview!, skin!, readings,samples:samples)),
                   ),
                   ListTile(
                     leading: const Icon(CupertinoIcons.doc_text),
@@ -1010,9 +1034,7 @@ class _PhotoPageState extends State<PhotoPage> {
     ),
   );
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: care,
-    builder: (_, child) {
+  Widget build(BuildContext context) {
       return PopScope(
         canPop: !busy && tab == 0,
         onPopInvokedWithResult: (didPop, _) {
@@ -1026,20 +1048,7 @@ class _PhotoPageState extends State<PhotoPage> {
                     children: [
                       Positioned.fill(
                         bottom: 84,
-                        child: KeyedSubtree(
-                          key: ValueKey(tab),
-                          child: ResumeScroll(
-                            ['home', 'routine', 'photo'][tab],
-                            switch (tab) {
-                              1 => Routine(
-                                initial: startPeriod,
-                                showReminders: reminders,
-                              ),
-                              2 => result(),
-                              _ => home(),
-                            },
-                          ),
-                        ),
+                        child: tabs(),
                       ),
                       PositionedDirectional(
                         bottom: compact(context) ? 10 : 18,
@@ -1052,8 +1061,7 @@ class _PhotoPageState extends State<PhotoPage> {
           ),
         ),
       );
-    },
-  );
+  }
 }
 
 const rights =

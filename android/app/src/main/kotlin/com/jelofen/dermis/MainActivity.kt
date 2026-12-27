@@ -61,6 +61,9 @@ class MainActivity : FlutterActivity() {
         runOnUiThread { if (running) channel.invokeMethod("progress", percent) }
     }
 
+    // Hand the large arrays to the measurement isolate exactly once.
+    private val scanData = java.util.concurrent.atomic.AtomicReference<Map<String, Any>?>(null)
+    private var classifierInput: ByteArray? = null
     private var scanSource: Uri? = null
 
     private fun forget() {
@@ -71,6 +74,8 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun finishScan(discard: Boolean) {
+        scanData.set(null)
+        classifierInput = null
         if (running) {
             running = false
             unregisterReceiver(powerChange)
@@ -82,6 +87,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         cancelled = true
+        closing = true
+        releaseModels()
         digikala.close()
         finishScan(true)
         super.onDestroy()
@@ -239,13 +246,24 @@ class MainActivity : FlutterActivity() {
                         forget()
                         result.success(null)
                     }
+                    call.method == "takeScan" -> {
+                        val data = scanData.getAndSet(null)
+                        if (data == null || !running || cancelled) {
+                            result.error("cancelled", null, null)
+                        } else {
+                            classifierInput = data["rgb"] as ByteArray
+                            // MethodChannel.Result is thread safe. Encode off the platform thread.
+                            thread { result.success(data) }
+                        }
+                    }
                     call.method == "classify" -> {
-                        val rgb = call.arguments as? ByteArray
+                        val rgb = classifierInput
+                        classifierInput = null
                         if (rgb == null || rgb.size != GRID * GRID * 3) {
                             result.error("input", null, null)
                         } else {
                             pending = result
-                            background(result) { classify(rgb) }
+                            background(result) { progress(90); classify(rgb) }
                         }
                     }
                     call.method == "choose" -> {
@@ -310,7 +328,12 @@ class MainActivity : FlutterActivity() {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     startForegroundService(Intent(this, ScanService::class.java))
                     scanSource = uri
-                    background(reply) { analyze(uri) }
+                    background(reply) {
+                        val data = analyze(uri)
+                        scanData.set(data)
+                        if (cancelled) scanData.set(null)
+                        true
+                    }
                 } catch (e: Exception) {
                     finishScan(true)
                     pending = null
@@ -382,22 +405,62 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun <T> withModel(name: String, work: (OrtSession) -> T): T {
-        val file = File.createTempFile("dermis", ".onnx", cacheDir)
+    // Android clears codeCacheDir on app upgrades. Publish only complete
+    // extractions, and fall back to a temporary file on space-limited devices.
+    private fun modelFile(name: String): File {
+        val file = File(codeCacheDir, "dermis-$name.onnx")
+        if (file.isFile && file.length() > 0) return file
+        val tmp = File.createTempFile("dermis", ".onnx", codeCacheDir)
         try {
             assets.open("flutter_assets/assets/$name.onnx").use { stream ->
-                file.outputStream().use { stream.copyTo(it) }
+                tmp.outputStream().use { stream.copyTo(it) }
             }
-            OrtSession.SessionOptions().use { options ->
+            if (codeCacheDir.usableSpace > 768L * 1024 * 1024 && tmp.renameTo(file)) return file
+            return tmp
+        } catch (e: Exception) {
+            tmp.delete()
+            throw e
+        }
+    }
+
+    private val warmSessions = mutableMapOf<String, OrtSession>()
+    @Volatile private var closing = false
+
+    private fun releaseModels() {
+        thread {
+            synchronized(warmSessions) {
+                warmSessions.values.forEach { it.close() }
+                warmSessions.clear()
+            }
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) releaseModels()
+    }
+
+    private fun <T> withModel(name: String, work: (OrtSession) -> T): T = synchronized(warmSessions) {
+        check(!closing && !cancelled)
+        val cached = warmSessions[name]
+        if (cached != null) return@synchronized work(cached)
+        val file = modelFile(name)
+        try {
+            val session = OrtSession.SessionOptions().use { options ->
                 options.setIntraOpNumThreads(2)
                 if (name == "segformer") {
                     options.setCPUArenaAllocator(false)
                     options.setMemoryPatternOptimization(false)
                 }
-                return OrtEnvironment.getEnvironment().createSession(file.path, options).use(work)
+                OrtEnvironment.getEnvironment().createSession(file.path, options)
             }
+            if (name != "segformer" && file.length() <= 32L * 1024 * 1024 &&
+                android.os.Process.is64Bit() && !getSystemService(ActivityManager::class.java).isLowRamDevice) {
+                warmSessions[name] = session
+                work(session)
+            } else session.use(work)
         } finally {
-            file.delete()
+            if (file.name != "dermis-$name.onnx") file.delete()
         }
     }
 
