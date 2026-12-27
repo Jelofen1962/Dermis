@@ -67,20 +67,25 @@ void main() {
     expect(HeatField(skin, {}, HeatLayer.tone, Group.all).mean, isNull);
   });
 
-  test('worker RGBA and statistics match reference regions',(){
-    final samples=HeatSamples(skin.parts,readings);
-    for(final layer in HeatLayer.values){
-      for(final area in <Enum>[Group.all,Group.t,Area.upper]){
-        final field=HeatField(skin,readings,layer,area);
-        final data=colorize(samples.request(layer,area));
-        expect(data.total,field.total);
-        expect(data.count,field.values.length);
-        expect(data.mean,field.mean);
-        expect(data.rgba[hole*4+3],0);
-        if(field.values.isNotEmpty){
-          final first=field.values.entries.first;
-          final color=layer.color(first.value).toARGB32();
-          expect(data.rgba.sublist(first.key*4,first.key*4+4),[(color>>16)&255,(color>>8)&255,color&255,255]);
+  test('worker RGBA and statistics match reference regions', () {
+    final samples = HeatSamples(skin.parts, readings);
+    for (final layer in HeatLayer.values) {
+      for (final area in <Enum>[Group.all, Group.t, Area.upper]) {
+        final field = HeatField(skin, readings, layer, area);
+        final data = colorize(samples.request(layer, area));
+        expect(data.total, field.total);
+        expect(data.count, field.values.length);
+        expect(data.mean, field.mean);
+        expect(data.rgba[hole * 4 + 3], 0);
+        if (field.values.isNotEmpty) {
+          final first = field.values.entries.first;
+          final color = layer.color(first.value).toARGB32();
+          expect(data.rgba.sublist(first.key * 4, first.key * 4 + 4), [
+            (color >> 16) & 255,
+            (color >> 8) & 255,
+            color & 255,
+            255,
+          ]);
         }
       }
     }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show MethodChannel;
@@ -159,12 +160,20 @@ class HistoryStore {
   HistoryStore(this.root);
 
   final Directory root;
+  static HistoryStore? _shared;
+  Future<List<HistoryEntry>>? _snapshot;
+
+  void _invalidate(){
+    _snapshot=null;
+    if(_shared?.root.path==root.path)_shared?._snapshot=null;
+  }
 
   static Future<HistoryStore> open() async {
     const channel = MethodChannel('dermis/photo');
     final path = await channel.invokeMethod<String>('historyPath');
     if (path == null || path.isEmpty) throw const FileSystemException();
-    return HistoryStore(Directory(path));
+    if(_shared?.root.path!=path)_shared=HistoryStore(Directory(path));
+    return _shared!;
   }
 
   Future<bool> contains(DateTime time) =>
@@ -186,6 +195,7 @@ class HistoryStore {
         await image.writeAsBytes(preview, flush: true);
       }
       await draft.rename(target);
+      _invalidate();
     } catch (_) {
       await draft.delete(recursive: true);
       rethrow;
@@ -245,11 +255,30 @@ class HistoryStore {
         : null;
   }
 
+  // Both the history and guide views use the same immutable metadata snapshot.
+  // Never send the store itself (which may hold pending Futures) to an isolate.
   Future<List<HistoryEntry>> load() async {
-    final entries = <HistoryEntry>[], damaged = <HistoryEntry>[];
-    for (final folder in await _folders()) {
-      final item = await _read(folder);
-      (item.analysis == null ? damaged : entries).add(item);
+    if(!identical(this,_shared))return _readAll();
+    final pending=_snapshot??=_loadFromPath(root.path);
+    try{
+      return List.of(await pending);
+    }catch(_){
+      if(identical(pending,_snapshot))_snapshot=null;
+      rethrow;
+    }
+  }
+
+  static Future<List<HistoryEntry>> _loadFromPath(String path)=>
+    Isolate.run(()=>HistoryStore(Directory(path))._readAll());
+
+  Future<List<HistoryEntry>> _readAll() async{
+    final entries=<HistoryEntry>[],damaged=<HistoryEntry>[];
+    final folders=await _folders();
+    for(var i=0;i<folders.length;i+=6){
+      final batch=await Future.wait(folders.skip(i).take(6).map(_read));
+      for(final item in batch){
+        (item.analysis==null?damaged:entries).add(item);
+      }
     }
     return entries..addAll(damaged);
   }
@@ -259,9 +288,11 @@ class HistoryStore {
     final draft = File('$target.tmp');
     await draft.writeAsString(name.trim(), flush: true);
     await draft.rename(target);
+    _invalidate();
   }
 
   Future<void> remove(HistoryEntry entry) async {
     await entry.folder.delete(recursive: true);
+    _invalidate();
   }
 }

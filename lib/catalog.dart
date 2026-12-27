@@ -74,12 +74,18 @@ List<Listing> parseProducts(String json) {
 }
 
 final _cache = <String, (DateTime, List<Listing>)>{};
+final _inFlight=<String,Future<List<Listing>>>{};
 Future<void> _queue = Future.value();
 DateTime _last = DateTime(0);
 
 // One page load at a time, spaced out, and remembered for six hours.
 Future<List<Listing>> searchProducts(String query) {
-  final job = _queue.then((_) => _load(query));
+  final cached=_cache[query];
+  if(cached!=null && DateTime.now().difference(cached.$1).inHours<6)return Future.value(cached.$2);
+  final existing=_inFlight[query];
+  if(existing!=null)return existing;
+  final job = _queue.then((_) => _load(query)).whenComplete((){_inFlight.remove(query);});
+  _inFlight[query]=job;
   _queue = job.then<void>((_) {}, onError: (_) {});
   return job;
 }
@@ -92,11 +98,16 @@ Future<List<Listing>> _load(String query) async {
   final wait = const Duration(seconds: 4) - DateTime.now().difference(_last);
   if (wait > Duration.zero) await Future<void>.delayed(wait);
   try {
+    // Allow the expansion and route animations to finish before initializing
+    // Android's WebView on the platform thread.
+    await WidgetsBinding.instance.endOfFrame;
     final json = await bridge
         .invokeMethod<String>('digikalaProducts', query)
         .timeout(const Duration(seconds: 35));
     final items = parseProducts(json ?? '[]');
     if (items.isEmpty) throw const FormatException();
+    _cache.remove(query);
+    if(_cache.length>=40)_cache.remove(_cache.keys.first);
     _cache[query] = (DateTime.now(), items);
     digikalaOk.value = true;
     return items;

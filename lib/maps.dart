@@ -93,7 +93,6 @@ class HeatField {
   double sum = 0;
 
   double? get mean => values.length < 20 ? null : sum / values.length;
-
 }
 
 // Construct once in the measurement worker. Each subsequent request copies
@@ -101,56 +100,71 @@ class HeatField {
 class HeatSamples {
   final Uint32List cells;
   final List<Float64List> channels;
-  HeatSamples._(this.cells,this.channels);
-  factory HeatSamples(Uint8List parts,Map<Zone,Reading> readings){
-    final n=readings.values.fold<int>(0,(n,r)=>n+r.pixels.length);
-    final cells=Uint32List(n);
-    final channels=List.generate(HeatLayer.values.length,(_)=>Float64List(n));
-    var i=0;
-    for(final r in readings.values){
-      for(final p in r.pixels){
-        cells[i]=parts[p.index]*gridCells+p.index;
-        for(final layer in HeatLayer.values){
-          channels[layer.index][i]=layer.value(p)??double.nan;
+  HeatSamples._(this.cells, this.channels);
+  factory HeatSamples(Uint8List parts, Map<Zone, Reading> readings) {
+    final n = readings.values.fold<int>(0, (n, r) => n + r.pixels.length);
+    final cells = Uint32List(n);
+    final channels = List.generate(
+      HeatLayer.values.length,
+      (_) => Float64List(n),
+    );
+    var i = 0;
+    for (final r in readings.values) {
+      for (final p in r.pixels) {
+        cells[i] = parts[p.index] * gridCells + p.index;
+        for (final layer in HeatLayer.values) {
+          channels[layer.index][i] = layer.value(p) ?? double.nan;
         }
         i++;
       }
     }
-    return HeatSamples._(cells,channels);
+    return HeatSamples._(cells, channels);
   }
-  HeatRequest request(HeatLayer layer, Enum region)=>(cells,channels[layer.index],layer,region);
+  HeatRequest request(HeatLayer layer, Enum region) =>
+      (cells, channels[layer.index], layer, region);
 }
 
-typedef HeatRequest=(Uint32List,Float64List,HeatLayer,Enum);
-typedef HeatResult=({Uint8List rgba,int count,int total,double? mean});
+typedef HeatRequest = (Uint32List, Float64List, HeatLayer, Enum);
+typedef HeatResult = ({Uint8List rgba, int count, int total, double? mean});
 
-HeatResult colorize(HeatRequest request){
-  final (cells,values,layer,region)=request;
-  final bytes=Uint8List(gridCells*4);
-  var count=0,total=0;
-  double sum=0;
-  for(int i=0;i<cells.length;i++){
-    final code=cells[i]~/gridCells;
-    if(code==0)continue;
-    final area=Area.values[code-1];
-    if(region is Group?!region.includes(area):region!=area)continue;
+HeatResult colorize(HeatRequest request) {
+  final (cells, values, layer, region) = request;
+  final bytes = Uint8List(gridCells * 4);
+  var count = 0, total = 0;
+  double sum = 0;
+  for (int i = 0; i < cells.length; i++) {
+    final code = cells[i] ~/ gridCells;
+    if (code == 0) continue;
+    final area = Area.values[code - 1];
+    if (region is Group ? !region.includes(area) : region != area) continue;
     total++;
-    final v=values[i];
-    if(v.isNaN)continue;
-    sum+=v;
+    final v = values[i];
+    if (v.isNaN) continue;
+    sum += v;
     count++;
-    final offset=(cells[i]%gridCells)*4;
-    final color=layer.color(v).toARGB32();
-    bytes[offset]=color>>16;
-    bytes[offset+1]=color>>8;
-    bytes[offset+2]=color;
-    bytes[offset+3]=255;
+    final offset = (cells[i] % gridCells) * 4;
+    final color = layer.color(v).toARGB32();
+    bytes[offset] = color >> 16;
+    bytes[offset + 1] = color >> 8;
+    bytes[offset + 2] = color;
+    bytes[offset + 3] = 255;
   }
-  return (rgba:bytes,count:count,total:total,mean:count<20?null:sum/count);
+  return (
+    rgba: bytes,
+    count: count,
+    total: total,
+    mean: count < 20 ? null : sum / count,
+  );
 }
 
 class MapViewer extends StatefulWidget {
-  const MapViewer(this.photo, this.map, this.readings, {this.samples,super.key});
+  const MapViewer(
+    this.photo,
+    this.map,
+    this.readings, {
+    this.samples,
+    super.key,
+  });
 
   final HeatSamples? samples;
   final Uint8List photo;
@@ -169,10 +183,11 @@ class _MapViewerState extends State<MapViewer> {
   double split = 0;
   bool original = false;
   ui.Image? image;
-  late final samples=widget.samples??HeatSamples(widget.map.parts,widget.readings);
+  late final samples =
+      widget.samples ?? HeatSamples(widget.map.parts, widget.readings);
   double? mean;
-  int count=0,total=0,generation=0;
-  bool loading=false,failed=false;
+  int count = 0, total = 0, generation = 0;
+  bool loading = false, failed = false;
 
   @override
   void initState() {
@@ -180,39 +195,53 @@ class _MapViewerState extends State<MapViewer> {
     refresh();
   }
 
-  void refresh(){
+  void refresh() {
     generation++;
     image?.dispose();
-    image=null;
-    mean=null;
-    failed=false;
-    if(!loading) render();
+    image = null;
+    mean = null;
+    failed = false;
+    if (!loading) render();
   }
 
   // Coalesce rapid taps and ignore stale results after navigation.
-  Future<void> render() async{
-    loading=true;
-    final id=generation;
-    try{
-      final result=await compute(colorize,samples.request(layer,region));
-      if(!mounted||generation!=id)return;
+  Future<void> render() async {
+    loading = true;
+    final id = generation;
+    try {
+      final result = await compute(colorize, samples.request(layer, region));
+      if (!mounted || generation != id) return;
       ui.Image? next;
-      if(result.mean!=null){
-        final ready=Completer<ui.Image>();
-        ui.decodeImageFromPixels(result.rgba,grid,grid,ui.PixelFormat.rgba8888,ready.complete);
-        next=await ready.future;
+      if (result.mean != null) {
+        final ready = Completer<ui.Image>();
+        ui.decodeImageFromPixels(
+          result.rgba,
+          grid,
+          grid,
+          ui.PixelFormat.rgba8888,
+          ready.complete,
+        );
+        next = await ready.future;
       }
-      if(!mounted||generation!=id){next?.dispose();return;}
-      image=next;
-      count=result.count;
-      total=result.total;
-      mean=result.mean;
-    } catch(_){
-      failed=true;
-    }finally{
-      loading=false;
-      if(mounted){
-        if(generation!=id){failed=false;render();}else{setState((){});}
+      if (!mounted || generation != id) {
+        next?.dispose();
+        return;
+      }
+      image = next;
+      count = result.count;
+      total = result.total;
+      mean = result.mean;
+    } catch (_) {
+      failed = true;
+    } finally {
+      loading = false;
+      if (mounted) {
+        if (generation != id) {
+          failed = false;
+          render();
+        } else {
+          setState(() {});
+        }
       }
     }
   }
@@ -376,8 +405,13 @@ class _MapViewerState extends State<MapViewer> {
                 ),
                 if (original)
                   const Text('عکس اصلی')
-                else if(loading) const Text('در حال آماده‌سازی نقشه…')
-                else if(failed) TextButton(onPressed:()=>setState(refresh),child:const Text('تلاش دوباره'))
+                else if (loading)
+                  const Text('در حال آماده‌سازی نقشه…')
+                else if (failed)
+                  TextButton(
+                    onPressed: () => setState(refresh),
+                    child: const Text('تلاش دوباره'),
+                  )
                 else if (mean == null)
                   const Text('ناحیه‌ی واضح‌تری انتخاب کنید.'),
                 if (!original && mean != null) ...[
@@ -386,11 +420,7 @@ class _MapViewerState extends State<MapViewer> {
                       '${labelFa(layer.label)} • میانگین ${mean!.toStringAsFixed(1)} ${layer.unit}',
                     ),
                   ),
-                  Text(
-                    fa(
-                      '${count} از ${total} پیکسل بررسی شد',
-                    ),
-                  ),
+                  Text(fa('${count} از ${total} پیکسل بررسی شد')),
                   const SizedBox(height: 8),
                   const DecoratedBox(
                     decoration: BoxDecoration(

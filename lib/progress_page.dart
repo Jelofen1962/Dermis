@@ -268,7 +268,13 @@ class _AnalysisPageState extends State<AnalysisPage> {
     }
     return Image.file(
       file,
-      cacheWidth:(MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context)*2/widget.entries.length).round().clamp(480,2048),
+      cacheWidth:
+          (MediaQuery.sizeOf(context).width *
+                  MediaQuery.devicePixelRatioOf(context) *
+                  2 /
+                  widget.entries.length)
+              .round()
+              .clamp(480, 2048),
       semanticLabel: label,
       fit: BoxFit.contain,
       errorBuilder: (_, _, _) => const Center(child: Text('عکس در دسترس نیست')),

@@ -41,7 +41,13 @@ A push to main that changes application or build files starts [Model export](.gi
 
 [ci/fonts.sh](ci/fonts.sh) extracts SF Arabic VF and Sepahbod from the supplied archives on GitHub Actions. Package verification compares both font files byte for byte. The Android app loads its fonts offline. The original HTML design reference keeps its original type.
 
-Static grain and product art are rasterized per size and pixel density. The photo view caches five 512 × 512 masks and changes their tint on selection. The display decode follows screen density up to 2048 pixels wide. The map view uses a 2048-pixel decode. These limits apply only to display. For frame timing, compare UI and raster times on the same physical phone in profile mode during startup, tab changes, scrolling and region selection. Widget checks verify texture reuse and decode targets but cannot measure device FPS.
+Tabs mount on first visit. Hidden tabs pause animations and defer care updates. The history and guide screens share a metadata snapshot loaded on a worker and invalidated by saves, renames and deletions. Product searches share in-flight requests and up to forty recent results.
+
+Android retains the RGB buffer until classification or cancellation. A Dart worker receives the native arrays, extracts regions, measures the photo and packs heatmap channels. Layer changes convert a single channel into RGBA on a worker. Rapid changes discard stale results. Comparison previews use a bounded display decode. The underlying scan and saved JPEG retain their original resolution.
+
+Android reuses complete model files in its private code cache when space allows. On 64-bit devices outside Android's low-RAM class, non-segmentation sessions up to 32 MiB per model can be reused until memory pressure or activity destruction. The large segmentation session closes after each use.
+
+Product art is rasterized per size and pixel density. The photo view caches five 512 × 512 masks and changes their tint on selection. The display decode follows screen density up to 2048 pixels wide. The map view uses a 2048-pixel decode. These limits apply only to display. For frame timing, compare UI and raster times on the same physical phone in profile mode during startup, tab changes, scrolling and region selection. Widget checks verify texture reuse and decode targets but cannot measure device FPS.
 
 ### Network and privacy
 
