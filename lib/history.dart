@@ -163,16 +163,16 @@ class HistoryStore {
   static HistoryStore? _shared;
   Future<List<HistoryEntry>>? _snapshot;
 
-  void _invalidate(){
-    _snapshot=null;
-    if(_shared?.root.path==root.path)_shared?._snapshot=null;
+  void _invalidate() {
+    _snapshot = null;
+    if (_shared?.root.path == root.path) _shared?._snapshot = null;
   }
 
   static Future<HistoryStore> open() async {
     const channel = MethodChannel('dermis/photo');
     final path = await channel.invokeMethod<String>('historyPath');
     if (path == null || path.isEmpty) throw const FileSystemException();
-    if(_shared?.root.path!=path)_shared=HistoryStore(Directory(path));
+    if (_shared?.root.path != path) _shared = HistoryStore(Directory(path));
     return _shared!;
   }
 
@@ -258,26 +258,26 @@ class HistoryStore {
   // Both the history and guide views use the same immutable metadata snapshot.
   // Never send the store itself (which may hold pending Futures) to an isolate.
   Future<List<HistoryEntry>> load() async {
-    if(!identical(this,_shared))return _readAll();
-    final pending=_snapshot??=_loadFromPath(root.path);
-    try{
+    if (!identical(this, _shared)) return _readAll();
+    final pending = _snapshot ??= _loadFromPath(root.path);
+    try {
       return List.of(await pending);
-    }catch(_){
-      if(identical(pending,_snapshot))_snapshot=null;
+    } catch (_) {
+      if (identical(pending, _snapshot)) _snapshot = null;
       rethrow;
     }
   }
 
-  static Future<List<HistoryEntry>> _loadFromPath(String path)=>
-    Isolate.run(()=>HistoryStore(Directory(path))._readAll());
+  static Future<List<HistoryEntry>> _loadFromPath(String path) =>
+      Isolate.run(() => HistoryStore(Directory(path))._readAll());
 
-  Future<List<HistoryEntry>> _readAll() async{
-    final entries=<HistoryEntry>[],damaged=<HistoryEntry>[];
-    final folders=await _folders();
-    for(var i=0;i<folders.length;i+=6){
-      final batch=await Future.wait(folders.skip(i).take(6).map(_read));
-      for(final item in batch){
-        (item.analysis==null?damaged:entries).add(item);
+  Future<List<HistoryEntry>> _readAll() async {
+    final entries = <HistoryEntry>[], damaged = <HistoryEntry>[];
+    final folders = await _folders();
+    for (var i = 0; i < folders.length; i += 6) {
+      final batch = await Future.wait(folders.skip(i).take(6).map(_read));
+      for (final item in batch) {
+        (item.analysis == null ? damaged : entries).add(item);
       }
     }
     return entries..addAll(damaged);

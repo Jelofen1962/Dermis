@@ -41,27 +41,31 @@ class _Store extends HistoryStore {
 }
 
 void main() {
-  test('shared worker snapshot invalidates on save, rename and removal',()async{
-    TestWidgetsFlutterBinding.ensureInitialized();
-    final root=await Directory.systemTemp.createTemp('index-');
-    const channel=MethodChannel('dermis/photo');
-    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel,(call)async=>root.path);
-    addTearDown(()async{
-      messenger.setMockMethodCallHandler(channel,null);
-      await root.delete(recursive:true);
-    });
-    final store=await HistoryStore.open();
-    expect(await store.load(),isEmpty);
-    await store.save(Analysis.capture(demo(portrait())),'first',null);
-    final second=await HistoryStore.open();
-    final item=(await second.load()).single;
-    expect(item.name,'first');
-    await store.rename(item,'updated');
-    expect((await second.load()).single.name,'updated');
-    await second.remove(item);
-    expect(await store.load(),isEmpty);
-  });
+  test(
+    'shared worker snapshot invalidates on save, rename and removal',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final root = await Directory.systemTemp.createTemp('index-');
+      const channel = MethodChannel('dermis/photo');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async => root.path);
+      addTearDown(() async {
+        messenger.setMockMethodCallHandler(channel, null);
+        await root.delete(recursive: true);
+      });
+      final store = await HistoryStore.open();
+      expect(await store.load(), isEmpty);
+      await store.save(Analysis.capture(demo(portrait())), 'first', null);
+      final second = await HistoryStore.open();
+      final item = (await second.load()).single;
+      expect(item.name, 'first');
+      await store.rename(item, 'updated');
+      expect((await second.load()).single.name, 'updated');
+      await second.remove(item);
+      expect(await store.load(), isEmpty);
+    },
+  );
   test('saves compact metrics, preserving partial and unavailable results', () {
     final report = demo(portrait());
     final json = jsonEncode(Analysis.capture(report));

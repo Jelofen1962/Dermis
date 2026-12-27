@@ -231,39 +231,43 @@ _readScan(ui.RootIsolateToken token) async {
 
 // A checkmark updates only the visible routine view. Offstage views
 // consume the newest state on their next activation.
-class _CareView extends StatefulWidget{
+class _CareView extends StatefulWidget {
   const _CareView(this.content);
   final Widget Function() content;
   @override
-  State<_CareView> createState()=>_CareViewState();
+  State<_CareView> createState() => _CareViewState();
 }
 
-class _CareViewState extends State<_CareView>{
+class _CareViewState extends State<_CareView> {
   Widget? current;
-  bool active=false;
-  void changed(){
-    current=null;
-    if(active)setState((){});
+  bool active = false;
+  void changed() {
+    current = null;
+    if (active) setState(() {});
   }
+
   @override
-  void initState(){
+  void initState() {
     super.initState();
     Care.shared.addListener(changed);
   }
+
   @override
-  void dispose(){
+  void dispose() {
     Care.shared.removeListener(changed);
     super.dispose();
   }
+
   @override
-  void didUpdateWidget(_CareView oldWidget){
+  void didUpdateWidget(_CareView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    current=null;
+    current = null;
   }
+
   @override
-  Widget build(BuildContext context){
-    active=TickerMode.of(context);
-    return current??=widget.content();
+  Widget build(BuildContext context) {
+    active = TickerMode.of(context);
+    return current ??= widget.content();
   }
 }
 
@@ -391,10 +395,7 @@ class _PhotoPageState extends State<PhotoPage> {
     pages.putIfAbsent(
       tab,
       () => switch (tab) {
-        0 => ResumeScroll(
-          'home',
-          _CareView(home),
-        ),
+        0 => ResumeScroll('home', _CareView(home)),
         1 => calendarPage(),
         _ => ResumeScroll('photo', result()),
       },
@@ -416,7 +417,7 @@ class _PhotoPageState extends State<PhotoPage> {
 
   Widget calendarPage({int? period, bool alarm = false}) => ResumeScroll(
     'routine',
-    _CareView(()=> Routine(initial: period, showReminders: alarm)),
+    _CareView(() => Routine(initial: period, showReminders: alarm)),
   );
   int latestRequest = 0;
   Future<void> refreshLatest() async {
