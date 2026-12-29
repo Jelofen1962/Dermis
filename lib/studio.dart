@@ -29,14 +29,14 @@ TextTheme studioText() {
 }
 
 ThemeData studioTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: violet).copyWith(
+  final scheme = ColorScheme.fromSeed(seedColor: violet,brightness: night ? Brightness.dark : Brightness.light).copyWith(
     primary: ink,
-    onPrimary: Colors.white,
+    onPrimary: inverseInk,
     primaryContainer: lilac,
     onPrimaryContainer: ink,
     secondaryContainer: lilac,
     onSecondaryContainer: ink,
-    surface: Colors.white,
+    surface: card,
     onSurface: ink,
   );
   return ThemeData(
@@ -53,15 +53,15 @@ ThemeData studioTheme() {
       centerTitle: true,
       titleTextStyle: titleStyle,
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Color(0xfff8f6fa),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: card,
       showDragHandle: true,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: const Color(0xfff8f6fa),
+      backgroundColor: card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
     ),
     listTileTheme: ListTileThemeData(
@@ -72,16 +72,16 @@ ThemeData studioTheme() {
       color: glass,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
     ),
-    chipTheme: const ChipThemeData(
+    chipTheme: ChipThemeData(
       side: BorderSide.none,
       shape: StadiumBorder(),
       showCheckmark: false,
-      backgroundColor: Colors.white,
+      backgroundColor: card,
       selectedColor: lilac,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: glass,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(24),
         borderSide: BorderSide.none,
@@ -177,28 +177,39 @@ class BloomSplash extends StatelessWidget {
   const BloomSplash({super.key});
 
   @override
-  Widget build(BuildContext context) => SizedBox.expand(
-    child: ColoredBox(
-      color: const Color(0xffeee8f3),
-      child: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Image.asset(
-                'icon.png',
-                width: 100,
-                cacheWidth: 300,
-                excludeFromSemantics: true,
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final background = night ? paper : const Color(0xffeee8f3);
+    return SizedBox.expand(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: reduce ? 1 : 0, end: 1),
+        duration: reduce ? Duration.zero : const Duration(milliseconds: 940),
+        builder: (context, t, child) {
+          final rise = Curves.easeOutCubic.transform(t);
+          final reveal = const Interval(.32, .92, curve: Curves.easeOut).transform(t);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                radius: .16 + .64 * rise,
+                colors: [Color.lerp(background, night ? lilac : Colors.white, .78 * rise)!,background],
               ),
-              const SizedBox(height: 12),
-              Text('درمیس', style: type(24, 800)),
-            ],
-          ),
-        ),
+            ),
+            child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Opacity(opacity: rise, child: Transform.scale(scale: .86 + .14 * rise, child: child)),
+                const SizedBox(height: 14),
+                Opacity(opacity: reveal, child: Transform.translate(
+                  offset: Offset(0, 10 * (1 - reveal)),
+                  child: Text('درمیس',style: type(24, 800)),
+                )),
+              ]),
+            ),
+          );
+        },
+        child: Image.asset('icon.png',width: 86,height: 86,cacheWidth: 258,excludeFromSemantics: true),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class Welcome extends StatefulWidget {
@@ -217,7 +228,11 @@ class _WelcomeState extends State<Welcome> {
 
   Future<void> start() async {
     try {
-      await Care.shared.load();
+      final reduce = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+      await Future.wait([
+        Care.shared.load(),
+        if (!reduce) Future<void>.delayed(const Duration(milliseconds: 1000)),
+      ]);
     } catch (_) {
       if (mounted) setState(() => phase = -1);
       return;
@@ -316,7 +331,7 @@ class _IntroPreviewState extends State<_IntroPreview> {
                         const SizedBox(height: 6),
                         Text(description, style: hint),
                       ],
-                      color: Colors.white,
+                      color: glass,
                       pad: 18,
                     ),
                   ),
@@ -695,7 +710,7 @@ class _RoutineState extends State<Routine> {
                           ),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(40),
-                            color: active ? Colors.white : Colors.transparent,
+                            color: active ? glass : Colors.transparent,
                             boxShadow: active ? lift : null,
                           ),
                           child: Column(
@@ -738,7 +753,7 @@ class _RoutineState extends State<Routine> {
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: const Color(0x70ddd3eb),
+                  color: lilac,
                   borderRadius: BorderRadius.circular(40),
                 ),
                 child: Stack(
@@ -754,7 +769,7 @@ class _RoutineState extends State<Routine> {
                           widthFactor: .5,
                           child: Container(
                             decoration: surface(
-                              color: const Color(0xccffffff),
+                              color: glass,
                               radius: 40,
                             ),
                           ),

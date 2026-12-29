@@ -7,24 +7,26 @@ typedef Pack = Map<String, dynamic>;
 Future<Pack> modelStatus() async =>
     (await bridge.invokeMapMethod<String, dynamic>('modelStatus'))!;
 
-Future<bool> prepareScan(BuildContext context) async {
+Future<ScanMode?> prepareScan(BuildContext context) async {
+  final care = Care.shared;
+  if (care.mode == ScanMode.online) return ScanMode.online;
   final pack = await modelStatus();
-  if (pack['installed'] && pack['enabled']) return true;
-  if (!context.mounted) return false;
-  return await showModalBottomSheet<bool>(
-        context: context,
-        isDismissible: false,
-        enableDrag: false,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (_) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ModelControl(initial: pack),
-          ),
-        ),
-      ) ??
-      false;
+  if (pack['installed'] && pack['enabled']) return care.mode;
+  if (care.skipOffer && care.mode != ScanMode.local) return ScanMode.online;
+  if (!context.mounted) return null;
+  return showModalBottomSheet<ScanMode>(
+    context: context,
+    isDismissible: false,
+    enableDrag: false,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ModelControl(initial: pack),
+      ),
+    ),
+  );
 }
 
 class ModelControl extends StatefulWidget {
@@ -40,6 +42,17 @@ class _ModelControlState extends State<ModelControl> {
   Pack? pack;
   Timer? timer;
   bool busy = false;
+  bool remember = true;
+  void skip() {
+    final care = Care.shared;
+    if (care.mode == ScanMode.local) {
+      Navigator.pop(context);
+      return;
+    }
+    care.skipOffer = remember;
+    care.save(context);
+    Navigator.pop(context, ScanMode.online);
+  }
   String? error;
   bool get sheet => widget.initial != null;
 
@@ -99,7 +112,7 @@ class _ModelControlState extends State<ModelControl> {
       }
       await refresh();
       if (mounted && sheet && pack!['installed'] && pack!['enabled']) {
-        Navigator.pop(context, true);
+        Navigator.pop(context, Care.shared.mode);
       }
     } catch (_) {
       error = 'دوباره تلاش کنید.';
@@ -147,7 +160,7 @@ class _ModelControlState extends State<ModelControl> {
             Text(
               installed
                   ? 'مدل‌ها خاموش‌اند. برای بررسی این عکس آن‌ها را روشن کنید.'
-                  : 'با این مدل‌ها، درمیس رنگ و بافت پوست را در بخش‌های مختلف صورت روی گوشی بررسی می‌کند. برای برنامه‌ی پایه نیازی به دانلود نیست.',
+                  : 'این مدل‌ها با جدا کردن نواحی صورت می‌توانند دقت بررسی رنگ و بافت پوست را بهتر کنند.',
               style: hint,
             ),
             if (!installed)
@@ -170,10 +183,19 @@ class _ModelControlState extends State<ModelControl> {
                 onPressed: () => change(true),
                 child: Text(installed ? 'روشن کردن مدل‌ها' : 'دانلود مدل‌ها'),
               ),
+              if (sheet && Care.shared.mode != ScanMode.local) ...[
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: remember,
+                  onChanged: (v) => setState(() => remember = v == true),
+                  title: const Text('دیگر این پیام را نشان نده'),
+                ),
+                const Text('با «فعلاً نه» بررسی آنلاین را ادامه می‌دهید. ارسال عکس با تأیید شماست.', style: hint),
+              ],
               if (sheet)
                 TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('فعلاً نه'),
+                  onPressed: skip,
+                  child: Text(Care.shared.mode == ScanMode.local ? 'بازگشت' : 'فعلاً نه'),
                 ),
             ],
           ],

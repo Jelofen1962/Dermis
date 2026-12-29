@@ -221,7 +221,7 @@ class _Bar extends StatelessWidget {
                     width: (end - zero).abs() * width,
                     top: 2,
                     bottom: 2,
-                    child: const ColoredBox(color: lilac),
+                    child: ColoredBox(color: lilac),
                   ),
                   PositionedDirectional(
                     start: zero * (width - 1),

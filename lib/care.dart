@@ -8,13 +8,15 @@ import 'history.dart';
 import 'resume.dart';
 
 const bridge = MethodChannel('dermis/photo');
-const lilac = Color(0xffe8dff4),
-    violet = Color(0xffcdb9e8),
-    paper = Color(0xffeeecef),
-    card = Color(0xfff7f6f8),
-    sand = Color(0xfff3e9d8),
-    ink = Color(0xff24202a),
-    quiet = Color(0xff635b6c);
+bool get night => Care.shared.dark.value;
+Color get lilac => night ? const Color(0xff56436e) : const Color(0xffe8dff4);
+const violet = Color(0xffcdb9e8);
+Color get paper => night ? const Color(0xff16141a) : const Color(0xffeeecef);
+Color get card => night ? const Color(0xff292531) : const Color(0xfff7f6f8);
+Color get sand => night ? const Color(0xff41343a) : const Color(0xfff3e9d8);
+Color get ink => night ? const Color(0xfffaf7ff) : const Color(0xff24202a);
+Color get quiet => night ? const Color(0xffd1c8da) : const Color(0xff635b6c);
+Color get inverseInk => night ? const Color(0xff201a28) : Colors.white;
 const gap = SizedBox(height: 16);
 const titleStyle = TextStyle(
   fontFamily: 'Vazirmatn',
@@ -29,7 +31,7 @@ const sub = TextStyle(
 );
 const hint = TextStyle(
   fontSize: 14,
-  color: quiet,
+
   height: 1.7,
   fontVariations: [FontVariation('wght', 440)],
 );
@@ -64,22 +66,22 @@ String clock(int minutes) => fa(
 );
 const times = ['صبح', 'شب'];
 
-const glass = Color(0xd9ffffff);
+Color get glass => night ? const Color(0xf22b2633) : const Color(0xd9ffffff);
 const lift = [
   BoxShadow(color: Color(0x14665185), offset: Offset(0, 10), blurRadius: 26),
 ];
 BoxDecoration surface({
-  Color color = glass,
+  Color? color,
   double radius = 30,
   Gradient? gradient,
 }) => BoxDecoration(
-  color: color,
+  color: color ?? glass,
   gradient: gradient,
   boxShadow: lift,
   borderRadius: BorderRadius.circular(radius),
 );
 
-Widget panel(List<Widget> children, {Color color = glass, double pad = 16}) =>
+Widget panel(List<Widget> children, {Color? color, double pad = 16}) =>
     Container(
       padding: EdgeInsets.all(pad),
       decoration: surface(color: color),
@@ -89,7 +91,12 @@ Widget panel(List<Widget> children, {Color color = glass, double pad = 16}) =>
       ),
     );
 
+enum ScanMode { hybrid, online, local }
+
 class Care extends ChangeNotifier {
+  final dark = ValueNotifier(false);
+  ScanMode mode = ScanMode.hybrid;
+  bool skipOffer = false;
   static final shared = Care();
   ResumeState resume = ResumeState();
   String name = '';
@@ -211,6 +218,9 @@ class Care extends ChangeNotifier {
     }
     if (!await file.exists()) return;
     final j = jsonDecode(await file.readAsString());
+    dark.value = j['dark'] == true;
+    skipOffer = j['skipOffer'] == true;
+    mode = ScanMode.values.where((m) => m.name == j['scanMode']).firstOrNull ?? ScanMode.hybrid;
     name = j['name'];
     _encodedAvatar = j['avatar'];
     _avatar = _encodedAvatar == null ? null : base64Decode(_encodedAvatar!);
@@ -245,6 +255,9 @@ class Care extends ChangeNotifier {
       'guides': guides.map((id, g) => MapEntry(id, g.data)),
       'past': past,
       'autoSave': autoSave,
+      'dark': dark.value,
+      'skipOffer': skipOffer,
+      'scanMode': mode.name,
       'steps': steps,
       'reminders': reminders,
       'done': done.map((k, v) => MapEntry(k, v.toList())),

@@ -147,8 +147,8 @@ class _CanvasPageState extends State<CanvasPage> {
         end: const Alignment(1, 1),
         stops: const [0, .84],
         colors: [
-          shifted(const Color(0xffe4dcf1)),
-          shifted(const Color(0xfff7f2f3)),
+          shifted(night ? const Color(0xff241e30) : const Color(0xffe4dcf1)),
+          shifted(night ? const Color(0xff121116) : const Color(0xfff7f2f3)),
         ],
       ),
     ),

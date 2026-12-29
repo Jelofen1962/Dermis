@@ -1,7 +1,7 @@
 name: dermis
 description: Offline portrait and skin appearance analysis
 publish_to: none
-version: 2.6.0+20
+version: 2.7.0+21
 environment:
   sdk: '>=3.8.0 <4.0.0'
 dependencies:
@@ -10,6 +10,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_secure_storage: 10.0.0
   http: ^1.4.0
+  http_parser: ^4.1.2
   path_drawing: ^1.0.1
   shamsi_date: ^1.0.2
   pdf: 3.11.3

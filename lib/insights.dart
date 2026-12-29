@@ -100,7 +100,7 @@ class BloomPhoto extends StatelessWidget {
                     image: portraitForScreen(context, image),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => const ColoredBox(
-                      color: ink,
+                      color: Color(0xff24202a),
                       child: Center(
                         child: Text(
                           'عکس باز نشد',
@@ -348,7 +348,7 @@ class BloomPhoto extends StatelessWidget {
                                           decoration: surface(
                                             color: i == metric
                                                 ? lilac
-                                                : Colors.white,
+                                                : card,
                                             radius: 50,
                                           ),
                                           padding: const EdgeInsets.symmetric(
@@ -454,7 +454,7 @@ class _LayerPickerState extends State<LayerPicker> {
           11,
           600,
           active
-              ? ink
+              ? const Color(0xff24202a)
               : tap == null
               ? Colors.white70
               : Colors.white,

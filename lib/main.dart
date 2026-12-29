@@ -78,7 +78,9 @@ class Dermis extends StatelessWidget {
   const Dermis({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: Care.shared.dark,
+    builder: (_, dark, __) => MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: studioTheme(),
     locale: const Locale('fa'),
@@ -86,6 +88,7 @@ class Dermis extends StatelessWidget {
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     builder: (_, child) => CanvasPage(child!),
     home: const Welcome(),
+    ),
   );
 }
 
@@ -373,8 +376,9 @@ class _PhotoPageState extends State<PhotoPage> {
   Object? homeKey, photoKey;
 
   Widget tabs() {
-    final h = (latest, preview, report, problem, dayKey(DateTime.now()));
+    final h = (night, latest, preview, report, problem, dayKey(DateTime.now()));
     final p = (
+      night,
       latest,
       preview,
       report,
@@ -579,7 +583,7 @@ class _PhotoPageState extends State<PhotoPage> {
   void recommendations() {
     final page = AdvicePage(
       analysis: captured,
-      livePhoto: captured != null,
+
       preview: preview,
       answers: report == null ? null : answers,
     );
@@ -634,14 +638,30 @@ class _PhotoPageState extends State<PhotoPage> {
   Future<void> choose([bool camera = false]) async {
     if (busy || openingHistory || preparing) return;
     preparing = true;
+    ScanMode? mode;
     try {
-      if (!await prepareScan(context) || !mounted) return;
+      mode = await prepareScan(context);
+      if (mode == null || !mounted) return;
+      if (mode == ScanMode.online) {
+        if (await channel.invokeMethod<bool>('powerSaver') == true) {
+          if (mounted) setState(() => problem = powerNote);
+          return;
+        }
+        final photo = await channel.invokeMethod<Uint8List>(
+          camera ? 'onlineCamera' : 'onlineGallery',
+        );
+        if (mounted && photo != null) {
+          await openSection('online', AdvicePage(onlinePhoto: photo));
+        }
+        return;
+      }
     } catch (_) {
-      if (mounted) setState(() => problem = 'وضعیت مدل‌ها در دسترس نیست.');
+      if (mounted) setState(() => problem = 'بررسی شروع نشد. دوباره تلاش کنید.');
       return;
     } finally {
       preparing = false;
     }
+    var committingDone = false;
     answers.clear();
     setState(() {
       cancelled = false;
@@ -683,6 +703,7 @@ class _PhotoPageState extends State<PhotoPage> {
         fraction = 1;
       });
       captured = scan.analysis;
+      committingDone = true;
       care.resume.offsets.remove('photo');
       tab = 2;
       care.resume.tab = tab;
@@ -716,6 +737,9 @@ class _PhotoPageState extends State<PhotoPage> {
           committing = false;
         });
     }
+    if (mounted && mode == ScanMode.hybrid && !cancelled && problem == null && committingDone) {
+      recommendations();
+    }
   }
 
   void showPage(Widget page) =>
@@ -731,7 +755,7 @@ class _PhotoPageState extends State<PhotoPage> {
       backgroundColor: lilac,
       backgroundImage: care.avatar == null ? null : MemoryImage(care.avatar!),
       child: care.avatar == null
-          ? const Icon(CupertinoIcons.person, color: ink)
+          ? Icon(CupertinoIcons.person, color: ink)
           : null,
     ),
   );
@@ -831,7 +855,7 @@ class _PhotoPageState extends State<PhotoPage> {
           null,
           lastImage ?? const AssetImage('art/portrait.png'),
         ),
-        errorBuilder: (_, _, _) => const ColoredBox(color: lilac),
+        errorBuilder: (_, _, _) => ColoredBox(color: lilac),
         fit: BoxFit.cover,
         alignment: const Alignment(0, -.12),
       ),
@@ -1066,6 +1090,54 @@ class _PhotoPageState extends State<PhotoPage> {
         ),
       ], pad: 6),
       gap,
+      panel([
+        SwitchListTile.adaptive(
+          secondary: Icon(night ? CupertinoIcons.moon_fill : CupertinoIcons.sun_max),
+          title: const Text('حالت تاریک'),
+          value: night,
+          onChanged: (value) {
+            care.dark.value = value;
+            care.save(context);
+          },
+        ),
+      ], pad: 6),
+      gap,
+      panel([
+        const Text('روش بررسی عکس', style: sub),
+        for (final mode in ScanMode.values)
+          RadioListTile<ScanMode>(
+            contentPadding: EdgeInsets.zero,
+            value: mode,
+            groupValue: care.mode,
+            title: Text(switch (mode) {
+              ScanMode.online => 'کاملاً آنلاین',
+              ScanMode.hybrid => 'نیمه‌آنلاین',
+              ScanMode.local => 'روی گوشی',
+            }),
+            subtitle: Text(switch (mode) {
+              ScanMode.online => 'بررسی عکس و ساخت برنامه با آیمونی',
+              ScanMode.hybrid => 'اندازه‌گیری روی گوشی و ساخت برنامه بدون ارسال عکس',
+              ScanMode.local => 'بررسی آفلاین با مدل‌های دانلودشده',
+            },style: hint),
+            onChanged: (value) {
+              care.mode = value!;
+              care.skipOffer = false;
+              care.save(context);
+            },
+          ),
+        if (care.mode == ScanMode.hybrid)
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('پیشنهاد دانلود مدل‌ها'),
+            subtitle: const Text('بدون مدل‌ها، بررسی آنلاین پیشنهاد می‌شود.'),
+            value: !care.skipOffer,
+            onChanged: (value) {
+              care.skipOffer = !value;
+              care.save(context);
+            },
+          ),
+      ]),
+      gap,
       panel([const ModelControl()]),
     ],
   );
@@ -1115,6 +1187,7 @@ class _PhotoPageState extends State<PhotoPage> {
   );
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return PopScope(
       canPop: !busy && tab == 0,
       onPopInvokedWithResult: (didPop, _) {

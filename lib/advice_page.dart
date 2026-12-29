@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
@@ -16,13 +17,13 @@ import 'main.dart' show showStepDetails;
 class AdvicePage extends StatefulWidget {
   const AdvicePage({
     this.analysis,
-    this.livePhoto = false,
+    this.onlinePhoto,
     this.preview,
     this.answers,
     super.key,
   });
   final Analysis? analysis;
-  final bool livePhoto;
+  final Uint8List? onlinePhoto;
   final Uint8List? preview;
   final Map<int, String>? answers;
 
@@ -39,18 +40,48 @@ class _AdvicePageState extends State<AdvicePage> {
   String? basicId;
   bool loading = true;
   bool saving = false;
-  bool includePhoto = false;
+
   bool editing = false;
   String? error;
   http.Client? request;
   Guide? get stored => care.guides[analysis?.id ?? basicId];
   bool get busy => request != null;
-  bool get canSendPhoto => widget.livePhoto && analysis == widget.analysis;
+  bool get online => widget.onlinePhoto != null;
+  static const vault = FlutterSecureStorage();
+  static const slot = 'dermis.aimony.v1';
+
+  Future<String?> activate() async {
+    final saved = await vault.read(key: slot);
+    if (saved != null || !mounted) return saved;
+    String value = '';
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('فعال‌سازی بررسی آنلاین'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('کلید شخصی آیمونی را یک‌بار وارد کنید. کلید در حافظه‌ی امن گوشی ذخیره می‌شود.', style: hint),
+          gap,
+          TextField(
+            obscureText: true,
+            enableSuggestions: false,
+            autocorrect: false,
+            textDirection: TextDirection.ltr,
+            onChanged: (v) => value = v.trim(),
+            decoration: const InputDecoration(labelText: 'کلید آیمونی'),
+          ),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, value), child: const Text('ادامه')),
+        ],
+      ),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    load();
+    if (online) { loading = false; } else { load(); }
   }
 
   Future<void> load() async {
@@ -92,7 +123,7 @@ class _AdvicePageState extends State<AdvicePage> {
   void select(int index) {
     setState(() {
       analysis = entries[index];
-      includePhoto = false;
+
       error = null;
       editing = false;
     });
@@ -163,9 +194,9 @@ class _AdvicePageState extends State<AdvicePage> {
 
   Future<void> run() async {
     final target = analysis;
-    if (busy || (target == null && basicAnswers.isEmpty)) return;
+    if (busy || (target == null && !online && basicAnswers.isEmpty)) return;
     final id = target?.id ?? DateTime.now().microsecondsSinceEpoch.toString();
-    final sendPhoto = includePhoto && canSendPhoto;
+    final direct = !GuideService.supported(GuideService.deployedEndpoint);
     final client = http.Client();
     setState(() {
       request = client;
@@ -173,12 +204,8 @@ class _AdvicePageState extends State<AdvicePage> {
     });
     bool current() => mounted && request == client;
     try {
-      Uint8List? photo;
-      if (sendPhoto) {
-        photo = await bridge.invokeMethod<Uint8List>('originalPhoto');
-        if (photo == null)
-          throw const ProviderError('عکس در دسترس نیست. بدون عکس ادامه دهید.');
-      }
+      final token = direct ? await activate() : null;
+      if (direct && token == null) return;
       if (!current()) return;
       final answers = target == null
           ? basicAnswers
@@ -186,16 +213,22 @@ class _AdvicePageState extends State<AdvicePage> {
           ? widget.answers!
           : care.resume.answers(target.id);
       final guide = await GuideService(client)
-          .generate(prompt(target, answers), photo: photo)
+          .generate(prompt(target, answers, onlinePhoto: online), photo: widget.onlinePhoto, token: token)
           .timeout(const Duration(seconds: 90));
+      if (!current()) return;
+      if (token != null) await vault.write(key: slot, value: token);
       if (!current()) return;
       setState(() => saving = true);
       await care.install(id, guide);
       if (target == null) basicId = id;
       if (current()) editing = false;
     } catch (e) {
+      if (e is ActivationError) {
+        try { await vault.delete(key: slot); } catch (_) {}
+      }
       if (current()) {
         error = switch (e) {
+          ActivationError() => 'کلید پذیرفته نشد. دوباره وارد کنید.',
           ProviderError() => e.message,
           TimeoutException() => 'زمان انتظار پایان یافت.',
           FormatException() ||
@@ -218,7 +251,7 @@ class _AdvicePageState extends State<AdvicePage> {
     final index = entries.indexWhere((scan) => scan == analysis);
     final guide = stored;
     final photo = photos[analysis?.id];
-    final available = GuideService.supported(GuideService.deployedEndpoint);
+
     return PopScope(
       canPop: !busy,
       child: Scaffold(
@@ -298,72 +331,38 @@ class _AdvicePageState extends State<AdvicePage> {
                         key: ValueKey(analysis?.id ?? basicId),
                         guide: guide,
                       ),
-                      if (available)
-                        TextButton(
+                      TextButton(
                           onPressed: () => setState(() => editing = true),
                           child: const Text('ساخت برنامه‌ی تازه'),
                         ),
                     ] else if (index >= 0)
                       panel([
-                        if (available) ...[
-                          const Text(
-                            'با تأیید شما نتیجه‌ی بررسی و پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.',
-                            style: hint,
-                          ),
-                          if (canSendPhoto)
-                            SwitchListTile.adaptive(
-                              contentPadding: EdgeInsets.zero,
-                              title: const Text('ارسال اصل عکس'),
-                              subtitle: const Text(
-                                'ممکن است اطلاعات مکان عکس هم ارسال شود.',
-                                style: hint,
-                              ),
-                              value: includePhoto,
-                              onChanged: (value) =>
-                                  setState(() => includePhoto = value),
-                            ),
-                          gap,
-                          FilledButton(
-                            onPressed: run,
-                            child: const Text('ساخت برنامه'),
-                          ),
-                        ] else
-                          const Text(
-                            'راهنمای آنلاین هنوز در دسترس نیست.',
-                            style: hint,
-                          ),
+                        const Text('بررسی نیمه‌آنلاین', style: sub),
+                        const Text('فقط نتیجه‌ی اندازه‌گیری روی گوشی و پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.',style: hint),
+                        gap,
+                        FilledButton(onPressed: run,child: const Text('ساخت برنامه')),
                         if (guide != null)
-                          TextButton(
-                            onPressed: () => setState(() => editing = false),
-                            child: const Text('برنامه‌ی ذخیره‌شده'),
-                          ),
+                          TextButton(onPressed: () => setState(() => editing = false), child: const Text('برنامه‌ی ذخیره‌شده')),
                       ])
                     else ...[
-                      panel([const ModelControl(guide: true)]),
+                      if (!online) panel([const ModelControl(guide: true)]),
+                      if (online)
+                        ClipRRect(borderRadius: BorderRadius.circular(24), child: Image.memory(widget.onlinePhoto!, height: 200, fit: BoxFit.contain)),
                       gap,
-                      if (available)
-                        panel([
-                          const Text('برنامه‌ی پایه بدون عکس', style: sub),
-                          Questions(
-                            basicAnswers,
-                            onChange: () => setState(() {}),
-                          ),
-                          const Text(
-                            'فقط پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.',
-                            style: hint,
-                          ),
-                          FilledButton(
-                            onPressed: basicAnswers.isEmpty ? null : run,
-                            child: const Text('ساخت برنامه‌ی پایه'),
-                          ),
-                        ])
-                      else
-                        const Text(
-                          'برنامه‌ی روزانه در تقویم در دسترس است. ساخت برنامه‌ی آنلاین فعلاً فعال نیست.',
-                          style: hint,
+                      panel([
+                        Text(online ? 'بررسی کاملاً آنلاین' : 'برنامه‌ی پایه بدون عکس', style: sub),
+                        Text(online ? 'نسخه‌ی کوچک‌شده‌ی عکس و پاسخ‌های انتخابی برای بررسی و ساخت برنامه به آیمونی ارسال می‌شوند.' : 'فقط پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.', style: hint),
+                        gap,
+                        FilledButton(
+                          onPressed: !online && basicAnswers.isEmpty ? null : run,
+                          child: Text(online ? 'ارسال عکس و ساخت برنامه' : 'ساخت برنامه‌ی پایه'),
                         ),
+                      ]),
+                      gap,
+                      Questions(basicAnswers, onChange: () => setState(() {})),
                     ],
-                    if (!busy) archives(),
+                    if (!online && !busy) archives(),
+
                   ],
                 ),
         ),

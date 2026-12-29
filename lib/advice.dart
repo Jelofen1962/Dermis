@@ -359,10 +359,13 @@ String prompt(
   Analysis? analysis,
   Map<int, String> answers, {
   Map<String, String> profile = const {},
+  bool onlinePhoto = false,
 }) {
   final data = {
     if (profile.isNotEmpty) 'profile': profile,
-    if (analysis == null)
+    if (onlinePhoto)
+      'mode': 'بررسی آنلاین تصویر. ابتدا نور، وضوح و وجود یک چهره را بررسی کن. اگر عکس برای بررسی مناسب نیست فقط {"retake":true} بده. در غیر این صورت فقط بر اساس نشانه‌های قابل مشاهده در پیشانی، گونه‌ها، بینی و چانه و پاسخ‌های کاربر، ظاهر رنگ و بافت را خلاصه کن. عدد و اندازه‌گیری نساز. هر توصیه را به یک مشاهده یا نیاز بیان‌شده مرتبط کن. ساختار کامل توضیح، محصولات و روتین صبح و شب را رعایت کن.'
+    else if (analysis == null)
       'mode': 'برنامه‌ی پایه فقط بر اساس پاسخ‌ها، بدون تحلیل عکس',
     if (analysis != null)
       'measurements': {

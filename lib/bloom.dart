@@ -46,18 +46,18 @@ class _Stroke extends CustomPainter {
   bool shouldRepaint(_Stroke old) => name != old.name || color != old.color;
 }
 
-Widget glyph(String name, {double size = 22, Color color = ink}) =>
-    CustomPaint(size: Size.square(size), painter: _Stroke(name, color));
-TextStyle type(double size, [double weight = 550, Color color = ink]) =>
+Widget glyph(String name, {double size = 22, Color? color}) =>
+    CustomPaint(size: Size.square(size), painter: _Stroke(name, color ?? ink));
+TextStyle type(double size, [double weight = 550, Color? color]) =>
     TextStyle(
       fontFamily: 'Vazirmatn',
       fontVariations: [ui.FontVariation('wght', weight)],
       fontSize: size,
       height: 1.7,
       letterSpacing: 0,
-      color: color,
+      color: color ?? ink,
     );
-final small = type(12, 470, quiet);
+TextStyle get small => type(12, 470, quiet);
 const space10 = SizedBox(width: 10, height: 10);
 const space6 = SizedBox(width: 6, height: 6);
 bool compact(BuildContext context) => MediaQuery.sizeOf(context).height < 780;
@@ -142,7 +142,7 @@ class BloomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     final duration = motion(context, 280);
     const curve = Curves.easeOutCubic;
-    final textStyle = type(14, 550, Colors.white);
+    final textStyle = type(14, 550, inverseInk);
     final measure = TextPainter(
       text: TextSpan(text: labels[index], style: textStyle),
       textDirection: TextDirection.rtl,
@@ -168,7 +168,7 @@ class BloomNav extends StatelessWidget {
         borderRadius: BorderRadius.circular(56),
         child: RepaintBoundary(
           child: ColoredBox(
-            color: const Color(0xc9ffffff),
+            color: glass,
             child: Padding(
               padding: const EdgeInsets.all(6),
               child: Stack(
@@ -180,7 +180,7 @@ class BloomNav extends StatelessWidget {
                     width: active,
                     duration: duration,
                     curve: curve,
-                    child: const DecoratedBox(
+                    child: DecoratedBox(
                       decoration: ShapeDecoration(
                         shape: StadiumBorder(),
                         color: ink,
@@ -213,7 +213,7 @@ class BloomNav extends StatelessWidget {
                                         icons[i],
                                         color: Color.lerp(
                                           ink,
-                                          Colors.white,
+                                          inverseInk,
                                           v,
                                         )!,
                                       ),
@@ -377,7 +377,7 @@ class Today extends StatelessWidget {
                       ? null
                       : MemoryImage(care.avatar!),
                   child: care.avatar == null
-                      ? const Icon(CupertinoIcons.person, color: ink)
+                      ? Icon(CupertinoIcons.person, color: ink)
                       : null,
                 ),
               ),
@@ -425,11 +425,11 @@ class Today extends StatelessWidget {
                         Flexible(
                           child: Text(
                             'روتین من',
-                            style: type(13, 550, Colors.white),
+                            style: type(13, 550, inverseInk),
                           ),
                         ),
                         space6,
-                        glyph('arrow', size: 17, color: Colors.white),
+                        glyph('arrow', size: 17, color: inverseInk),
                       ],
                     ),
                   ),
@@ -459,7 +459,7 @@ class Today extends StatelessWidget {
         Rise(
           Container(
             padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: surface(color: const Color(0x8cffffff), radius: 26),
+            decoration: surface(color: glass, radius: 26),
             child: LayoutBuilder(
               builder: (context, box) => SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -484,7 +484,7 @@ class Today extends StatelessWidget {
                                 alignment: Alignment.center,
                                 decoration: surface(
                                   radius: 18,
-                                  color: done.contains(i) ? violet : glass,
+                                  color: done.contains(i) ? (night ? lilac : violet) : glass,
                                 ),
                                 child: AnimatedSwitcher(
                                   duration: motion(context, 180),
@@ -580,10 +580,10 @@ class Today extends StatelessWidget {
                   Expanded(
                     child: Container(
                       decoration: surface(
-                        gradient: const LinearGradient(
+                        gradient: LinearGradient(
                           begin: Alignment.topRight,
                           end: Alignment.bottomLeft,
-                          colors: [Colors.white, Color(0xfff5e9d6)],
+                          colors: [card, sand],
                         ),
                       ),
                       alignment: Alignment.center,
@@ -597,10 +597,10 @@ class Today extends StatelessWidget {
                       onTap: calendar,
                       child: Container(
                         decoration: surface(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topRight,
-                            end: Alignment.bottomLeft,
-                            colors: [Colors.white, Color(0xfff5e9d6)],
+                          gradient: LinearGradient(
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                          colors: [card, sand],
                           ),
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 8),

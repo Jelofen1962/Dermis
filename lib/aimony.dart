@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'advice.dart';
+import 'package:http_parser/http_parser.dart';
 
 class ProviderError implements Exception {
   const ProviderError(this.message);
@@ -27,7 +28,22 @@ class GuideService {
       !uri.hasQuery &&
       !uri.hasFragment;
 
-  Future<Guide> generate(String prompt, {Uint8List? photo}) async {
+  static final direct = Uri.https('genai.aimony.ir', '/v1/ask');
+
+  Future<Guide> generate(String prompt, {Uint8List? photo, String? token}) async {
+    if (token != null) {
+      if (!RegExp(r'^[!-~]{8,512}$').hasMatch(token)) throw const ActivationError();
+      final request = http.MultipartRequest('POST', direct)
+        ..followRedirects = false
+        ..headers['Authorization'] = 'Bearer $token'
+        ..fields['model'] = 'gemini-4-hydrogen-medium'
+        ..fields['prompt'] = prompt;
+      if (photo != null) {
+        request.files.add(http.MultipartFile.fromBytes('image', photo,
+          filename: 'scan.jpg', contentType: MediaType('image', 'jpeg')));
+      }
+      return send(request, token);
+    }
     final url = endpoint;
     if (!supported(url))
       throw const ProviderError('راهنمای آنلاین هنوز در دسترس نیست.');
@@ -39,9 +55,16 @@ class GuideService {
         if (photo != null) 'image': base64Encode(photo),
       }),
     );
+    return send(request, null);
+  }
+
+  Future<Guide> send(http.BaseRequest request, String? token) async {
     final response = await client.send(request);
     if (response.statusCode != 200) {
       await response.stream.listen(null).cancel();
+      if (token != null && [401, 403].contains(response.statusCode)) {
+        throw const ActivationError();
+      }
       throw ProviderError(
         response.statusCode == 429
             ? 'راهنما مشغول است. کمی بعد دوباره تلاش کنید.'
@@ -54,8 +77,25 @@ class GuideService {
         throw const FormatException();
       bytes.add(chunk);
     }
-    final json = jsonDecode(utf8.decode(bytes.takeBytes()));
+    final body = utf8.decode(bytes.takeBytes());
+    if (token != null && body.contains(token)) throw const FormatException();
+    dynamic json = jsonDecode(body);
+    if (token != null && json is Map && !json.containsKey('explanation') && json['retake'] != true) {
+      final parts = json['candidates']?[0]?['content']?['parts'] as List?;
+      json = json['text'] ?? json['answer'] ?? json['response'] ??
+        parts?.where((part) => part['thought'] != true).map((part) => part['text'] ?? '').join();
+    }
+    if (json is String) {
+      json = jsonDecode(json.trim().replaceAll(RegExp(r'^```(?:json)?\s*|\s*```$'), ''));
+    }
     if (json is! Map<String, dynamic>) throw const FormatException();
+    if (json['retake'] == true) {
+      throw const ProviderError('لطفاً یک عکس واضح از روبه‌رو و در نور ملایم بگیرید.');
+    }
     return Guide(json);
   }
+}
+
+class ActivationError implements Exception {
+  const ActivationError();
 }

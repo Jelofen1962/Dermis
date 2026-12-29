@@ -39,6 +39,7 @@ private const val GRID = 1024
 
 class MainActivity : FlutterActivity() {
     private lateinit var channel: MethodChannel
+    private val onlineCapture by lazy { File(cacheDir, "capture/online.jpg") }
     private var cameraUri: Uri? = null
     private val capture by lazy { File(cacheDir, "capture/scan.jpg") }
     @Volatile private var cancelled = false
@@ -137,6 +138,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        onlineCapture.delete()
         capture.delete() // Remove a camera draft left by process death.
         channel = MethodChannel(engine.dartExecutor.binaryMessenger, "dermis/photo")
         channel
@@ -197,6 +199,17 @@ class MainActivity : FlutterActivity() {
                     }
                     call.method == "avatar" -> pick(result, 74, Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "image/*" })
                     (call.method == "choose" || call.method == "camera") && savingPower -> result.error("power", null, null)
+                    call.method == "onlineGallery" -> pick(result, 76,
+                        Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "image/*" })
+                    call.method == "onlineCamera" -> {
+                        onlineCapture.parentFile!!.mkdirs()
+                        val uri = FileProvider.getUriForFile(this, "$packageName.capture", onlineCapture)
+                        pick(result, 77, Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                            clipData = ClipData.newRawUri("portrait", uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                        })
+                    }
                     call.method == "camera" -> {
                         forget()
                         capture.parentFile!!.mkdirs()
@@ -262,7 +275,7 @@ class MainActivity : FlutterActivity() {
         pending = reply
         picker = code
         try {
-            if (code != 75) intent.addCategory(Intent.CATEGORY_OPENABLE)
+            if (code != 75 && code != 77) intent.addCategory(Intent.CATEGORY_OPENABLE)
             startActivityForResult(intent, code)
         } catch (e: Exception) {
             pending = null
@@ -279,14 +292,35 @@ class MainActivity : FlutterActivity() {
         val bytes = document
         document = null
         picker = 0
-        val uri = if (requestCode == 75) cameraUri else data?.data
+        val uri = when (requestCode) {
+            75 -> cameraUri
+            77 -> FileProvider.getUriForFile(this, "$packageName.capture", onlineCapture)
+            else -> data?.data
+        }
         if (resultCode != RESULT_OK || uri == null) {
             if (requestCode == 75) forget()
+            if (requestCode == 77) onlineCapture.delete()
             pending = null
             reply.success(null)
             return
         }
         when (requestCode) {
+            76, 77 -> background(reply) {
+                try {
+                    val image = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
+                        val scale = minOf(1.0, 1600.0 / max(info.size.width, info.size.height))
+                        decoder.setTargetSize(max(1, (info.size.width * scale).toInt()), max(1, (info.size.height * scale).toInt()))
+                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                        decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
+                    }
+                    try { preview(image) } finally { image.recycle() }
+                } finally {
+                    if (requestCode == 77) {
+                        revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                        onlineCapture.delete()
+                    }
+                }
+            }
             74 -> background(reply) {
                 val image = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
                     val scale = minOf(1.0, 512.0 / max(info.size.width, info.size.height))

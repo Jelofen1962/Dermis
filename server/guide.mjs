@@ -36,13 +36,14 @@ function appendImage(form, encoded) {
 function unpack(body) {
   const outer = JSON.parse(body);
   let payload = outer;
-  if (!outer?.explanation) {
+  if (!outer?.explanation && outer?.retake !== true) {
     const result = outer?.text ?? outer?.answer ?? outer?.response ??
       outer?.candidates?.[0]?.content?.parts
         ?.filter(part => !part.thought).map(part => part.text ?? '').join('');
     if (typeof result !== 'string') throw new TypeError('response');
     payload = JSON.parse(result.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''));
   }
+  if (payload?.retake === true) return { retake: true };
   if (!payload || typeof payload.explanation !== 'object' ||
       !Array.isArray(payload.products) || !Array.isArray(payload.routine)) {
     throw new TypeError('guide');
