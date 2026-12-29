@@ -70,16 +70,13 @@ Color get glass => night ? const Color(0xf22b2633) : const Color(0xd9ffffff);
 const lift = [
   BoxShadow(color: Color(0x14665185), offset: Offset(0, 10), blurRadius: 26),
 ];
-BoxDecoration surface({
-  Color? color,
-  double radius = 30,
-  Gradient? gradient,
-}) => BoxDecoration(
-  color: color ?? glass,
-  gradient: gradient,
-  boxShadow: lift,
-  borderRadius: BorderRadius.circular(radius),
-);
+BoxDecoration surface({Color? color, double radius = 30, Gradient? gradient}) =>
+    BoxDecoration(
+      color: color ?? glass,
+      gradient: gradient,
+      boxShadow: lift,
+      borderRadius: BorderRadius.circular(radius),
+    );
 
 Widget panel(List<Widget> children, {Color? color, double pad = 16}) =>
     Container(
@@ -220,7 +217,9 @@ class Care extends ChangeNotifier {
     final j = jsonDecode(await file.readAsString());
     dark.value = j['dark'] == true;
     skipOffer = j['skipOffer'] == true;
-    mode = ScanMode.values.where((m) => m.name == j['scanMode']).firstOrNull ?? ScanMode.hybrid;
+    mode =
+        ScanMode.values.where((m) => m.name == j['scanMode']).firstOrNull ??
+        ScanMode.hybrid;
     name = j['name'];
     _encodedAvatar = j['avatar'];
     _avatar = _encodedAvatar == null ? null : base64Decode(_encodedAvatar!);

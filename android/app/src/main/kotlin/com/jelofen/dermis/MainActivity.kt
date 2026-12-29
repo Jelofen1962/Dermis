@@ -64,10 +64,8 @@ class MainActivity : FlutterActivity() {
     // Hand the large arrays to the measurement isolate exactly once.
     private val scanData = java.util.concurrent.atomic.AtomicReference<Map<String, Any>?>(null)
     private var classifierInput: ByteArray? = null
-    private var scanSource: Uri? = null
 
     private fun forget() {
-        scanSource = null
         cameraUri?.let { revokeUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         cameraUri = null
         capture.delete()
@@ -146,7 +144,7 @@ class MainActivity : FlutterActivity() {
                 when {
                     call.method == "cancelScan" || call.method == "endScan" -> {
                         cancelled = call.method == "cancelScan"
-                        finishScan(cancelled || call.arguments == true)
+                        finishScan(true)
                         result.success(null)
                     }
                     call.method == "powerSaver" -> result.success(savingPower)
@@ -171,27 +169,6 @@ class MainActivity : FlutterActivity() {
                     }
                     (call.method == "camera" || call.method == "choose") && !pack.ready() ->
                         result.error("models", null, null)
-                    call.method == "originalPhoto" -> {
-                        val uri = scanSource
-                        if (uri == null) {
-                            result.error("no_photo", null, null)
-                        } else {
-                            pending = result
-                            background(result) {
-                                checkNotNull(contentResolver.openInputStream(uri)).use { stream ->
-                                    val bytes = ByteArrayOutputStream()
-                                    val chunk = ByteArray(65536)
-                                    while (true) {
-                                        val n = stream.read(chunk)
-                                        if (n < 0) break
-                                        require(bytes.size() + n <= 8 * 1024 * 1024)
-                                        bytes.write(chunk, 0, n)
-                                    }
-                                    bytes.toByteArray()
-                                }
-                            }
-                        }
-                    }
                     call.method == "reminders" -> {
                         val times = (call.arguments as List<*>).map { it as Int }
                         require(times.size == 2 && times.all { it in -1..1439 })
@@ -343,7 +320,6 @@ class MainActivity : FlutterActivity() {
                     running = true
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     startForegroundService(Intent(this, ScanService::class.java))
-                    scanSource = uri
                     background(reply) {
                         val data = analyze(uri)
                         scanData.set(data)

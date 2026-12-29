@@ -346,9 +346,7 @@ class BloomPhoto extends StatelessWidget {
                                         child: AnimatedContainer(
                                           duration: motion(context, 220),
                                           decoration: surface(
-                                            color: i == metric
-                                                ? lilac
-                                                : card,
+                                            color: i == metric ? lilac : card,
                                             radius: 50,
                                           ),
                                           padding: const EdgeInsets.symmetric(

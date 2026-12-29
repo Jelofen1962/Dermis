@@ -48,15 +48,14 @@ class _Stroke extends CustomPainter {
 
 Widget glyph(String name, {double size = 22, Color? color}) =>
     CustomPaint(size: Size.square(size), painter: _Stroke(name, color ?? ink));
-TextStyle type(double size, [double weight = 550, Color? color]) =>
-    TextStyle(
-      fontFamily: 'Vazirmatn',
-      fontVariations: [ui.FontVariation('wght', weight)],
-      fontSize: size,
-      height: 1.7,
-      letterSpacing: 0,
-      color: color ?? ink,
-    );
+TextStyle type(double size, [double weight = 550, Color? color]) => TextStyle(
+  fontFamily: 'Vazirmatn',
+  fontVariations: [ui.FontVariation('wght', weight)],
+  fontSize: size,
+  height: 1.7,
+  letterSpacing: 0,
+  color: color ?? ink,
+);
 TextStyle get small => type(12, 470, quiet);
 const space10 = SizedBox(width: 10, height: 10);
 const space6 = SizedBox(width: 6, height: 6);
@@ -211,11 +210,7 @@ class BloomNav extends StatelessWidget {
                                     children: [
                                       glyph(
                                         icons[i],
-                                        color: Color.lerp(
-                                          ink,
-                                          inverseInk,
-                                          v,
-                                        )!,
+                                        color: Color.lerp(ink, inverseInk, v)!,
                                       ),
                                       Flexible(
                                         child: ClipRect(
@@ -484,7 +479,9 @@ class Today extends StatelessWidget {
                                 alignment: Alignment.center,
                                 decoration: surface(
                                   radius: 18,
-                                  color: done.contains(i) ? (night ? lilac : violet) : glass,
+                                  color: done.contains(i)
+                                      ? (night ? lilac : violet)
+                                      : glass,
                                 ),
                                 child: AnimatedSwitcher(
                                   duration: motion(context, 180),
@@ -598,9 +595,9 @@ class Today extends StatelessWidget {
                       child: Container(
                         decoration: surface(
                           gradient: LinearGradient(
-                          begin: Alignment.topRight,
-                          end: Alignment.bottomLeft,
-                          colors: [card, sand],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                            colors: [card, sand],
                           ),
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 8),

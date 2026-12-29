@@ -50,7 +50,7 @@ class _AdvicePageState extends State<AdvicePage> {
   static const vault = FlutterSecureStorage();
   static const slot = 'dermis.aimony.v1';
 
-  Future<String?> activate() async {
+  Future<String?> activateGuide() async {
     final saved = await vault.read(key: slot);
     if (saved != null || !mounted) return saved;
     String value = '';
@@ -58,21 +58,35 @@ class _AdvicePageState extends State<AdvicePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('فعال‌سازی بررسی آنلاین'),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('کلید شخصی آیمونی را یک‌بار وارد کنید. کلید در حافظه‌ی امن گوشی ذخیره می‌شود.', style: hint),
-          gap,
-          TextField(
-            obscureText: true,
-            enableSuggestions: false,
-            autocorrect: false,
-            textDirection: TextDirection.ltr,
-            onChanged: (v) => value = v.trim(),
-            decoration: const InputDecoration(labelText: 'کلید آیمونی'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'کلید شخصی آیمونی را یک‌بار وارد کنید. کلید در حافظه‌ی امن گوشی ذخیره می‌شود.',
+                style: hint,
+              ),
+              gap,
+              TextField(
+                obscureText: true,
+                enableSuggestions: false,
+                autocorrect: false,
+                textDirection: TextDirection.ltr,
+                onChanged: (v) => value = v.trim(),
+                decoration: const InputDecoration(labelText: 'کلید آیمونی'),
+              ),
+            ],
           ),
-        ])),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, value), child: const Text('ادامه')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, value),
+            child: const Text('ادامه'),
+          ),
         ],
       ),
     );
@@ -81,7 +95,11 @@ class _AdvicePageState extends State<AdvicePage> {
   @override
   void initState() {
     super.initState();
-    if (online) { loading = false; } else { load(); }
+    if (online) {
+      loading = false;
+    } else {
+      load();
+    }
   }
 
   Future<void> load() async {
@@ -204,7 +222,7 @@ class _AdvicePageState extends State<AdvicePage> {
     });
     bool current() => mounted && request == client;
     try {
-      final token = direct ? await activate() : null;
+      final token = direct ? await activateGuide() : null;
       if (direct && token == null) return;
       if (!current()) return;
       final answers = target == null
@@ -213,7 +231,11 @@ class _AdvicePageState extends State<AdvicePage> {
           ? widget.answers!
           : care.resume.answers(target.id);
       final guide = await GuideService(client)
-          .generate(prompt(target, answers, onlinePhoto: online), photo: widget.onlinePhoto, token: token)
+          .generate(
+            prompt(target, answers, onlinePhoto: online),
+            photo: widget.onlinePhoto,
+            token: token,
+          )
           .timeout(const Duration(seconds: 90));
       if (!current()) return;
       if (token != null) await vault.write(key: slot, value: token);
@@ -224,7 +246,9 @@ class _AdvicePageState extends State<AdvicePage> {
       if (current()) editing = false;
     } catch (e) {
       if (e is ActivationError) {
-        try { await vault.delete(key: slot); } catch (_) {}
+        try {
+          await vault.delete(key: slot);
+        } catch (_) {}
       }
       if (current()) {
         error = switch (e) {
@@ -332,37 +356,68 @@ class _AdvicePageState extends State<AdvicePage> {
                         guide: guide,
                       ),
                       TextButton(
-                          onPressed: () => setState(() => editing = true),
-                          child: const Text('ساخت برنامه‌ی تازه'),
-                        ),
+                        onPressed: () => setState(() => editing = true),
+                        child: const Text('ساخت برنامه‌ی تازه'),
+                      ),
                     ] else if (index >= 0)
                       panel([
                         const Text('بررسی نیمه‌آنلاین', style: sub),
-                        const Text('فقط نتیجه‌ی اندازه‌گیری روی گوشی و پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.',style: hint),
+                        const Text(
+                          'فقط نتیجه‌ی اندازه‌گیری روی گوشی و پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.',
+                          style: hint,
+                        ),
                         gap,
-                        FilledButton(onPressed: run,child: const Text('ساخت برنامه')),
+                        FilledButton(
+                          onPressed: run,
+                          child: const Text('ساخت برنامه'),
+                        ),
                         if (guide != null)
-                          TextButton(onPressed: () => setState(() => editing = false), child: const Text('برنامه‌ی ذخیره‌شده')),
+                          TextButton(
+                            onPressed: () => setState(() => editing = false),
+                            child: const Text('برنامه‌ی ذخیره‌شده'),
+                          ),
                       ])
                     else ...[
                       if (!online) panel([const ModelControl(guide: true)]),
                       if (online)
-                        ClipRRect(borderRadius: BorderRadius.circular(24), child: Image.memory(widget.onlinePhoto!, height: 200, fit: BoxFit.contain)),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: Image.memory(
+                            widget.onlinePhoto!,
+                            height: 200,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
                       gap,
                       panel([
-                        Text(online ? 'بررسی کاملاً آنلاین' : 'برنامه‌ی پایه بدون عکس', style: sub),
-                        Text(online ? 'نسخه‌ی کوچک‌شده‌ی عکس و پاسخ‌های انتخابی برای بررسی و ساخت برنامه به آیمونی ارسال می‌شوند.' : 'فقط پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.', style: hint),
+                        Text(
+                          online
+                              ? 'بررسی کاملاً آنلاین'
+                              : 'برنامه‌ی پایه بدون عکس',
+                          style: sub,
+                        ),
+                        Text(
+                          online
+                              ? 'نسخه‌ی کوچک‌شده‌ی عکس و پاسخ‌های انتخابی برای بررسی و ساخت برنامه به آیمونی ارسال می‌شوند.'
+                              : 'فقط پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.',
+                          style: hint,
+                        ),
                         gap,
                         FilledButton(
-                          onPressed: !online && basicAnswers.isEmpty ? null : run,
-                          child: Text(online ? 'ارسال عکس و ساخت برنامه' : 'ساخت برنامه‌ی پایه'),
+                          onPressed: !online && basicAnswers.isEmpty
+                              ? null
+                              : run,
+                          child: Text(
+                            online
+                                ? 'ارسال عکس و ساخت برنامه'
+                                : 'ساخت برنامه‌ی پایه',
+                          ),
                         ),
                       ]),
                       gap,
                       Questions(basicAnswers, onChange: () => setState(() {})),
                     ],
                     if (!online && !busy) archives(),
-
                   ],
                 ),
         ),

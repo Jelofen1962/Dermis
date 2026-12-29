@@ -30,17 +30,28 @@ class GuideService {
 
   static final direct = Uri.https('genai.aimony.ir', '/v1/ask');
 
-  Future<Guide> generate(String prompt, {Uint8List? photo, String? token}) async {
+  Future<Guide> generate(
+    String prompt, {
+    Uint8List? photo,
+    String? token,
+  }) async {
     if (token != null) {
-      if (!RegExp(r'^[!-~]{8,512}$').hasMatch(token)) throw const ActivationError();
+      if (!RegExp(r'^[!-~]{8,512}$').hasMatch(token))
+        throw const ActivationError();
       final request = http.MultipartRequest('POST', direct)
         ..followRedirects = false
         ..headers['Authorization'] = 'Bearer $token'
         ..fields['model'] = 'gemini-4-hydrogen-medium'
         ..fields['prompt'] = prompt;
       if (photo != null) {
-        request.files.add(http.MultipartFile.fromBytes('image', photo,
-          filename: 'scan.jpg', contentType: MediaType('image', 'jpeg')));
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            photo,
+            filename: 'scan.jpg',
+            contentType: MediaType('image', 'jpeg'),
+          ),
+        );
       }
       return send(request, token);
     }
@@ -80,17 +91,30 @@ class GuideService {
     final body = utf8.decode(bytes.takeBytes());
     if (token != null && body.contains(token)) throw const FormatException();
     dynamic json = jsonDecode(body);
-    if (token != null && json is Map && !json.containsKey('explanation') && json['retake'] != true) {
+    if (token != null &&
+        json is Map &&
+        !json.containsKey('explanation') &&
+        json['retake'] != true) {
       final parts = json['candidates']?[0]?['content']?['parts'] as List?;
-      json = json['text'] ?? json['answer'] ?? json['response'] ??
-        parts?.where((part) => part['thought'] != true).map((part) => part['text'] ?? '').join();
+      json =
+          json['text'] ??
+          json['answer'] ??
+          json['response'] ??
+          parts
+              ?.where((part) => part['thought'] != true)
+              .map((part) => part['text'] ?? '')
+              .join();
     }
     if (json is String) {
-      json = jsonDecode(json.trim().replaceAll(RegExp(r'^```(?:json)?\s*|\s*```$'), ''));
+      json = jsonDecode(
+        json.trim().replaceAll(RegExp(r'^```(?:json)?\s*|\s*```$'), ''),
+      );
     }
     if (json is! Map<String, dynamic>) throw const FormatException();
     if (json['retake'] == true) {
-      throw const ProviderError('لطفاً یک عکس واضح از روبه‌رو و در نور ملایم بگیرید.');
+      throw const ProviderError(
+        'لطفاً یک عکس واضح از روبه‌رو و در نور ملایم بگیرید.',
+      );
     }
     return Guide(json);
   }

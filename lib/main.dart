@@ -81,13 +81,13 @@ class Dermis extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: Care.shared.dark,
     builder: (_, dark, __) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: studioTheme(),
-    locale: const Locale('fa'),
-    supportedLocales: const [Locale('fa')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    builder: (_, child) => CanvasPage(child!),
-    home: const Welcome(),
+      debugShowCheckedModeBanner: false,
+      theme: studioTheme(),
+      locale: const Locale('fa'),
+      supportedLocales: const [Locale('fa')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (_, child) => CanvasPage(child!),
+      home: const Welcome(),
     ),
   );
 }
@@ -656,7 +656,8 @@ class _PhotoPageState extends State<PhotoPage> {
         return;
       }
     } catch (_) {
-      if (mounted) setState(() => problem = 'بررسی شروع نشد. دوباره تلاش کنید.');
+      if (mounted)
+        setState(() => problem = 'بررسی شروع نشد. دوباره تلاش کنید.');
       return;
     } finally {
       preparing = false;
@@ -737,7 +738,11 @@ class _PhotoPageState extends State<PhotoPage> {
           committing = false;
         });
     }
-    if (mounted && mode == ScanMode.hybrid && !cancelled && problem == null && committingDone) {
+    if (mounted &&
+        mode == ScanMode.hybrid &&
+        !cancelled &&
+        problem == null &&
+        committingDone) {
       recommendations();
     }
   }
@@ -1092,7 +1097,9 @@ class _PhotoPageState extends State<PhotoPage> {
       gap,
       panel([
         SwitchListTile.adaptive(
-          secondary: Icon(night ? CupertinoIcons.moon_fill : CupertinoIcons.sun_max),
+          secondary: Icon(
+            night ? CupertinoIcons.moon_fill : CupertinoIcons.sun_max,
+          ),
           title: const Text('حالت تاریک'),
           value: night,
           onChanged: (value) {
@@ -1116,9 +1123,10 @@ class _PhotoPageState extends State<PhotoPage> {
             }),
             subtitle: Text(switch (mode) {
               ScanMode.online => 'بررسی عکس و ساخت برنامه با آیمونی',
-              ScanMode.hybrid => 'اندازه‌گیری روی گوشی و ساخت برنامه بدون ارسال عکس',
+              ScanMode.hybrid =>
+                'اندازه‌گیری روی گوشی و ساخت برنامه بدون ارسال عکس',
               ScanMode.local => 'بررسی آفلاین با مدل‌های دانلودشده',
-            },style: hint),
+            }, style: hint),
             onChanged: (value) {
               care.mode = value!;
               care.skipOffer = false;

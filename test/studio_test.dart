@@ -27,6 +27,9 @@ void main() {
     await first.load();
     first.name = 'مهسا';
     first.autoSave = false;
+    first.dark.value = true;
+    first.skipOffer = true;
+    first.mode = ScanMode.online;
     await first.install('1', Guide(jsonDecode(sample)));
     first.done['2026-01-01'] = {0};
     await first.persist();
@@ -34,6 +37,9 @@ void main() {
     await second.load();
     expect(second.name, first.name);
     expect(second.autoSave, isFalse);
+    expect(second.dark.value, isTrue);
+    expect(second.skipOffer, isTrue);
+    expect(second.mode, ScanMode.online);
     expect(second.guides['1']!.products, hasLength(2));
     expect(second.steps.last.product, 'کرم');
     expect(second.done['2026-01-01'], {0});

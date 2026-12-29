@@ -53,6 +53,7 @@ class _ModelControlState extends State<ModelControl> {
     care.save(context);
     Navigator.pop(context, ScanMode.online);
   }
+
   String? error;
   bool get sheet => widget.initial != null;
 
@@ -190,12 +191,17 @@ class _ModelControlState extends State<ModelControl> {
                   onChanged: (v) => setState(() => remember = v == true),
                   title: const Text('دیگر این پیام را نشان نده'),
                 ),
-                const Text('با «فعلاً نه» بررسی آنلاین را ادامه می‌دهید. ارسال عکس با تأیید شماست.', style: hint),
+                const Text(
+                  'با «فعلاً نه» بررسی آنلاین را ادامه می‌دهید. ارسال عکس با تأیید شماست.',
+                  style: hint,
+                ),
               ],
               if (sheet)
                 TextButton(
                   onPressed: skip,
-                  child: Text(Care.shared.mode == ScanMode.local ? 'بازگشت' : 'فعلاً نه'),
+                  child: Text(
+                    Care.shared.mode == ScanMode.local ? 'بازگشت' : 'فعلاً نه',
+                  ),
                 ),
             ],
           ],

@@ -41,7 +41,7 @@
 
 ## English
 
-Dermis helps you compare photos over time and follow a morning and evening routine. It analyzes photos on your phone, works offline and displays dates in the Solar Hijri calendar. The interface is in Persian. The screenshots above show sample data from the previous release.
+Dermis helps you compare photos over time and follow a morning and evening routine. It offers online, hybrid and offline photo scans and displays dates in the Solar Hijri calendar. The interface is in Persian. The screenshots above show sample data from the previous release.
 
 ### Install
 
@@ -52,7 +52,7 @@ Dermis helps you compare photos over time and follow a morning and evening routi
 3. Create your local profile. Adding a profile photo is optional.
 4. For photo measurements choose **دانلود مدل‌ها** on the first scan or in **فضای من**. The app shows the download size and required free space. Use Wi-Fi and keep the app open until the download finishes. The five models run offline after installation. Turn them off in **فضای من** to pause new measurements while keeping the files and saved scans.
 
-The calendar and basic routine work without a download. Where the online guide service is configured, you can also request a basic plan from your answers alone.
+The calendar and basic routine work without a download. You can also request a basic online plan from your answers alone.
 
 > **Before updating** — Evaluation builds use temporary signing keys. Android may reject an update signed with a different key. Uninstalling clears local photos, history and plans. Export any reports you need first. PDFs cannot restore the journal.
 
@@ -68,14 +68,20 @@ History auto-save is on by default. Turn it off under **فضای من** to save 
 
 Open **راهنمای مراقبت** from the analysis or your profile. Swipe through the summary, products and routine. In Calendar, tap a step for usage instructions.
 
-Online guides use Aimony Gemini. Building a plan sends measurements and optional scan answers after you confirm. Sending the original photo is a separate choice. The original can contain location metadata. [Relay configuration](TECHNICAL.md#network-and-privacy)
+Under **فضای من**, switch on dark mode and choose how to scan.
+
+- **کاملاً آنلاین** sends a resized JPEG and selected answers to Aimony after you confirm. You can get here from **فعلاً نه** on the download sheet. Uncheck the reminder box to see the offer next time.
+- **نیمه‌آنلاین** uses downloaded models to measure the photo. Only measurements and selected answers go online when you confirm the plan.
+- **روی گوشی** runs the scan offline and opens the local report. Online guidance remains a separate action.
+
+When no relay is configured, enter your own Aimony key on the first online request. A successful request saves it in Android secure storage. [Relay configuration](TECHNICAL.md#network-and-privacy)
 
 <a id="fa"></a>
 <div dir="rtl" lang="fa">
 
 <h2>راهنمای فارسی</h2>
 
-<p>با درمیس می‌توانید عکس‌هایتان را در طول زمان مقایسه کنید و برای مراقبت صبح و شب برنامه داشته باشید. بررسی عکس روی گوشی و بدون اینترنت انجام می‌شود. تقویم برنامه شمسی است و تصویرهای بالا با داده‌های نمونه تهیه شده‌اند.</p>
+<p>با درمیس می‌توانید عکس‌هایتان را در طول زمان مقایسه کنید و برای مراقبت صبح و شب برنامه داشته باشید. در «فضای من» می‌توانید حالت تاریک و روش بررسی عکس را انتخاب کنید. تقویم برنامه شمسی است و تصویرهای بالا با داده‌های نمونه تهیه شده‌اند.</p>
 
 <h3>نصب برنامه</h3>
 
@@ -103,7 +109,7 @@ Online guides use Aimony Gemini. Building a plan sends measurements and optional
 
 <p>ذخیره‌ی خودکار تاریخچه به‌صورت پیش‌فرض روشن است. اگر ترجیح می‌دهید هر بار خودتان درباره‌ی ذخیره تصمیم بگیرید، این گزینه را در «فضای من» خاموش کنید. عکس‌ها، پروفایل و برنامه‌های مراقبتی روی گوشی می‌مانند. مختصات نقاط چهره در تاریخچه ذخیره نمی‌شود.</p>
 
-<p>از صفحهٔ بررسی، «راهنمای مراقبت» را باز کنید. خلاصه، محصولات و برنامه در کارت‌های ورق‌زدنی نمایش داده می‌شوند. برای دیدن روش استفاده، در تقویم روی نام محصول بزنید. ساخت راهنمای آنلاین با تأیید شما انجام می‌شود. افزودن عکس اصلی اختیاری است و فایل اصلی ممکن است اطلاعات مکان داشته باشد.</p>
+<p>از صفحهٔ بررسی، «راهنمای مراقبت» را باز کنید. خلاصه، محصولات و برنامه در کارت‌های ورق‌زدنی نمایش داده می‌شوند. برای دیدن روش استفاده، در تقویم روی نام محصول بزنید. ساخت راهنمای آنلاین با تأیید شما انجام می‌شود. در حالت آنلاین نسخه‌ی کوچک‌شده‌ی عکس و در حالت نیمه‌آنلاین فقط نتیجه‌ی اندازه‌گیری و پاسخ‌های انتخابی ارسال می‌شوند. گزینه‌ی «فعلاً نه» شما را به بررسی آنلاین می‌برد. برای دیدن دوباره‌ی پیام دانلود، «پیشنهاد دانلود مدل‌ها» را در «فضای من» روشن کنید.</p>
 
 </div>
 

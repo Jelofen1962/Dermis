@@ -1,0 +1,18 @@
+<resources>
+    <style name="DermisLaunch" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#16141A</item>
+        <item name="android:statusBarColor">#16141A</item>
+        <item name="android:navigationBarColor">#16141A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#16141A</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+    <style name="DermisNormal" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#16141A</item>
+        <item name="android:statusBarColor">#16141A</item>
+        <item name="android:navigationBarColor">#16141A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

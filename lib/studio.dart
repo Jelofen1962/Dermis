@@ -29,16 +29,20 @@ TextTheme studioText() {
 }
 
 ThemeData studioTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: violet,brightness: night ? Brightness.dark : Brightness.light).copyWith(
-    primary: ink,
-    onPrimary: inverseInk,
-    primaryContainer: lilac,
-    onPrimaryContainer: ink,
-    secondaryContainer: lilac,
-    onSecondaryContainer: ink,
-    surface: card,
-    onSurface: ink,
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: violet,
+        brightness: night ? Brightness.dark : Brightness.light,
+      ).copyWith(
+        primary: ink,
+        onPrimary: inverseInk,
+        primaryContainer: lilac,
+        onPrimaryContainer: ink,
+        secondaryContainer: lilac,
+        onSecondaryContainer: ink,
+        surface: card,
+        onSurface: ink,
+      );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -186,27 +190,56 @@ class BloomSplash extends StatelessWidget {
         duration: reduce ? Duration.zero : const Duration(milliseconds: 940),
         builder: (context, t, child) {
           final rise = Curves.easeOutCubic.transform(t);
-          final reveal = const Interval(.32, .92, curve: Curves.easeOut).transform(t);
+          final reveal = const Interval(
+            .32,
+            .92,
+            curve: Curves.easeOut,
+          ).transform(t);
           return DecoratedBox(
             decoration: BoxDecoration(
               gradient: RadialGradient(
                 radius: .16 + .64 * rise,
-                colors: [Color.lerp(background, night ? lilac : Colors.white, .78 * rise)!,background],
+                colors: [
+                  Color.lerp(
+                    background,
+                    night ? lilac : Colors.white,
+                    .78 * rise,
+                  )!,
+                  background,
+                ],
               ),
             ),
             child: Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Opacity(opacity: rise, child: Transform.scale(scale: .86 + .14 * rise, child: child)),
-                const SizedBox(height: 14),
-                Opacity(opacity: reveal, child: Transform.translate(
-                  offset: Offset(0, 10 * (1 - reveal)),
-                  child: Text('درمیس',style: type(24, 800)),
-                )),
-              ]),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Opacity(
+                    opacity: rise,
+                    child: Transform.scale(
+                      scale: .86 + .14 * rise,
+                      child: child,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Opacity(
+                    opacity: reveal,
+                    child: Transform.translate(
+                      offset: Offset(0, 10 * (1 - reveal)),
+                      child: Text('درمیس', style: type(24, 800)),
+                    ),
+                  ),
+                ],
+              ),
             ),
           );
         },
-        child: Image.asset('icon.png',width: 86,height: 86,cacheWidth: 258,excludeFromSemantics: true),
+        child: Image.asset(
+          'icon.png',
+          width: 86,
+          height: 86,
+          cacheWidth: 258,
+          excludeFromSemantics: true,
+        ),
       ),
     );
   }
@@ -228,7 +261,11 @@ class _WelcomeState extends State<Welcome> {
 
   Future<void> start() async {
     try {
-      final reduce = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+      final reduce = WidgetsBinding
+          .instance
+          .platformDispatcher
+          .accessibilityFeatures
+          .disableAnimations;
       await Future.wait([
         Care.shared.load(),
         if (!reduce) Future<void>.delayed(const Duration(milliseconds: 1000)),
@@ -281,9 +318,9 @@ class _IntroPreviewState extends State<_IntroPreview> {
       'برنامه‌ی صبح و شب را در تقویم دنبال کنید.',
     ),
     (
-      CupertinoIcons.lock,
-      'عکس در اختیار شماست',
-      'بررسی روی گوشی انجام می‌شود. ارسال به راهنما با اجازه‌ی شماست.',
+      CupertinoIcons.slider_horizontal_3,
+      'انتخاب روش بررسی',
+      'آنلاین یا روی گوشی، روش بررسی را در فضای من انتخاب کنید.',
     ),
   ];
 
@@ -768,10 +805,7 @@ class _RoutineState extends State<Routine> {
                         child: FractionallySizedBox(
                           widthFactor: .5,
                           child: Container(
-                            decoration: surface(
-                              color: glass,
-                              radius: 40,
-                            ),
+                            decoration: surface(color: glass, radius: 40),
                           ),
                         ),
                       ),
