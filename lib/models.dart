@@ -273,7 +273,8 @@ Future<void> selectMode(BuildContext context, ScanMode mode) async {
 }
 
 class ScanSelector extends StatefulWidget {
-  const ScanSelector({super.key});
+  const ScanSelector({super.key, this.message});
+  final String? message;
   @override
   State<ScanSelector> createState() => _ScanSelectorState();
 }
@@ -377,7 +378,7 @@ class _ScanSelectorState extends State<ScanSelector> {
                       ? 'اسکن عمیق تا پنج ناحیه'
                       : 'اسکن عمیق · نیاز به دانلود مدل‌ها';
                   return Text(
-                    label,
+                    widget.message ?? label,
                     textAlign: TextAlign.center,
                     style: hint.copyWith(color: quiet),
                   );

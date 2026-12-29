@@ -336,6 +336,131 @@ class Today extends StatelessWidget {
     final progress = steps.isEmpty ? 0.0 : done.length / steps.length;
     final tight = compact(context);
     final narrow = MediaQuery.sizeOf(context).width < 365;
+    final photoRow = Rise(
+      SizedBox(
+        height: math.max(
+          tight ? 144.0 : 160.0,
+          MediaQuery.textScalerOf(context).scale(138),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Press(
+                onTap: photo,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(30),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      portrait,
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [.22, 1],
+                            colors: [Colors.transparent, Color(0xcc130b18)],
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.all(narrow ? 10 : 14),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              last == null
+                                  ? 'شروعی دلنشین'
+                                  : 'آخرین بررسی، ${persianDate(last!)}',
+                              style: small.copyWith(color: Colors.white),
+                            ),
+                            Text(
+                              last == null ? 'بررسی عکس' : 'پوست از نزدیک',
+                              style: titleStyle.copyWith(
+                                fontSize: 14,
+                                height: 1.6,
+                                color: Colors.white,
+                                fontVariations: const [
+                                  ui.FontVariation('wght', 650),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            space10,
+            if (actions != null)
+              Expanded(
+                child: Container(
+                  decoration: surface(
+                    gradient: LinearGradient(
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                      colors: [card, sand],
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: actions,
+                ),
+              )
+            else
+              Expanded(
+                child: Press(
+                  onTap: calendar,
+                  child: Container(
+                    decoration: surface(
+                      gradient: LinearGradient(
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                        colors: [card, sand],
+                      ),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    alignment: Alignment.center,
+                    child: AnimatedSwitcher(
+                      duration: motion(context, 220),
+                      child: Column(
+                        key: ValueKey(next),
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (next != null)
+                            Bottle(next.kind)
+                          else
+                            glyph('check'),
+                          const SizedBox(height: 6),
+                          Text(
+                            next == null
+                                ? 'امروز'
+                                : 'قدم بعدی، ${clock(stepMinute(steps, next))}',
+                            style: small,
+                          ),
+                          Text(
+                            next == null
+                                ? 'مراقبت امروز کامل شد'
+                                : fa(next.product),
+                            style: type(15, 680),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      delay: 40,
+    );
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 26, 16, 12),
       children: [
@@ -385,7 +510,7 @@ class Today extends StatelessWidget {
           ),
         ),
         SizedBox(height: tight ? 14 : 22),
-        if (problem != null) ...[
+        if (problem != null && actions == null) ...[
           panel([Text(problem!, style: sub)]),
           space10,
         ],
@@ -452,6 +577,12 @@ class Today extends StatelessWidget {
           ),
           delay: 40,
         ),
+        if (actions != null) ...[
+          space10,
+          ScanSelector(message: problem),
+          space10,
+          photoRow,
+        ],
         SizedBox(height: tight ? 8 : 16),
         Row(
           children: [
@@ -548,133 +679,7 @@ class Today extends StatelessWidget {
           ),
           delay: 40,
         ),
-        SizedBox(height: tight ? 14 : 22),
-        if (actions != null) ...[const ScanSelector(), space10],
-        Rise(
-          SizedBox(
-            height: math.max(
-              tight ? 144.0 : 160.0,
-              MediaQuery.textScalerOf(context).scale(138),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Press(
-                    onTap: photo,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(30),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          portrait,
-                          const DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                stops: [.22, 1],
-                                colors: [Colors.transparent, Color(0xcc130b18)],
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: EdgeInsets.all(narrow ? 10 : 14),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  last == null
-                                      ? 'شروعی دلنشین'
-                                      : 'آخرین بررسی، ${persianDate(last!)}',
-                                  style: small.copyWith(color: Colors.white),
-                                ),
-                                Text(
-                                  last == null ? 'بررسی عکس' : 'پوست از نزدیک',
-                                  style: titleStyle.copyWith(
-                                    fontSize: 14,
-                                    height: 1.6,
-                                    color: Colors.white,
-                                    fontVariations: const [
-                                      ui.FontVariation('wght', 650),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                space10,
-                if (actions != null)
-                  Expanded(
-                    child: Container(
-                      decoration: surface(
-                        gradient: LinearGradient(
-                          begin: Alignment.topRight,
-                          end: Alignment.bottomLeft,
-                          colors: [card, sand],
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: actions,
-                    ),
-                  )
-                else
-                  Expanded(
-                    child: Press(
-                      onTap: calendar,
-                      child: Container(
-                        decoration: surface(
-                          gradient: LinearGradient(
-                            begin: Alignment.topRight,
-                            end: Alignment.bottomLeft,
-                            colors: [card, sand],
-                          ),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        alignment: Alignment.center,
-                        child: AnimatedSwitcher(
-                          duration: motion(context, 220),
-                          child: Column(
-                            key: ValueKey(next),
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (next != null)
-                                Bottle(next.kind)
-                              else
-                                glyph('check'),
-                              const SizedBox(height: 6),
-                              Text(
-                                next == null
-                                    ? 'امروز'
-                                    : 'قدم بعدی، ${clock(stepMinute(steps, next))}',
-                                style: small,
-                              ),
-                              Text(
-                                next == null
-                                    ? 'مراقبت امروز کامل شد'
-                                    : fa(next.product),
-                                style: type(15, 680),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          delay: 40,
-        ),
+        if (actions == null) ...[SizedBox(height: tight ? 14 : 22), photoRow],
       ],
     );
   }
