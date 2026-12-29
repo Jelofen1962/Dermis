@@ -41,12 +41,16 @@ void main() {
     await t.tap(find.text('دانلود مدل‌ها'));
     await t.pumpAndSettle();
     expect(downloads, 1);
-    await t.tap(find.byType(SwitchListTile));
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: ScanSelector())));
+    await t.pumpAndSettle();
+    await t.tap(find.text('آنلاین'));
     await t.pumpAndSettle();
     expect(enabled, isFalse);
-    await t.tap(find.byType(SwitchListTile));
+    expect(Care.shared.mode, ScanMode.online);
+    await t.tap(find.text('هوشمند'));
     await t.pumpAndSettle();
     expect(enabled, isTrue);
+    expect(Care.shared.mode, ScanMode.smart);
     expect(downloads, 1);
   });
 }

@@ -17,12 +17,16 @@ class ScanWait extends StatefulWidget {
     this.progress,
     this.cancel,
     this.questions,
+    this.ai = false,
+    this.phase = 0,
   });
   final ImageProvider? photo;
   final String stage;
   final double? progress;
   final VoidCallback? cancel;
   final Widget? questions;
+  final bool ai;
+  final int phase;
 
   @override
   State<ScanWait> createState() => _ScanWaitState();
@@ -120,11 +124,36 @@ class _ScanWaitState extends State<ScanWait>
                 )
               else
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 54),
-                  child: Icon(
-                    CupertinoIcons.viewfinder,
-                    size: 68,
-                    color: heading,
+                  padding: const EdgeInsets.symmetric(vertical: 36),
+                  child: Center(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: motion(context, 300),
+                      curve: Curves.easeOutBack,
+                      builder: (_, v, child) =>
+                          Transform.scale(scale: .72 + .28 * v, child: child),
+                      child: Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: card,
+                          boxShadow: [
+                            BoxShadow(
+                              color: violet.withAlpha(64),
+                              blurRadius: 28,
+                              spreadRadius: 5,
+                            ),
+                          ],
+                        ),
+                        child: Image.asset(
+                          'icon.png',
+                          height: 62,
+                          width: 62,
+                          errorBuilder: (_, _, _) =>
+                              Icon(CupertinoIcons.wand_stars, color: heading),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               Padding(
@@ -132,43 +161,99 @@ class _ScanWaitState extends State<ScanWait>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        widget.stage,
-                        style: hint.copyWith(color: quiet),
-                      ),
+                    Text(
+                      widget.ai ? 'راهنمای مراقبت' : 'اسکن هوشمند',
+                      style: titleStyle.copyWith(color: heading),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      widget.photo != null
-                          ? 'پوست شما از نزدیک'
-                          : 'راهنمای مراقبت',
-                      style: titleStyle.copyWith(color: heading, fontSize: 25),
+                    Semantics(
+                      liveRegion: true,
+                      child: AnimatedSwitcher(
+                        duration: motion(context, 190),
+                        layoutBuilder: (child, _) =>
+                            child ?? const SizedBox.shrink(),
+                        child: Text(
+                          widget.stage,
+                          key: ValueKey(widget.stage),
+                          style: hint.copyWith(color: quiet),
+                        ),
+                      ),
                     ),
                     gap,
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 0, end: value ?? 0),
-                            duration: motion(context),
-                            builder: (_, v, child) => LinearProgressIndicator(
-                              value: value == null ? null : v,
-                              minHeight: 6,
-                              borderRadius: BorderRadius.circular(8),
-                              color: night ? violet : const Color(0xff9469c0),
-                              backgroundColor: lilac,
+                    if (widget.ai)
+                      Row(
+                        children: [
+                          for (final (i, label) in const [
+                            'عکس',
+                            'تفسیر',
+                            'روتین',
+                          ].indexed)
+                            Expanded(
+                              child: AnimatedContainer(
+                                duration: motion(context, 230),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: i == widget.phase ? lilac : card,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Icon(
+                                      i < widget.phase
+                                          ? CupertinoIcons.check_mark
+                                          : i == 0
+                                          ? CupertinoIcons.photo
+                                          : i == 1
+                                          ? CupertinoIcons.wand_stars
+                                          : CupertinoIcons.calendar,
+                                      color: i <= widget.phase
+                                          ? heading
+                                          : quiet,
+                                      size: 18,
+                                    ),
+                                    Text(
+                                      label,
+                                      style: hint.copyWith(
+                                        color: i <= widget.phase
+                                            ? heading
+                                            : quiet,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      )
+                    else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0, end: value ?? 0),
+                              duration: motion(context),
+                              builder: (_, v, child) => LinearProgressIndicator(
+                                value: value == null ? null : v,
+                                minHeight: 6,
+                                borderRadius: BorderRadius.circular(8),
+                                color: night ? violet : const Color(0xff9469c0),
+                                backgroundColor: lilac,
+                              ),
                             ),
                           ),
-                        ),
-                        if (value != null) ...[
-                          const SizedBox(width: 14),
-                          Text('${fa((value * 100).round())}٪', style: sub),
+                          if (value != null) ...[
+                            const SizedBox(width: 14),
+                            Text('${fa((value * 100).round())}٪', style: sub),
+                          ],
                         ],
-                      ],
-                    ),
+                      ),
                     gap,
+                    if (widget.questions case final questions?) questions,
                     TextButton(
                       onPressed: () =>
                           setState(() => tip = (tip + 1) % tips.length),
@@ -187,8 +272,6 @@ class _ScanWaitState extends State<ScanWait>
                         ],
                       ),
                     ),
-                    gap,
-                    if (widget.questions case final questions?) questions,
                     gap,
                   ],
                 ),
@@ -441,13 +524,16 @@ class MirrorResult extends StatefulWidget {
     this.date,
     this.onSmart,
     this.onLayers,
+    this.guideId,
+    this.onBack,
   });
   final Guide guide;
   final ImageProvider? photo;
   final Map<String, Offset> anchors;
   final bool online;
   final DateTime? date;
-  final VoidCallback? onSmart, onLayers;
+  final VoidCallback? onSmart, onLayers, onBack;
+  final String? guideId;
   @override
   State<MirrorResult> createState() => _MirrorResultState();
 }
@@ -456,9 +542,34 @@ class _MirrorResultState extends State<MirrorResult> {
   int index = 0;
   bool original = false;
   bool opening = false;
+  bool applying = false;
+  bool expanded = false;
+  void change(int i) => setState(() {
+    index = i;
+    expanded = false;
+  });
+  Future<void> apply() async {
+    if (applying) return;
+    setState(() => applying = true);
+    try {
+      await Care.shared.install(widget.guideId!, widget.guide);
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('روتین به تقویم اضافه شد.')),
+        );
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ذخیره نشد. دوباره تلاش کنید.')),
+        );
+    } finally {
+      if (mounted) setState(() => applying = false);
+    }
+  }
+
   void pick(String zone) {
     final n = widget.guide.regions.indexWhere((r) => r.zone == zone);
-    setState(() => index = n + 1);
+    change(n + 1);
   }
 
   Future<void> unlock() async {
@@ -471,7 +582,7 @@ class _MirrorResultState extends State<MirrorResult> {
       if (!mounted || mode != ScanMode.smart) return;
       if (widget.onSmart != null) {
         widget.onSmart!();
-        Navigator.pop(context);
+        if (widget.onBack == null) Navigator.pop(context);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -513,9 +624,99 @@ class _MirrorResultState extends State<MirrorResult> {
       'روتین شب',
       'محصولات',
     ];
-    final period = index - regions.length - 1;
-    final routine = period == 0 || period == 1;
-    final products = period == 2;
+    Color tint(int i) => i == regions.length + 1
+        ? sand
+        : i == regions.length + 2
+        ? lilac
+        : card;
+    Widget content(int i) {
+      final period = i - regions.length - 1;
+      final products = period == 2;
+      final routine = period == 0 || period == 1;
+      final note = i > 0 && i <= regions.length ? regions[i - 1] : null;
+      final rows = <Widget>[
+        if (products)
+          for (final p in guide.products.values)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Bottle(p.kind),
+              title: Text(fa(p.name), style: sub),
+              subtitle: Text(fa(p.reason), style: hint),
+              onTap: () => showStepDetails(
+                context,
+                guide.steps[(guide.data['routine'] as List).indexWhere(
+                  (r) => r['product'] == p.id,
+                )],
+              ),
+            )
+        else if (routine)
+          for (final step in guide.steps.where((s) => s.period == period))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Bottle(step.kind),
+              title: Text(fa(step.product), style: sub),
+              subtitle: Text(clock(step.minute)),
+              onTap: () => showStepDetails(context, step),
+            )
+        else if (note != null)
+          Text(fa(note.note), style: hint.copyWith(fontSize: 16))
+        else ...[
+          Text(fa(guide.summary), style: sub.copyWith(fontSize: 18)),
+          const SizedBox(height: 6),
+          Text(fa(guide.why), style: hint),
+          gap,
+          Text(fa(guide.caution), style: hint.copyWith(color: quiet)),
+        ],
+      ];
+      final open = i == index && expanded;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                products
+                    ? Icons.spa_outlined
+                    : routine
+                    ? (period == 0
+                          ? CupertinoIcons.sun_max
+                          : CupertinoIcons.moon)
+                    : CupertinoIcons.wand_stars,
+                size: 19,
+                color: heading,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  note?.title ?? (i == 0 ? 'نگاهی به پوست شما' : labels[i]),
+                  style: sub.copyWith(color: heading),
+                ),
+              ),
+              Text(
+                fa('${i + 1} از ${labels.length}'),
+                style: hint.copyWith(color: quiet),
+              ),
+            ],
+          ),
+          gap,
+          ...rows.take(
+            open
+                ? rows.length
+                : products || routine
+                ? 2
+                : rows.length,
+          ),
+          if ((products || routine) && rows.length > 2)
+            TextButton(
+              onPressed: () => setState(() => expanded = !expanded),
+              child: Text(
+                open ? 'نمایش کمتر' : 'نمایش همه (${fa(rows.length)})',
+              ),
+            ),
+        ],
+      );
+    }
+
     final canOpen = widget.online || widget.onLayers != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -529,7 +730,7 @@ class _MirrorResultState extends State<MirrorResult> {
             metrics: const [],
             metric: 0,
             original: original,
-            back: () => Navigator.maybePop(context),
+            back: widget.onBack ?? () => Navigator.maybePop(context),
             modeLabel: widget.online ? 'آنلاین' : 'هوشمند',
             toggle: () => setState(() => original = !original),
             selectZone: (_) {},
@@ -548,22 +749,60 @@ class _MirrorResultState extends State<MirrorResult> {
                     child: Material(
                       color: const Color(0xdf24202a),
                       borderRadius: BorderRadius.circular(19),
-                      child: IconButton(
-                        tooltip: widget.online
+                      child: Tooltip(
+                        message: widget.online
                             ? 'باز کردن لایه‌های هوشمند'
                             : 'دیدن لایه‌ها',
-                        onPressed: widget.online ? unlock : widget.onLayers,
-                        icon: Badge(
-                          isLabelVisible: widget.online,
-                          backgroundColor: violet,
-                          label: const Icon(
-                            Icons.lock_rounded,
-                            size: 11,
-                            color: plum,
-                          ),
-                          child: const Icon(
-                            Icons.layers_outlined,
-                            color: Colors.white,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(19),
+                          onTap: widget.online ? unlock : widget.onLayers,
+                          child: Container(
+                            width: widget.online ? 78 : 48,
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.all(6),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.layers_outlined,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
+                                if (widget.online) ...[
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: violet,
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.lock_rounded,
+                                            size: 11,
+                                            color: plum,
+                                          ),
+                                          Text(
+                                            ' هوشمند',
+                                            style: TextStyle(
+                                              color: plum,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -571,230 +810,40 @@ class _MirrorResultState extends State<MirrorResult> {
                   ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 42, 16, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final (i, label) in labels.indexed)
-                    Semantics(
-                      selected: i == index,
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: heading,
-                          backgroundColor: i == index
-                              ? lilac
-                              : Colors.transparent,
-                          minimumSize: const Size(52, 44),
-                        ),
-                        onPressed: () => setState(() => index = i),
-                        child: Text(label),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
               GuideDeck(
                 index: index,
                 count: labels.length,
-                onChange: (v) => setState(() => index = v),
-                tint: period == 0
-                    ? sand
-                    : period == 1
-                    ? lilac
-                    : card,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          products
-                              ? Icons.spa_outlined
-                              : routine
-                              ? (period == 0
-                                    ? CupertinoIcons.sun_max
-                                    : CupertinoIcons.moon)
-                              : CupertinoIcons.wand_stars,
-                          size: 21,
-                          color: heading,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
+                onChange: change,
+                tint: tint(index),
+                preview: content,
+                colorAt: tint,
+                labels: labels,
+                child: content(index),
+              ),
+              if (widget.guideId case final id?)
+                ListenableBuilder(
+                  listenable: Care.shared,
+                  builder: (_, _) => Care.shared.applied(id, guide)
+                      ? Center(
                           child: Text(
-                            products
-                                ? 'محصولات پیشنهادی'
-                                : routine
-                                ? labels[index]
-                                : current?.title ?? 'نگاهی به پوست شما',
+                            'روتین فعلی تقویم',
                             style: sub.copyWith(color: heading),
                           ),
-                        ),
-                        Text(
-                          fa('${index + 1} / ${labels.length}'),
-                          style: hint.copyWith(color: quiet),
-                        ),
-                      ],
-                    ),
-                    gap,
-                    if (products)
-                      for (final p in guide.products.values)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Bottle(p.kind),
-                          title: Text(fa(p.name), style: sub),
-                          subtitle: Text(fa(p.reason), style: hint),
-                          onTap: () => showStepDetails(
-                            context,
-                            guide.steps[(guide.data['routine'] as List)
-                                .indexWhere((r) => r['product'] == p.id)],
-                          ),
                         )
-                    else if (routine)
-                      for (final step in guide.steps.where(
-                        (s) => s.period == period,
-                      ))
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Bottle(step.kind),
-                          title: Text(fa(step.product), style: sub),
-                          subtitle: Text(clock(step.minute)),
-                          onTap: () => showStepDetails(context, step),
-                        )
-                    else if (current != null)
-                      Text(fa(current.note), style: hint.copyWith(fontSize: 16))
-                    else ...[
-                      Text(
-                        fa(guide.summary),
-                        style: sub.copyWith(fontSize: 18),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(fa(guide.why), style: hint),
-                      gap,
-                      Text(
-                        fa(guide.caution),
-                        style: hint.copyWith(color: quiet),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              FilledButton.icon(
-                icon: const Icon(CupertinoIcons.sun_max),
-                label: const Text('برنامه‌ی مراقبت'),
-                onPressed: () => details(context, false),
-              ),
-              if (!products)
-                TextButton.icon(
-                  icon: const Icon(CupertinoIcons.chevron_left, size: 16),
-                  label: const Text('محصولات پیشنهادی'),
-                  onPressed: () => details(context, true),
+                      : FilledButton.icon(
+                          onPressed: applying ? null : apply,
+                          icon: const Icon(CupertinoIcons.calendar),
+                          label: const Text('افزودن روتین به تقویم'),
+                        ),
                 ),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  void details(BuildContext context, bool products) {
-    final guide = widget.guide;
-    int period = 0;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheet) => StatefulBuilder(
-        builder: (ctx, update) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        products ? 'محصولات پیشنهادی' : 'روتین روزانه',
-                        style: titleStyle.copyWith(color: heading),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'بستن',
-                      onPressed: () => Navigator.pop(sheet),
-                      icon: const Icon(CupertinoIcons.xmark),
-                    ),
-                  ],
-                ),
-                if (!products) ...[
-                  gap,
-                  SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                        value: 0,
-                        label: Text('صبح'),
-                        icon: Icon(CupertinoIcons.sun_max),
-                      ),
-                      ButtonSegment(
-                        value: 1,
-                        label: Text('شب'),
-                        icon: Icon(CupertinoIcons.moon),
-                      ),
-                    ],
-                    selected: {period},
-                    onSelectionChanged: (v) => update(() => period = v.first),
-                  ),
-                ],
-                gap,
-                if (products)
-                  for (final p in guide.products.values)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Bottle(p.kind),
-                      title: Text(fa(p.name), style: sub),
-                      subtitle: Text(fa(p.reason), style: hint),
-                      trailing: const Icon(
-                        CupertinoIcons.chevron_left,
-                        size: 16,
-                      ),
-                      onTap: () => showStepDetails(
-                        sheet,
-                        guide.steps[(guide.data['routine'] as List).indexWhere(
-                          (r) => r['product'] == p.id,
-                        )],
-                      ),
-                    )
-                else
-                  for (final step in guide.steps.where(
-                    (s) => s.period == period,
-                  ))
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Bottle(step.kind),
-                      title: Text(fa(step.product), style: sub),
-                      subtitle: Text(clock(step.minute), style: hint),
-                      trailing: const Icon(
-                        CupertinoIcons.chevron_left,
-                        size: 16,
-                      ),
-                      onTap: () => showStepDetails(sheet, step),
-                    ),
-                gap,
-                TextButton(
-                  onPressed: () => update(() => products = !products),
-                  child: Text(
-                    products ? 'برنامه‌ی مراقبت' : 'محصولات پیشنهادی',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -807,11 +856,17 @@ class GuideDeck extends StatefulWidget {
     required this.onChange,
     required this.child,
     required this.tint,
+    this.preview,
+    this.colorAt,
+    this.labels,
   });
   final int index, count;
   final ValueChanged<int> onChange;
   final Widget child;
   final Color tint;
+  final Widget Function(int)? preview;
+  final Color Function(int)? colorAt;
+  final List<String>? labels;
   @override
   State<GuideDeck> createState() => _GuideDeckState();
 }
@@ -829,13 +884,51 @@ class _GuideDeckState extends State<GuideDeck>
   double drag = 0;
   bool interacted = false;
 
+  ScrollPosition? position;
+  bool allowed = false;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    hintTimer?.cancel();
-    if (interacted || motion(context) == Duration.zero) return;
-    hintTimer = Timer(const Duration(seconds: 5), () async {
-      if (ModalRoute.of(context)?.isCurrent == false) return;
+    position?.removeListener(scheduleVisibility);
+    position = Scrollable.maybeOf(context)?.position;
+    position?.addListener(scheduleVisibility);
+    allowed =
+        TickerMode.of(context) &&
+        motion(context) != Duration.zero &&
+        ModalRoute.isCurrentOf(context) != false;
+    scheduleVisibility();
+  }
+
+  bool pendingVisibility = false;
+  void scheduleVisibility() {
+    if (pendingVisibility || interacted) return;
+    pendingVisibility = true;
+    // Scroll positions change before the viewport lays out its new children.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      pendingVisibility = false;
+      if (mounted) checkVisibility();
+    });
+  }
+
+  bool visible() {
+    if (!mounted || !allowed || interacted) return false;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return false;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final height = MediaQuery.sizeOf(context).height;
+    return top < height - 125 && top + box.size.height > 125;
+  }
+
+  void checkVisibility() {
+    if (!visible()) {
+      hintTimer?.cancel();
+      hintTimer = null;
+      return;
+    }
+    hintTimer ??= Timer(const Duration(seconds: 5), () async {
+      hintTimer = null;
+      if (!visible()) return;
+      interacted = true;
       await slide.animateTo(
         .13,
         duration: motion(context, 260),
@@ -869,6 +962,7 @@ class _GuideDeckState extends State<GuideDeck>
   @override
   void dispose() {
     hintTimer?.cancel();
+    position?.removeListener(scheduleVisibility);
     slide.dispose();
     super.dispose();
   }
@@ -891,10 +985,12 @@ class _GuideDeckState extends State<GuideDeck>
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(26);
+    final previews = <int, Widget>{};
     return Column(
       children: [
         GestureDetector(
           key: const ValueKey('guideDeck'),
+          behavior: HitTestBehavior.opaque,
           onHorizontalDragStart: (_) {
             if (!moving) {
               interrupt();
@@ -919,63 +1015,87 @@ class _GuideDeckState extends State<GuideDeck>
             }
           },
           child: AnimatedSize(
+            clipBehavior: Clip.none,
             duration: motion(context, 230),
             alignment: Alignment.topCenter,
             curve: Curves.easeOutCubic,
-            child: Stack(
-              children: [
-                for (final i in [2, 1])
-                  PositionedDirectional(
-                    start: 11.0 * i,
-                    end: 11.0 * i,
-                    top: 16,
-                    bottom: 16.0 - 8 * i,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Color.lerp(violet, paper, i == 1 ? 0.36 : 0.62),
-                        borderRadius: radius,
-                      ),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: AnimatedBuilder(
-                    animation: slide,
-                    builder: (_, child) => FractionalTranslation(
-                      translation: Offset(slide.value, 0),
-                      child: Transform.rotate(
-                        angle: slide.value * .095,
-                        alignment: Alignment.bottomCenter,
-                        child: Opacity(
-                          opacity: (1 - slide.value.abs() * slide.value.abs())
-                              .clamp(0, 1)
-                              .toDouble(),
-                          child: child,
-                        ),
-                      ),
-                    ),
-                    child: TweenAnimationBuilder<double>(
-                      key: ValueKey(widget.index),
-                      tween: Tween(begin: 0, end: 1),
-                      duration: motion(context, 210),
-                      curve: Curves.easeOutCubic,
-                      builder: (_, t, child) => Transform.scale(
-                        scale: .94 + .06 * t,
-                        child: Opacity(opacity: t, child: child),
-                      ),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 172),
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: widget.tint,
-                          borderRadius: radius,
-                        ),
-                        child: widget.child,
-                      ),
-                    ),
-                  ),
+            child: AnimatedBuilder(
+              animation: slide,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 236),
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: widget.tint,
+                  borderRadius: radius,
                 ),
-              ],
+                child: widget.child,
+              ),
+              builder: (_, front) {
+                final shift = slide.value;
+                final delta = shift < 0 ? -1 : 1;
+                final amount = shift.abs();
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (final depth in [2, 1])
+                      if (widget.preview != null)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: ExcludeSemantics(
+                              child: Builder(
+                                builder: (_) {
+                                  final i =
+                                      (widget.index + delta * depth) %
+                                      widget.count;
+                                  final distance = depth - amount;
+                                  return Transform.translate(
+                                    offset: Offset(0, -15 * distance),
+                                    child: Transform.scale(
+                                      alignment: Alignment.topCenter,
+                                      scale: 1 - .065 * distance,
+                                      child: ClipRRect(
+                                        borderRadius: radius,
+                                        child: ColoredBox(
+                                          color: Color.lerp(
+                                            widget.colorAt!(i),
+                                            violet,
+                                            .23 * distance,
+                                          )!,
+                                          child: OverflowBox(
+                                            alignment: Alignment.topCenter,
+                                            minHeight: 0,
+                                            maxHeight: double.infinity,
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(18),
+                                              child: previews.putIfAbsent(
+                                                i,
+                                                () => RepaintBoundary(
+                                                  child: widget.preview!(i),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                    FractionalTranslation(
+                      translation: Offset(shift * 1.14, 0),
+                      child: Transform.rotate(
+                        angle: shift * .075,
+                        alignment: Alignment.bottomCenter,
+                        child: front,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -987,15 +1107,39 @@ class _GuideDeckState extends State<GuideDeck>
               icon: const Icon(CupertinoIcons.chevron_right, size: 17),
               onPressed: () => advance(-1),
             ),
-            for (int i = 0; i < widget.count; i++)
-              AnimatedContainer(
-                duration: motion(context, 180),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                height: 6,
-                width: i == widget.index ? 20 : 6,
-                decoration: BoxDecoration(
-                  color: i == widget.index ? heading : quiet.withAlpha(85),
-                  borderRadius: BorderRadius.circular(8),
+            if (widget.labels case final labels?)
+              Flexible(
+                child: PopupMenuButton<int>(
+                  tooltip: 'فهرست راهنما',
+                  onSelected: widget.onChange,
+                  itemBuilder: (_) => [
+                    for (final (i, label) in labels.indexed)
+                      PopupMenuItem(value: i, child: Text(label)),
+                  ],
+                  child: Container(
+                    alignment: Alignment.center,
+                    constraints: const BoxConstraints(
+                      minHeight: 48,
+                      maxWidth: 154,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            labels[widget.index],
+                            style: sub.copyWith(color: heading),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          CupertinoIcons.chevron_down,
+                          size: 14,
+                          color: heading,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             IconButton(

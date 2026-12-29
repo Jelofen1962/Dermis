@@ -11,18 +11,18 @@ The native interface follows **شکوفه**, the third design. [style.md](style.
 
 | Surface | Behavior |
 | --- | --- |
-| Home | The percentage measures completed daily steps. Tap a product icon to toggle its step. Before the first scan, the portrait is an illustration and the adjacent card offers camera and gallery. |
+| Home | The percentage measures completed daily steps. Tap a product to toggle its step or hold for directions. Before the first scan, the portrait is an illustration and the adjacent card offers camera and gallery. |
 | Scan | Face location, segmentation, local measurements and classifiers run on device. A cancellation discards the current session after any in-flight native operation finishes. |
 | Guide | One validated response from Aimony Gemini with a required image. No prompt clipboard, ZIP sharing, file imports or arbitrary provider selection. |
-| Calendar | Solar Hijri display with Persian digits. The date picker and existing storage keys remain Gregorian. Tap the heading for another date and the bell for the selected period. Reminders start off. Android may defer notifications in idle mode. |
+| Calendar | Solar Hijri display with Persian digits. The month picker uses Jalali years and months. Existing storage keys remain Gregorian. Tap the heading for another date and the bell for the selected period. Reminders start off. Android may defer notifications in idle mode. |
 | History | Saves previews and measurements privately when enabled. The technical PDF stays English. |
 
 ### Returning to a session
 
 - Startup opens the newest valid saved preview. Full history loads on demand. The million-pixel region pass runs on a worker isolate. Flutter creates drawing paths from the worker's rectangles on demand. Model inputs, weights and thresholds are unchanged.
 - Private local checkpoints keep the current tab, scroll positions, date, period, selected region and metric, comparison pair, chart choices, guide and saved answers. A deleted scan loses its linked answers. Restarting never resumes a camera capture, unsaved scan, provider request or pending confirmation. Live overlays stay in memory.
-- Each local profile sees a shuffled set of 100 optional questions. The next question is reserved on disk before display. Skipping counts as seen. The order survives a normal restart and resets after exhaustion. Clearing app data or losing the checkpoint also resets it. Editing the profile name does not reset the order.
-- Replacement is offered only for a newer scan less than three hours after the last valid saved one. A dismissal keeps both. Replacement saves the new entry first, keeps the old title and then deletes the prior entry and its linked plan. Removing the active plan resets today's schedule. If the new save fails the old scan remains.
+- Smart scans use three optional questions. Historical answers retain their stable IDs. The guide allows users to review, change or skip the current answers before upload.
+- Replacement is offered only for a newer Smart scan less than three hours after the last valid Smart scan. A dismissal keeps both. Replacement saves the new entry first, keeps the old title and then deletes the prior entry and its linked plan. Removing the active plan resets today's schedule. If the new save fails the old scan remains.
 - The launcher and full-screen startup use the supplied [icon.png](icon.png). Three first-run previews introduce the app before profile setup.
 
 ### Compare the interface concepts
@@ -87,14 +87,14 @@ The relay returns a JSON object for validation by the app.
 }
 ```
 
-The Mirror guide displays the portrait and a summary, with separate sheets for the routine and products. The optional `regions` array supports up to three distinct entries. Each has a zone (cheek, forehead or nose), Persian title and note. Online scans can include approximate normalized x/y positions measured from the upper left of the image. These positions are part of the saved online guide. Smart scans use only local, in-memory map centers to place markers. When positions are unavailable, region tabs remain usable. Older guides without regions retain the summary, routine and products.
+The Mirror guide displays the portrait and a swipeable stack for the summary, observations, routines and products. A five-second hint runs once when visible, unless motion is reduced. The optional `regions` array supports up to three distinct entries. Each has a zone (cheek, forehead or nose), Persian title and note. Online scans can include approximate normalized x/y positions measured from the upper left of the image. These positions are part of the saved online guide. Smart scans use only local, in-memory map centers to place markers. When positions are unavailable, the card menu remains usable. Older guides without regions retain the summary, routine and products.
 
-The loading sweep uses a temporary thumbnail from the face detector or the selected online image. The line can be paused independently of the request. Local processing reports measured progress and network requests use an indeterminate indicator.
+Three optional questions cover skin type, sensitivity and care goal. Users can finish or edit them before generating a Smart guide. The loading sweep uses a temporary thumbnail from the face detector or the selected online image. The line can be paused independently of the request. Local processing reports measured progress and network requests highlight preparation, interpretation and routine saving without an estimated percentage.
 
  Products have unique IDs from p1 to p8. Both routine periods are required and ordered by 24-hour time. A failed response preserves the existing plan. Calendar displays product names and times, with usage instructions in a bottom sheet.
 
 ### Finding a saved plan
-Open **تاریخچه** and choose **برنامه‌ی ذخیره‌شده** on the scan, or open its detail page and choose **برنامه‌ی مراقبت این عکس**. Opening a previous plan leaves the current calendar unchanged. With history auto-save disabled, a confirmed plan still saves independently of the photo. Find it under **راهنما**. Deleting the active guide returns the calendar to the starter routine. Earlier days with recorded checkmarks keep their steps.
+Open **تاریخچه** and choose **برنامه‌ی ذخیره‌شده** on the scan, or open its detail page and choose **برنامه‌ی مراقبت این عکس**. Previewing a guide leaves the calendar unchanged. Apply it explicitly to keep completed matches by time of day, category and product name. With history auto-save disabled, a confirmed plan still saves independently of the photo. Find it under **راهنما**. Deleting the active guide returns the calendar to the starter routine. Earlier days with recorded checkmarks keep their steps.
 
 ### Device acceptance
 

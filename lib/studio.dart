@@ -562,7 +562,9 @@ class _RoutineState extends State<Routine> {
     if (on) {
       final t = await showTimePicker(
         context: context,
-        initialTime: TimeOfDay(hour: p == 0 ? 8 : 21, minute: 0),
+        initialTime: value[p] < 0
+            ? TimeOfDay(hour: p == 0 ? 8 : 21, minute: 0)
+            : TimeOfDay(hour: value[p] ~/ 60, minute: value[p] % 60),
       );
       if (t == null) return;
       value[p] = t.hour * 60 + t.minute;
@@ -623,11 +625,11 @@ class _RoutineState extends State<Routine> {
   }
 
   Future<void> pickDay() async {
-    final selected = await showDatePicker(
+    final selected = await showModalBottomSheet<DateTime>(
       context: context,
-      initialDate: day,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (_) => PersianMonth(day),
     );
     if (selected != null && mounted) selectDate(selected, period);
   }
@@ -935,3 +937,140 @@ Future<void> showStepDetails(BuildContext context, StepItem step) =>
         ),
       ),
     );
+
+class PersianMonth extends StatefulWidget {
+  const PersianMonth(this.day, {super.key});
+  final DateTime day;
+  @override
+  State<PersianMonth> createState() => _PersianMonthState();
+}
+
+class _PersianMonthState extends State<PersianMonth> {
+  late final selected = Jalali.fromDateTime(widget.day);
+  late Jalali month = Jalali(selected.year, selected.month);
+  void shift(int n) {
+    final m = month.year * 12 + month.month - 1 + n;
+    if (m < 1398 * 12 + 9 || m > 1479 * 12 + 9) return;
+    setState(() => month = Jalali(m ~/ 12, m % 12 + 1));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final offset = (month.toDateTime().weekday + 1) % 7;
+    final today = DateTime.now();
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'ماه قبل',
+                  onPressed: () => shift(-1),
+                  icon: const Icon(CupertinoIcons.chevron_right),
+                ),
+                Expanded(
+                  child: TextButton(
+                    onPressed: () async {
+                      final scroll = ScrollController(
+                        initialScrollOffset: math.max(
+                          0.0,
+                          (month.year - 1400) * 52.0,
+                        ),
+                      );
+                      final year = await showModalBottomSheet<int>(
+                        context: context,
+                        builder: (ctx) => SafeArea(
+                          child: ListView.builder(
+                            itemCount: 82,
+                            controller: scroll,
+                            itemExtent: 52,
+                            itemBuilder: (_, i) => TextButton(
+                              onPressed: () => Navigator.pop(ctx, 1398 + i),
+                              child: Text(fa(1398 + i)),
+                            ),
+                          ),
+                        ),
+                      );
+                      scroll.dispose();
+                      if (mounted && year != null) {
+                        final target = (year * 12 + month.month - 1)
+                            .clamp(1398 * 12 + 9, 1479 * 12 + 9)
+                            .toInt();
+                        shift(target - (month.year * 12 + month.month - 1));
+                      }
+                    },
+                    child: Text(
+                      '${month.formatter.mN} ${fa(month.year)}',
+                      style: sub.copyWith(color: heading),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'ماه بعد',
+                  onPressed: () => shift(1),
+                  icon: const Icon(CupertinoIcons.chevron_left),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                for (final label in 'شیدسچپج'.split(''))
+                  Expanded(
+                    child: Center(child: Text(label, style: small)),
+                  ),
+              ],
+            ),
+            for (int row = 0; row * 7 < month.monthLength + offset; row++)
+              Row(
+                children: [
+                  for (int col = 0; col < 7; col++)
+                    Expanded(
+                      child: Builder(
+                        builder: (_) {
+                          final d = row * 7 + col + 1 - offset;
+                          if (d < 1 || d > month.monthLength)
+                            return const SizedBox.shrink();
+                          final date = Jalali(
+                            month.year,
+                            month.month,
+                            d,
+                          ).toDateTime();
+                          final active = DateUtils.isSameDay(widget.day, date);
+                          return Semantics(
+                            selected: active,
+                            label: persianDate(date, weekday: true),
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(44, 46),
+                                backgroundColor: active
+                                    ? lilac
+                                    : DateUtils.isSameDay(today, date)
+                                    ? sand
+                                    : null,
+                              ),
+                              onPressed: date.year < 2020 || date.year > 2100
+                                  ? null
+                                  : () => Navigator.pop(context, date),
+                              child: Text(fa(d)),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(context, DateUtils.dateOnly(today)),
+              child: const Text('امروز'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -63,11 +63,12 @@ bool compact(BuildContext context) => MediaQuery.sizeOf(context).height < 780;
 
 class Press extends StatefulWidget {
   final Widget child;
-  final VoidCallback? onTap;
+  final VoidCallback? onTap, onLongPress;
   final String? label;
   final bool? selected;
   const Press({
     required this.onTap,
+    this.onLongPress,
     required this.child,
     this.label,
     this.selected,
@@ -87,6 +88,7 @@ class _PressState extends State<Press> {
     label: widget.label,
     child: InkWell(
       onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       onHighlightChanged: (v) {
         if (mounted) setState(() => down = v);
       },
@@ -388,46 +390,59 @@ class Today extends StatelessWidget {
           space10,
         ],
         Rise(
-          Stage(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Container(
+            decoration: surface(color: glass, radius: 26),
+            padding: const EdgeInsets.all(16),
+            child: Row(
               children: [
-                Text('مراقبت امروز', style: small),
-                const SizedBox(height: 4),
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: progress),
-                  curve: Curves.easeOutCubic,
-                  duration: motion(context, 260),
-                  builder: (_, v, child) => Text(
-                    '${fa((100 * v).round())}٪',
-                    style: titleStyle.copyWith(
-                      fontSize: narrow ? 24 : 36,
-                      fontVariations: const [ui.FontVariation('wght', 650)],
-                    ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('مراقبت امروز', style: type(17, 740)),
+                      Text(
+                        fa('${done.length} از ${steps.length} قدم'),
+                        style: small,
+                      ),
+                      space10,
+                      FilledButton(
+                        onPressed: calendar,
+                        child: const Text('روتین من'),
+                      ),
+                    ],
                   ),
                 ),
-                gap,
-                Press(
-                  onTap: calendar,
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 18),
-                    decoration: BoxDecoration(
-                      color: ink,
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                space10,
+                SizedBox.square(
+                  dimension: narrow ? 96 : 116,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: progress),
+                    duration: motion(context, 300),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, _) => Stack(
+                      alignment: Alignment.center,
                       children: [
-                        Flexible(
-                          child: Text(
-                            'روتین من',
-                            style: type(13, 550, inverseInk),
+                        Positioned.fill(
+                          child: Padding(
+                            padding: const EdgeInsets.all(5),
+                            child: Transform.flip(
+                              flipX: true,
+                              child: CircularProgressIndicator(
+                                value: v,
+                                strokeWidth: 9,
+                                strokeCap: StrokeCap.round,
+                                color: night ? violet : const Color(0xffad91ce),
+                                backgroundColor: paper,
+                              ),
+                            ),
                           ),
                         ),
-                        space6,
-                        glyph('arrow', size: 17, color: inverseInk),
+                        FittedBox(
+                          child: Text(
+                            fa('${(100 * v).round()}٪'),
+                            style: type(narrow ? 22 : 26, 780, heading),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -471,7 +486,9 @@ class Today extends StatelessWidget {
                         ),
                         child: Press(
                           selected: done.contains(i),
-                          label: fa(s.product),
+                          label:
+                              '${fa(s.product)}، ${times[s.period]}، ${clock(stepMinute(steps, s))}',
+                          onLongPress: () => showStepDetails(context, s),
                           onTap: () => care.toggle(context, date, i),
                           child: Column(
                             children: [
@@ -490,17 +507,33 @@ class Today extends StatelessWidget {
                                   duration: motion(context, 180),
                                   child: KeyedSubtree(
                                     key: ValueKey(done.contains(i)),
-                                    child: glyph(
-                                      done.contains(i)
-                                          ? 'check'
-                                          : switch (s.kind) {
-                                              'cleanser' => 'clean',
-                                              'spf' => 'sun',
-                                              'cream' => 'cream',
-                                              'serum' => 'serum',
-                                              _ => 'moon',
-                                            },
-                                    ),
+                                    child: done.contains(i)
+                                        ? glyph('check')
+                                        : Stack(
+                                            alignment: Alignment.center,
+                                            children: [
+                                              Transform.rotate(
+                                                angle: (i % 3 - 1) * .15,
+                                                child: SizedBox.square(
+                                                  dimension: 40,
+                                                  child: FittedBox(
+                                                    child: Bottle(s.kind),
+                                                  ),
+                                                ),
+                                              ),
+                                              PositionedDirectional(
+                                                top: 2,
+                                                end: 0,
+                                                child: glyph(
+                                                  s.period == 0
+                                                      ? 'sun'
+                                                      : 'moon',
+                                                  size: 12,
+                                                  color: heading,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                   ),
                                 ),
                               ),
@@ -516,6 +549,7 @@ class Today extends StatelessWidget {
           delay: 40,
         ),
         SizedBox(height: tight ? 14 : 22),
+        if (actions != null) ...[const ScanSelector(), space10],
         Rise(
           SizedBox(
             height: math.max(
@@ -641,7 +675,6 @@ class Today extends StatelessWidget {
           ),
           delay: 40,
         ),
-        if (actions != null) ...[gap, const ScanSelector()],
       ],
     );
   }

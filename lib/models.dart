@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'care.dart';
 
 typedef Pack = Map<String, dynamic>;
+final _modelChanges = ValueNotifier<int>(0);
 
 Future<Pack> modelStatus() async =>
     (await bridge.invokeMapMethod<String, dynamic>('modelStatus'))!;
@@ -19,6 +20,7 @@ Future<ScanMode?> offerModels(
   BuildContext context,
   Pack pack, {
   bool upgrade = false,
+  bool fromSelector = false,
 }) async {
   if (!context.mounted) return null;
   return showModalBottomSheet<ScanMode>(
@@ -30,16 +32,25 @@ Future<ScanMode?> offerModels(
     builder: (_) => SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: ModelControl(initial: pack, upgrade: upgrade),
+        child: ModelControl(
+          initial: pack,
+          upgrade: upgrade,
+          fromSelector: fromSelector,
+        ),
       ),
     ),
   );
 }
 
 class ModelControl extends StatefulWidget {
-  const ModelControl({this.initial, this.upgrade = false, super.key});
+  const ModelControl({
+    this.initial,
+    this.upgrade = false,
+    this.fromSelector = false,
+    super.key,
+  });
   final Pack? initial;
-  final bool upgrade;
+  final bool upgrade, fromSelector;
 
   @override
   State<ModelControl> createState() => _ModelControlState();
@@ -120,6 +131,7 @@ class _ModelControlState extends State<ModelControl> {
         }
       }
       await refresh();
+      _modelChanges.value++;
       if (mounted && !sheet && pack!['installed']) {
         Care.shared.mode = pack!['enabled'] ? ScanMode.smart : ScanMode.online;
         Care.shared.save(context);
@@ -165,10 +177,17 @@ class _ModelControlState extends State<ModelControl> {
               onChanged: busy ? null : change,
             )
           else ...[
-            Text(widget.upgrade ? 'لایه‌های هوشمند' : 'اسکن عمیق', style: sub),
+            Text(
+              widget.upgrade && !widget.fromSelector
+                  ? 'لایه‌های هوشمند'
+                  : 'اسکن عمیق',
+              style: sub,
+            ),
             const SizedBox(height: 6),
             Text(
-              enabled
+              widget.upgrade && !widget.fromSelector && !installed
+                  ? 'برای دیدن نقشه‌های رنگ و بافت، مدل‌ها را دانلود کنید و عکس را دوباره بررسی کنید.'
+                  : enabled
                   ? 'برای دیدن لایه‌ها باید عکس با مدل‌های هوشمند بررسی شود.'
                   : installed
                   ? 'برای اسکن عمیق مدل‌ها را روشن کنید.'
@@ -227,8 +246,71 @@ class _ModelControlState extends State<ModelControl> {
   }
 }
 
-class ScanSelector extends StatelessWidget {
+Future<void> selectMode(BuildContext context, ScanMode mode) async {
+  final care = Care.shared;
+  try {
+    final pack = await modelStatus();
+    if (!context.mounted) return;
+    if (mode == ScanMode.smart && pack['installed'] != true) {
+      await offerModels(context, pack, upgrade: true, fromSelector: true);
+      return;
+    }
+    if (pack['installed'] == true &&
+        pack['enabled'] != (mode == ScanMode.smart)) {
+      await bridge.invokeMethod('enableModels', mode == ScanMode.smart);
+    }
+    if (!context.mounted) return;
+    _modelChanges.value++;
+    care.mode = mode;
+    care.skipOffer = mode == ScanMode.online;
+    await care.save(context);
+  } catch (_) {
+    if (context.mounted)
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تغییر روش بررسی انجام نشد.')),
+      );
+  }
+}
+
+class ScanSelector extends StatefulWidget {
   const ScanSelector({super.key});
+  @override
+  State<ScanSelector> createState() => _ScanSelectorState();
+}
+
+class _ScanSelectorState extends State<ScanSelector> {
+  late Future<Pack> status = modelStatus();
+  bool updating = false;
+  @override
+  void initState() {
+    super.initState();
+    _modelChanges.addListener(refresh);
+  }
+
+  void refresh() {
+    if (!mounted) return;
+    final next = modelStatus();
+    setState(() {
+      status = next;
+    });
+  }
+
+  @override
+  void dispose() {
+    _modelChanges.removeListener(refresh);
+    super.dispose();
+  }
+
+  Future<void> select(ScanMode mode) async {
+    if (updating) return;
+    updating = true;
+    try {
+      await selectMode(context, mode);
+    } finally {
+      updating = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final care = Care.shared;
@@ -268,11 +350,7 @@ class ScanSelector extends StatelessWidget {
                             mode == ScanMode.online ? 'آنلاین' : 'هوشمند',
                             style: sub.copyWith(color: heading),
                           ),
-                          onPressed: () {
-                            care.mode = mode;
-                            care.skipOffer = false;
-                            care.save(context);
-                          },
+                          onPressed: () => select(mode),
                         ),
                       ),
                     ),
@@ -281,11 +359,29 @@ class ScanSelector extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
-              child: Text(
-                care.mode == ScanMode.online
-                    ? 'برآورد هوش مصنوعی از عکس، بدون اسکن عمیق. ممکن است جزئیات کمتری تشخیص دهد.'
-                    : 'اسکن عمیق تا پنج ناحیه، با نقشه‌های رنگ و بافت و راهنمای هوش مصنوعی.',
-                style: hint.copyWith(color: quiet),
+              child: FutureBuilder<Pack>(
+                future: status,
+                builder: (_, snapshot) {
+                  final data = snapshot.data;
+                  final ready = data?['installed'] == true;
+                  final active = ready && data?['enabled'] == true;
+                  final label = care.mode == ScanMode.online
+                      ? 'فقط عکس و هوش مصنوعی · جزئیات کمتر'
+                      : active
+                      ? 'اسکن عمیق تا پنج ناحیه · مدل‌ها آماده‌اند'
+                      : ready
+                      ? 'اسکن عمیق · برای روشن کردن مدل‌ها بزنید'
+                      : snapshot.hasError
+                      ? 'وضعیت مدل‌ها در دسترس نیست'
+                      : data == null
+                      ? 'اسکن عمیق تا پنج ناحیه'
+                      : 'اسکن عمیق · نیاز به دانلود مدل‌ها';
+                  return Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: hint.copyWith(color: quiet),
+                  );
+                },
               ),
             ),
           ],

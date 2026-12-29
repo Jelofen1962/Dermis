@@ -424,7 +424,11 @@ class _MapViewerState extends State<MapViewer> {
                   const SizedBox(height: 8),
                   const DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: HeatLayer.colors),
+                      gradient: LinearGradient(
+                        begin: AlignmentDirectional.centerStart,
+                        end: AlignmentDirectional.centerEnd,
+                        colors: HeatLayer.colors,
+                      ),
                     ),
                     child: SizedBox(height: 10),
                   ),

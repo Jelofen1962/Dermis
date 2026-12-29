@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'advice.dart';
 import 'aimony.dart';
 import 'care.dart';
+import 'elements.dart' show Questions;
 import 'history.dart';
 import 'main.dart' show skinMetrics;
 import 'mirror.dart';
@@ -16,6 +17,7 @@ class AdvicePage extends StatefulWidget {
   const AdvicePage({
     this.analysis,
     this.onSmart,
+    this.onReady,
     this.onlinePhoto,
     this.anchors = const {},
     this.preview,
@@ -23,6 +25,7 @@ class AdvicePage extends StatefulWidget {
     super.key,
   });
   final VoidCallback? onSmart;
+  final void Function(String, Guide)? onReady;
   final Analysis? analysis;
   final Uint8List? onlinePhoto;
   final Map<String, Offset> anchors;
@@ -38,6 +41,13 @@ class _AdvicePageState extends State<AdvicePage> {
   final entries = <Analysis>[];
   final photos = <String, ImageProvider>{};
   Analysis? analysis;
+  final drafts = <String, Map<int, String>>{};
+  Map<int, String> responses(Analysis scan) => drafts.putIfAbsent(
+    scan.id,
+    () => scan == widget.analysis && widget.answers != null
+        ? widget.answers!
+        : care.resume.answers(scan.id),
+  );
 
   String? basicId;
   bool archived = false;
@@ -53,6 +63,7 @@ class _AdvicePageState extends State<AdvicePage> {
 
   bool loading = true;
   bool saving = false;
+  bool interpreting = false;
 
   bool editing = false;
   String? error;
@@ -153,6 +164,7 @@ class _AdvicePageState extends State<AdvicePage> {
             children: [
               MirrorResult(
                 guide: care.guides[id]!,
+                guideId: id,
                 photo: photos[id],
                 online: photos.containsKey(id),
               ),
@@ -206,15 +218,12 @@ class _AdvicePageState extends State<AdvicePage> {
     final client = http.Client();
     setState(() {
       request = client;
+      interpreting = false;
       error = null;
     });
     bool current() => mounted && request == client;
     try {
-      final answers = target == null
-          ? <int, String>{}
-          : target == widget.analysis && widget.answers != null
-          ? widget.answers!
-          : care.resume.answers(target.id);
+      final answers = target == null ? <int, String>{} : responses(target);
       Uint8List? image = widget.onlinePhoto;
       if (!online) {
         final bytes = switch (photo) {
@@ -230,14 +239,16 @@ class _AdvicePageState extends State<AdvicePage> {
       if (!current()) return;
       if (image == null || image.isEmpty)
         throw const ProviderError('عکس باز نشد.');
+      setState(() => interpreting = true);
       final guide = await GuideService(client)
           .generate(prompt(target, answers, onlinePhoto: online), photo: image)
           .timeout(const Duration(seconds: 90));
       if (!current()) return;
       setState(() => saving = true);
-      await care.install(id, guide);
+      await care.previewGuide(id, guide);
       if (target == null) basicId = id;
       if (online) {
+        widget.onReady?.call(id, guide);
         archived = false;
         if (care.autoSave) await archive(id, guide);
       }
@@ -274,7 +285,6 @@ class _AdvicePageState extends State<AdvicePage> {
       return PopScope(
         canPop: false,
         child: Scaffold(
-          backgroundColor: paper,
           appBar: AppBar(
             title: const Text('بررسی پوست'),
             automaticallyImplyLeading: false,
@@ -282,11 +292,19 @@ class _AdvicePageState extends State<AdvicePage> {
           body: SafeArea(
             child: ScanWait(
               photo: photo,
+              ai: true,
+              phase: saving
+                  ? 2
+                  : interpreting
+                  ? 1
+                  : 0,
               stage: saving
                   ? 'در حال ذخیره‌ی برنامه'
+                  : interpreting
+                  ? 'تفسیر عکس و تنظیم روتین'
                   : online
-                  ? 'در حال بررسی عکس و تنظیم روتین'
-                  : 'در حال آماده‌سازی برنامه‌ی مراقبت',
+                  ? 'آماده‌سازی عکس'
+                  : 'آماده‌سازی عکس و اندازه‌گیری‌ها',
               progress: saving ? 1 : null,
               cancel: saving ? null : cancel,
             ),
@@ -298,7 +316,6 @@ class _AdvicePageState extends State<AdvicePage> {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        backgroundColor: result ? paper : null,
         appBar: result && photo != null
             ? null
             : AppBar(
@@ -354,6 +371,7 @@ class _AdvicePageState extends State<AdvicePage> {
                       MirrorResult(
                         key: ValueKey(analysis?.id ?? basicId),
                         guide: guide,
+                        guideId: analysis?.id ?? basicId,
                         photo: photo,
                         online: online,
                         date: analysis?.time,
@@ -449,6 +467,17 @@ class _AdvicePageState extends State<AdvicePage> {
                               ),
                             ],
                             gap,
+                            if (analysis case final scan?) ...[
+                              Questions(
+                                responses(scan),
+                                key: ValueKey(scan.id),
+                                onChange: () {
+                                  care.resume.record(scan.id, responses(scan));
+                                  care.resume.checkpoint();
+                                },
+                              ),
+                              gap,
+                            ],
                             FilledButton.icon(
                               icon: const Icon(CupertinoIcons.wand_stars),
                               onPressed: run,
@@ -501,7 +530,6 @@ class ArchivedGuide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: paper,
     appBar: entry.photo == null
         ? AppBar(title: const Text('نتیجه‌ی بررسی آنلاین'))
         : null,
@@ -511,6 +539,7 @@ class ArchivedGuide extends StatelessWidget {
         children: [
           MirrorResult(
             guide: entry.guide!,
+            guideId: entry.id,
             online: true,
             date: entry.time,
             photo: entry.photo == null ? null : FileImage(entry.photo!),
@@ -537,29 +566,15 @@ Future<bool> confirmUpload(BuildContext context, bool online) async {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'شرایط بررسی با هوش مصنوعی',
-                    style: titleStyle.copyWith(color: heading),
-                  ),
-                  gap,
-                  Text(
-                    online
-                        ? 'برای این بررسی فقط همین عکس به سرور هوش مصنوعی آیمونی فرستاده می‌شود.'
-                        : 'این عکس، اندازه‌گیری‌های پوست، نتایج مدل‌ها و پاسخ‌های همین بررسی به سرور هوش مصنوعی آیمونی فرستاده می‌شوند.',
-                    style: hint,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'مدت نگهداری داده‌ها در آیمونی مشخص نیست. این راهنما تشخیص پزشکی نیست.',
-                    style: hint.copyWith(color: quiet),
-                  ),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: agreed,
                     onChanged: (v) => update(() => agreed = v == true),
-                    title: const Text(
-                      'شرایط را می‌پذیرم و با ارسال موافقم',
-                      style: sub,
+                    title: Text(
+                      online
+                          ? 'با پذیرش این شرایط، عکس خود را برای هوش مصنوعی درمیس می‌فرستم.'
+                          : 'با پذیرش این شرایط، عکس، اندازه‌گیری‌های پوست، نتایج مدل‌ها و پاسخ‌های این بررسی را برای هوش مصنوعی درمیس می‌فرستم.',
+                      style: hint,
                     ),
                   ),
                   gap,

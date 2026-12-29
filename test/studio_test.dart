@@ -31,6 +31,12 @@ void main() {
     first.skipOffer = true;
     first.mode = ScanMode.online;
     await first.install('1', Guide(jsonDecode(sample)));
+    final today = dayKey(DateTime.now());
+    first.done[today] = {0, 1};
+    final replacement = Guide(jsonDecode(sample.replaceFirst('کرم', 'آبرسان')));
+    await first.previewGuide('2', replacement);
+    expect(first.active, '1');
+    expect(first.done[today], {0, 1});
     first.done['2026-01-01'] = {0};
     await first.persist();
     final second = Care();
@@ -50,6 +56,7 @@ void main() {
     );
     final third = Care();
     await third.load();
+    expect(third.done[today], {0});
     expect(third.active, '2');
     expect(third.onDay('2026-01-01').last.product, 'کرم');
     expect(third.steps.last.product, 'آبرسان');

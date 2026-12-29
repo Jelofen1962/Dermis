@@ -58,6 +58,7 @@ void main() {
       expect(entry.guide!.steps, hasLength(2));
       expect(await entry.photo!.readAsBytes(), photo);
       expect(await store.latest(), isNull);
+      expect((await store.latest(withPhoto: true))!.id, id);
       await store.rename(entry, 'test');
       expect((await store.load()).single.title, 'test');
       await store.remove(entry);

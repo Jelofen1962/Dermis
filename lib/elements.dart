@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+
 import 'care.dart';
 import 'advice.dart';
 
@@ -171,39 +171,15 @@ class Questions extends StatefulWidget {
 }
 
 class _QuestionsState extends State<Questions> {
-  final resume = Care.shared.resume;
-  int? index;
-  bool waiting = false, error = false;
-  @override
-  void initState() {
-    super.initState();
-    next();
-  }
-
-  Future<void> next([String? answer]) async {
-    if (waiting) return;
-    if (answer != null && index != null) {
-      widget.answers[index!] = answer;
+  // Skin type, sensitivity and the user's main goal. Keep the stable archive IDs.
+  static const ids = [0, 1, 2];
+  late int index = ids.indexWhere((id) => !widget.answers.containsKey(id));
+  void next([String? answer]) {
+    if (answer != null) {
+      widget.answers[ids[index]] = answer;
       widget.onChange?.call();
     }
-    setState(() {
-      waiting = true;
-      error = false;
-    });
-    try {
-      final id = await resume.draw();
-      if (mounted)
-        setState(() {
-          index = id;
-          waiting = false;
-        });
-    } catch (_) {
-      if (mounted)
-        setState(() {
-          waiting = false;
-          error = true;
-        });
-    }
+    setState(() => index = index == ids.length - 1 ? -1 : index + 1);
   }
 
   @override
@@ -212,65 +188,55 @@ class _QuestionsState extends State<Questions> {
     return panel([
       Row(
         children: [
-          const Expanded(child: Text('شناخت بهتر پوست شما', style: sub)),
-          Text(
-            '${fa(resume.position)} از ${fa(questions.length)}',
-            style: hint,
+          Expanded(
+            child: Text(
+              i < 0 ? 'پاسخ‌های این بررسی' : 'شناخت پوست · اختیاری',
+              style: sub,
+            ),
           ),
+          if (i >= 0) Text(fa('${i + 1} از ۳'), style: hint),
         ],
       ),
-      const Text('پاسخ به این پرسش‌ها اختیاری است.', style: hint),
-      if (error)
-        TextButton(onPressed: next, child: const Text('ذخیره نشد. تلاش دوباره'))
-      else if (i != null)
-        AnimatedSize(
-          duration: motion(context),
-          alignment: Alignment.topCenter,
-          child: Column(
-            key: ValueKey(i),
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              gap,
-              Text(questions.keys.elementAt(i)),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final a in questions.values.elementAt(i))
-                    ChoiceChip(
-                      label: Text(a),
-                      selected: false,
-                      onSelected: waiting ? null : (_) => next(a),
-                    ),
-                ],
-              ),
-              TextButton(
-                onPressed: waiting ? null : next,
-                child: const Text('پرسش بعدی'),
-              ),
-            ],
-          ),
-        ),
-      if (widget.answers.isNotEmpty)
-        ExpansionTile(
-          title: Text('مرور پاسخ‌ها (${fa(widget.answers.length)})'),
-          tilePadding: EdgeInsets.zero,
+      if (i < 0)
+        for (final (n, id) in ids.indexed)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(questions.keys.elementAt(id), style: hint),
+            subtitle: Text(widget.answers[id] ?? 'بدون پاسخ'),
+            trailing: const Icon(Icons.edit_outlined, size: 18),
+            onTap: () => setState(() => index = n),
+          )
+      else ...[
+        Text(questions.keys.elementAt(ids[i])),
+        Wrap(
+          spacing: 6,
           children: [
-            for (final e in widget.answers.entries)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(questions.keys.elementAt(e.key)),
-                subtitle: Text(e.value),
-                trailing: IconButton(
-                  tooltip: 'حذف پاسخ',
-                  icon: const Icon(CupertinoIcons.xmark_circle),
-                  onPressed: () {
-                    setState(() => widget.answers.remove(e.key));
-                    widget.onChange?.call();
-                  },
-                ),
+            for (final a in questions.values.elementAt(ids[i]))
+              ChoiceChip(
+                label: Text(a),
+                selected: widget.answers[ids[i]] == a,
+                onSelected: (_) => next(a),
               ),
           ],
         ),
+        Wrap(
+          children: [
+            if (i > 0)
+              TextButton(
+                onPressed: () => setState(() => index--),
+                child: const Text('قبلی'),
+              ),
+            TextButton(
+              onPressed: () {
+                widget.answers.remove(ids[i]);
+                widget.onChange?.call();
+                next();
+              },
+              child: const Text('رد کردن'),
+            ),
+          ],
+        ),
+      ],
     ]);
   }
 }

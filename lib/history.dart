@@ -306,7 +306,8 @@ class HistoryStore {
       if (withPhoto && !await File('${folder.path}/preview.jpg').exists())
         continue;
       final entry = await _read(folder);
-      if (entry.analysis != null && (!withPhoto || entry.photo != null))
+      if ((entry.analysis != null || (withPhoto && entry.guide != null)) &&
+          (!withPhoto || entry.photo != null))
         return entry;
     }
     return null;

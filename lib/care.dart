@@ -120,13 +120,54 @@ class Care extends ChangeNotifier {
     save(context);
   }
 
+  Future<void> previewGuide(String id, Guide guide) async {
+    final previous = guides[id];
+    guides[id] = guide;
+    try {
+      await persist();
+    } catch (_) {
+      if (previous == null) {
+        guides.remove(id);
+      } else {
+        guides[id] = previous;
+      }
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  bool applied(String id, Guide guide) =>
+      active == id && jsonEncode(steps) == jsonEncode(guide.steps);
+
   Future<void> install(String id, Guide guide) async {
     final today = dayKey(DateTime.now());
     final old = (steps, active, guides[id], done[today], Map.of(past));
     for (final date in done.keys.where((d) => d != today)) {
       past.putIfAbsent(date, () => steps);
     }
-    done.remove(today);
+    // Match each completed step once, even when the order or time changes.
+    final remaining = {
+      for (final i in done[today] ?? <int>{})
+        if (i >= 0 && i < steps.length) i,
+    };
+    final matched = <int>{};
+    for (final (i, next) in guide.steps.indexed) {
+      final prior = remaining.where((j) {
+        final before = steps[j];
+        return before.period == next.period &&
+            before.kind == next.kind &&
+            fa(before.product.trim()) == fa(next.product.trim());
+      }).firstOrNull;
+      if (prior != null) {
+        matched.add(i);
+        remaining.remove(prior);
+      }
+    }
+    if (matched.isEmpty) {
+      done.remove(today);
+    } else {
+      done[today] = matched;
+    }
     guides[id] = guide;
     active = id;
     steps = guide.steps;
@@ -138,6 +179,7 @@ class Care extends ChangeNotifier {
       past = old.$5;
       guides.remove(id);
       if (old.$3 != null) guides[id] = old.$3!;
+      done.remove(today);
       if (old.$4 != null) done[today] = old.$4!;
       notifyListeners();
       rethrow;

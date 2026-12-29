@@ -371,6 +371,7 @@ class _PhotoPageState extends State<PhotoPage> {
   HeatSamples? samples;
   bool saved = false;
   HistoryEntry? latest;
+  ({String id, Guide guide, Uint8List bytes})? liveOnline;
   int metric = 1;
   final masks = <ui.Path, ui.Image>{};
   void releaseMasks() {
@@ -384,9 +385,18 @@ class _PhotoPageState extends State<PhotoPage> {
   Object? homeKey, photoKey;
 
   Widget tabs() {
-    final h = (night, latest, preview, report, problem, dayKey(DateTime.now()));
+    final h = (
+      night,
+      liveOnline,
+      latest,
+      preview,
+      report,
+      problem,
+      dayKey(DateTime.now()),
+    );
     final p = (
       night,
+      liveOnline,
       latest,
       preview,
       report,
@@ -449,8 +459,8 @@ class _PhotoPageState extends State<PhotoPage> {
         metric = 1;
       }
       if (report == null &&
-          entry != null &&
-          care.resume.photoId == entry.analysis!.id) {
+          entry?.analysis != null &&
+          care.resume.photoId == entry!.analysis!.id) {
         metric = care.resume.metric;
         selected = Zone.values
             .where(
@@ -640,6 +650,10 @@ class _PhotoPageState extends State<PhotoPage> {
       if (!mounted) return;
       await openSection('history', HistoryPage(store));
       await refreshLatest();
+      if (mounted &&
+          liveOnline != null &&
+          !care.guides.containsKey(liveOnline!.id))
+        setState(() => liveOnline = null);
       final current = report;
       if (!mounted || !saved || current == null) return;
       final exists = await store.contains(current.time);
@@ -664,13 +678,11 @@ class _PhotoPageState extends State<PhotoPage> {
   String? stage;
   bool get busy => stage != null;
   bool preparing = false;
-  Future<void> choose([bool camera = false]) async {
+  Future<void> choose([bool camera = false, Uint8List? rescan]) async {
     if (busy || openingHistory || preparing) return;
     preparing = true;
-    ScanMode? mode;
-    Uint8List? rescan;
     try {
-      mode = await prepareScan(context);
+      final mode = rescan == null ? await prepareScan(context) : ScanMode.smart;
       if (mode == null || !mounted) return;
       if (mode == ScanMode.online) {
         if (await channel.invokeMethod<bool>('powerSaver') == true) {
@@ -685,6 +697,15 @@ class _PhotoPageState extends State<PhotoPage> {
             'online',
             AdvicePage(
               onlinePhoto: photo,
+              onReady: (id, guide) {
+                if (!mounted) return;
+                setState(() {
+                  liveOnline = (id: id, guide: guide, bytes: photo);
+                  care.resume.offsets.remove('photo');
+                  pages.remove(2);
+                  problem = null;
+                });
+              },
               onSmart: () {
                 rescan = photo;
               },
@@ -692,7 +713,6 @@ class _PhotoPageState extends State<PhotoPage> {
           );
         }
         if (rescan == null || !mounted) return;
-        mode = ScanMode.smart;
       }
     } catch (_) {
       if (mounted)
@@ -701,7 +721,7 @@ class _PhotoPageState extends State<PhotoPage> {
     } finally {
       preparing = false;
     }
-    var committingDone = false;
+
     answers.clear();
     setState(() {
       cancelled = false;
@@ -709,7 +729,7 @@ class _PhotoPageState extends State<PhotoPage> {
       pages.clear();
       scanning = true;
       fraction = .05;
-      stage = 'در انتظار انتخاب عکس';
+      stage = rescan == null ? 'در انتظار انتخاب عکس' : 'آماده‌سازی اسکن عمیق';
     });
     try {
       final picked = await channel.invokeMethod<bool>(
@@ -744,7 +764,7 @@ class _PhotoPageState extends State<PhotoPage> {
         fraction = 1;
       });
       captured = scan.analysis;
-      committingDone = true;
+      liveOnline = null;
       care.resume.offsets.remove('photo');
       tab = 2;
       care.resume.tab = tab;
@@ -778,13 +798,6 @@ class _PhotoPageState extends State<PhotoPage> {
           scanning = false;
           committing = false;
         });
-    }
-    if (mounted &&
-        mode == ScanMode.smart &&
-        !cancelled &&
-        problem == null &&
-        committingDone) {
-      recommendations();
     }
   }
 
@@ -841,7 +854,7 @@ class _PhotoPageState extends State<PhotoPage> {
       ),
     ),
   );
-  Widget scanActions({bool inCard = false}) => Column(
+  Widget scanActions({bool inCard = false, BuildContext? sheet}) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -867,19 +880,27 @@ class _PhotoPageState extends State<PhotoPage> {
         const ScanSelector(),
         gap,
         FilledButton.icon(
-          onPressed: () => choose(true),
+          onPressed: () {
+            if (sheet != null) Navigator.pop(sheet);
+            choose(true);
+          },
           icon: const Icon(CupertinoIcons.camera),
           label: const Text('گرفتن عکس'),
         ),
         TextButton.icon(
-          onPressed: () => choose(),
+          onPressed: () {
+            if (sheet != null) Navigator.pop(sheet);
+            choose();
+          },
           icon: const Icon(CupertinoIcons.photo),
           label: const Text('انتخاب از گالری'),
         ),
       ],
     ],
   );
-  ImageProvider? get lastImage => preview != null
+  ImageProvider? get lastImage => liveOnline != null
+      ? MemoryImage(liveOnline!.bytes)
+      : preview != null
       ? MemoryImage(preview!)
       : latest?.photo == null
       ? null
@@ -907,16 +928,71 @@ class _PhotoPageState extends State<PhotoPage> {
         fit: BoxFit.cover,
         alignment: const Alignment(0, -.12),
       ),
-      last: report?.time ?? latest?.analysis?.time,
+      last: liveOnline != null
+          ? DateTime.fromMicrosecondsSinceEpoch(int.parse(liveOnline!.id))
+          : report?.time ?? latest?.time,
       problem: problem,
       actions: lastImage == null ? scanActions(inCard: true) : null,
     );
   }
 
+  Widget resultActions() => Wrap(
+    alignment: WrapAlignment.spaceEvenly,
+    children: [
+      TextButton.icon(
+        onPressed: history,
+        icon: const Icon(CupertinoIcons.clock),
+        label: const Text('تاریخچه'),
+      ),
+      TextButton.icon(
+        onPressed: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (sheet) => SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(18),
+              child: scanActions(sheet: sheet),
+            ),
+          ),
+        ),
+        icon: const Icon(CupertinoIcons.camera),
+        label: const Text('بررسی تازه'),
+      ),
+    ],
+  );
+
   Widget result() {
     final r = report;
     final analysis = captured ?? latest?.analysis;
     final image = lastImage;
+    final online = liveOnline;
+    final guide = online?.guide ?? (r == null ? latest?.guide : null);
+    if (guide != null && image != null) {
+      final id = online?.id ?? latest!.id!;
+      return ListView(
+        key: ValueKey(id),
+        children: [
+          MirrorResult(
+            guide: guide,
+            guideId: id,
+            photo: image,
+            online: true,
+            onBack: () => navigate(0),
+            onSmart: () async {
+              try {
+                final bytes =
+                    online?.bytes ?? await latest!.photo!.readAsBytes();
+                if (mounted) await choose(false, bytes);
+              } catch (_) {
+                if (mounted) setState(() => problem = 'عکس باز نشد.');
+              }
+            },
+          ),
+          Padding(padding: const EdgeInsets.all(16), child: resultActions()),
+        ],
+      );
+    }
     if (analysis == null || image == null)
       return ListView(
         padding: const EdgeInsets.all(16),
@@ -956,57 +1032,48 @@ class _PhotoPageState extends State<PhotoPage> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
       children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: math.max(
-              0.0,
-              MediaQuery.sizeOf(context).height -
-                  84 -
-                  MediaQuery.paddingOf(context).vertical,
-            ),
-          ),
-          child: BloomPhoto(
-            image: image,
-            date: analysis.time,
-            points: points,
-            selected: selected,
-            metrics: skinMetrics(analysis, selected),
-            metric: metric,
-            original: original,
-            back: () => navigate(0),
-            controls: layers(analysis),
-            toggle: map == null
-                ? null
-                : () {
-                    setState(() => original = !original);
-                  },
-            selectZone: (z) => changeLayer(zone: selected == z ? null : z),
-            selectMetric: (i) {
-              setState(() => metric = i);
-              rememberPhoto();
-            },
-            overlay: map == null
-                ? null
-                : FittedBox(
-                    fit: BoxFit.cover,
-                    child: SizedBox.fromSize(
-                      size: map.size,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Offstage(
-                            offstage: pattern != null,
-                            child: ZoneOverlay(map, selected, cache: masks),
+        BloomPhoto(
+          image: image,
+          date: analysis.time,
+          modeLabel: 'هوشمند · ${persianDate(analysis.time)}',
+          points: points,
+          selected: selected,
+          metrics: skinMetrics(analysis, selected),
+          metric: metric,
+          original: original,
+          back: () => navigate(0),
+          controls: layers(analysis),
+          toggle: map == null
+              ? null
+              : () {
+                  setState(() => original = !original);
+                },
+          selectZone: (z) => changeLayer(zone: selected == z ? null : z),
+          selectMetric: (i) {
+            setState(() => metric = i);
+            rememberPhoto();
+          },
+          overlay: map == null
+              ? null
+              : FittedBox(
+                  fit: BoxFit.cover,
+                  child: SizedBox.fromSize(
+                    size: map.size,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Offstage(
+                          offstage: pattern != null,
+                          child: ZoneOverlay(map, selected, cache: masks),
+                        ),
+                        if (pattern != null)
+                          CustomPaint(
+                            painter: SkinOverlay(map, matching(pattern!)),
                           ),
-                          if (pattern != null)
-                            CustomPaint(
-                              painter: SkinOverlay(map, matching(pattern!)),
-                            ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
-          ),
+                ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1014,7 +1081,6 @@ class _PhotoPageState extends State<PhotoPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (r == null) ...[
-                TextButton(onPressed: history, child: const Text('تاریخچه')),
                 FilledButton(
                   onPressed: () =>
                       openSection('guide', AdvicePage(analysis: analysis)),
@@ -1034,34 +1100,37 @@ class _PhotoPageState extends State<PhotoPage> {
                 ),
                 gap,
                 panel([
-                  ListTile(
-                    leading: const Icon(CupertinoIcons.square_stack_3d_up),
-                    title: const Text('نقشه‌ها و مقایسه با عکس'),
-                    onTap: () => showPage(
-                      MapViewer(preview!, skin!, readings, samples: samples),
-                    ),
-                  ),
-                  ListTile(
-                    leading: const Icon(CupertinoIcons.doc_text),
-                    title: const Text('جزئیات بررسی و گزارش \u2066PDF\u2069'),
-                    onTap: () => showPage(ReportPage(r)),
-                  ),
-                  ListTile(
-                    leading: Icon(
-                      saved
-                          ? CupertinoIcons.check_mark
-                          : CupertinoIcons.bookmark,
-                    ),
-                    title: Text(
-                      saved ? 'ذخیره شد • دیدن تاریخچه' : 'ذخیره‌ی عکس و نتیجه',
-                    ),
-                    onTap: saved
-                        ? history
-                        : () async {
+                  Wrap(
+                    alignment: WrapAlignment.spaceEvenly,
+                    children: [
+                      TextButton.icon(
+                        icon: const Icon(CupertinoIcons.square_stack_3d_up),
+                        label: const Text('نقشه‌ها'),
+                        onPressed: () => showPage(
+                          MapViewer(
+                            preview!,
+                            skin!,
+                            readings,
+                            samples: samples,
+                          ),
+                        ),
+                      ),
+                      TextButton.icon(
+                        icon: const Icon(CupertinoIcons.doc_text),
+                        label: const Text('گزارش'),
+                        onPressed: () => showPage(ReportPage(r)),
+                      ),
+                      if (!saved)
+                        TextButton.icon(
+                          icon: const Icon(CupertinoIcons.bookmark),
+                          label: const Text('ذخیره'),
+                          onPressed: () async {
                             setState(() => stage = 'در حال ذخیره');
                             await saveCurrent();
                             if (mounted) setState(() => stage = null);
                           },
+                        ),
+                    ],
                   ),
                 ], pad: 6),
                 if (!saved)
@@ -1095,7 +1164,7 @@ class _PhotoPageState extends State<PhotoPage> {
                   ),
               ],
               gap,
-              scanActions(),
+              resultActions(),
             ],
           ),
         ),
@@ -1132,7 +1201,15 @@ class _PhotoPageState extends State<PhotoPage> {
           },
         ),
         ListTile(
-          onTap: recommendations,
+          onTap: () {
+            if (liveOnline != null ||
+                (report == null && latest?.guide != null)) {
+              Navigator.pop(context);
+              navigate(2);
+            } else {
+              recommendations();
+            }
+          },
           title: const Text('راهنمای مراقبت'),
           trailing: const Icon(CupertinoIcons.chevron_left),
         ),
@@ -1153,8 +1230,6 @@ class _PhotoPageState extends State<PhotoPage> {
       ], pad: 6),
       gap,
       const ScanSelector(),
-      gap,
-      panel([const ModelControl()]),
     ],
   );
   Widget processing() => ScanWait(

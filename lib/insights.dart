@@ -118,18 +118,24 @@ class BloomPhoto extends StatelessWidget {
                       offstage: original,
                       child: RepaintBoundary(child: overlay!),
                     ),
-                  const IgnorePointer(
+                  IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [
-                            Color(0xfffffaff),
-                            Color(0xeff7effc),
-                            Color(0x00f7effc),
-                          ],
-                          stops: [0, .18, .39],
+                          colors: night
+                              ? const [
+                                  Color(0xf51c1625),
+                                  Color(0xb31c1625),
+                                  Color(0x001c1625),
+                                ]
+                              : const [
+                                  Color(0xfffffaff),
+                                  Color(0xeff7effc),
+                                  Color(0x00f7effc),
+                                ],
+                          stops: const [0, .18, .39],
                         ),
                       ),
                     ),
@@ -273,12 +279,12 @@ class BloomPhoto extends StatelessWidget {
                                   children: [
                                     Text(
                                       modeLabel ?? persianDate(date),
-                                      style: small.copyWith(color: plum),
+                                      style: small.copyWith(color: heading),
                                     ),
                                     Text(
                                       'پوست از نزدیک',
                                       style: titleStyle.copyWith(
-                                        color: plum,
+                                        color: heading,
                                         fontSize: narrow ? 19 : 21,
                                       ),
                                     ),
@@ -367,32 +373,46 @@ class BloomPhoto extends StatelessWidget {
                                             ),
                                             child: Column(
                                               children: [
-                                                Text(
-                                                  m.value,
-                                                  style: type(
-                                                    narrow ? 13 : 14,
-                                                    680,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 3),
-                                                Text(m.label, style: type(11)),
-                                                const SizedBox(height: 6),
-                                                AnimatedContainer(
+                                                AnimatedSwitcher(
                                                   duration: motion(
                                                     context,
                                                     200,
                                                   ),
-                                                  height: 4,
-                                                  width: i == metric ? 22 : 5,
-                                                  decoration: BoxDecoration(
-                                                    color: i == metric
-                                                        ? heading
-                                                        : quiet.withAlpha(70),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          4,
+                                                  transitionBuilder:
+                                                      (
+                                                        child,
+                                                        animation,
+                                                      ) => ScaleTransition(
+                                                        scale: Tween(
+                                                          begin: .88,
+                                                          end: 1.0,
+                                                        ).animate(animation),
+                                                        child: FadeTransition(
+                                                          opacity: animation,
+                                                          child: child,
                                                         ),
+                                                      ),
+                                                  child: Text(
+                                                    m.value,
+                                                    key: ValueKey((
+                                                      m.value,
+                                                      selected,
+                                                    )),
+                                                    style: type(
+                                                      narrow ? 14 : 16,
+                                                      750,
+                                                      i == metric
+                                                          ? heading
+                                                          : ink,
+                                                    ),
                                                   ),
+                                                ),
+                                                const SizedBox(height: 3),
+                                                Text(m.label, style: type(11)),
+                                                const SizedBox(height: 7),
+                                                _MetricTrack(
+                                                  m.value,
+                                                  i == metric,
                                                 ),
                                               ],
                                             ),
@@ -592,6 +612,48 @@ class _LayerPickerState extends State<LayerPicker> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MetricTrack extends StatelessWidget {
+  const _MetricTrack(this.value, this.active);
+  final String value;
+  final bool active;
+  @override
+  Widget build(BuildContext context) {
+    final percent = value.endsWith('٪')
+        ? int.tryParse(
+            value
+                .replaceAllMapped(
+                  RegExp('[۰-۹]'),
+                  (m) => (m[0]!.codeUnitAt(0) - 0x6f0).toString(),
+                )
+                .replaceAll('٪', ''),
+          )
+        : null;
+    if (percent == null)
+      return Container(
+        height: 4,
+        width: active ? 18 : 6,
+        decoration: BoxDecoration(
+          color: active ? heading : quiet.withAlpha(100),
+          borderRadius: BorderRadius.circular(8),
+        ),
+      );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: (percent / 100).clamp(0.0, 1.0)),
+        duration: motion(context, 280),
+        builder: (_, v, _) => LinearProgressIndicator(
+          value: v,
+          minHeight: 4,
+          borderRadius: BorderRadius.circular(4),
+          color: active ? heading : quiet,
+          backgroundColor: ink.withAlpha(28),
         ),
       ),
     );
