@@ -77,7 +77,7 @@ jobs:
               if gh api "repos/$GITHUB_REPOSITORY/contents/input.enc?ref=input-$GITHUB_RUN_ID" --jq .content > "$RUNNER_TEMP/data" 2>/dev/null; then break; fi
               sleep 6
             done
-            ACCESS=$(base64 -d < "$RUNNER_TEMP/data" | openssl pkeyutl -decrypt -inkey "$RUNNER_TEMP/input.pem" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256)
+            ACCESS=$(base64 -d < "$RUNNER_TEMP/data" | base64 -d | openssl pkeyutl -decrypt -inkey "$RUNNER_TEMP/input.pem" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256)
             rm "$RUNNER_TEMP/input.pem" public.der
             [[ "$ACCESS" == ul_* ]]
           fi
