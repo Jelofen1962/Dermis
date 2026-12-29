@@ -150,11 +150,6 @@ class _SkinProfilePageState extends State<SkinProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(key, style: sub),
-        if (key == SkinProfile.blood)
-          const Text(
-            'فقط برای یادداشت شخصی است و به هوش مصنوعی ارسال نمی‌شود.',
-            style: hint,
-          ),
         Wrap(
           spacing: 6,
           children: [
@@ -195,10 +190,7 @@ class _SkinProfilePageState extends State<SkinProfilePage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text(
-              'همه‌ی پرسش‌ها اختیاری‌اند. اطلاعات شما به‌صورت رمزگذاری‌شده روی همین گوشی می‌ماند. برای ارسال به راهنمای آنلاین هر بار اجازه می‌گیریم.',
-              style: hint,
-            ),
+            const Text('همه‌ی پرسش‌ها اختیاری‌اند.', style: hint),
             TextButton(
               onPressed: saving ? null : () => Navigator.pop(context),
               child: const Text('ادامه بدون تغییر'),

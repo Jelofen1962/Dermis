@@ -59,7 +59,14 @@ Measurements _region(Reading r, Consistency? score, double meanRed) {
 }
 
 class Analysis {
-  Analysis(this.time, this.values, this.quality, this.predictions);
+  Analysis(
+    this.time,
+    this.values,
+    this.quality,
+    this.predictions, [
+    this.models = const {},
+  ]);
+  final Map<String, dynamic> models;
 
   final DateTime time;
   final Map<String, Measurements> values;
@@ -112,6 +119,18 @@ class Analysis {
           entry.key.label: entry.value.strong ? 'Good' : 'Limited',
       },
       report.predictions,
+      {
+        if (report.scan['image'] != null) 'image': report.scan['image'],
+        'detectorAvailable': report.scan['detectorAvailable'] == true,
+        'eyeMaskSupport':
+            (report.scan['qualityMetrics'] as Map?)?['eyeMaskSupport'],
+        if (readings.length >= 3)
+          'classifierLogits': {
+            for (final e in report.outputs.entries)
+              if (e.value.every((n) => n.isFinite)) e.key: e.value,
+          },
+        'summary': report.summary,
+      },
     );
   }
 
@@ -121,6 +140,7 @@ class Analysis {
     'values': values,
     'quality': quality,
     'predictions': predictions,
+    if (models.isNotEmpty) 'models': models,
   };
 
   factory Analysis.decode(String data) {
@@ -142,6 +162,7 @@ class Analysis {
       values,
       Map<String, String>.from(json['quality'] as Map),
       Map<String, String>.from(json['predictions'] as Map),
+      json['models'] as Map<String, dynamic>? ?? const {},
     );
   }
 }

@@ -358,16 +358,18 @@ const instructions = '''
 String prompt(
   Analysis? analysis,
   Map<int, String> answers, {
-  Map<String, String> profile = const {},
   bool onlinePhoto = false,
 }) {
+  if (onlinePhoto != (analysis == null))
+    throw ArgumentError('Expected a photo mode');
   final data = {
-    if (profile.isNotEmpty) 'profile': profile,
     if (onlinePhoto)
       'mode':
-          'بررسی آنلاین تصویر. ابتدا نور، وضوح و وجود یک چهره را بررسی کن. اگر عکس برای بررسی مناسب نیست فقط {"retake":true} بده. در غیر این صورت فقط بر اساس نشانه‌های قابل مشاهده در پیشانی، گونه‌ها، بینی و چانه و پاسخ‌های کاربر، ظاهر رنگ و بافت را خلاصه کن. عدد و اندازه‌گیری نساز. هر توصیه را به یک مشاهده یا نیاز بیان‌شده مرتبط کن. ساختار کامل توضیح، محصولات و روتین صبح و شب را رعایت کن.'
-    else if (analysis == null)
-      'mode': 'برنامه‌ی پایه فقط بر اساس پاسخ‌ها، بدون تحلیل عکس',
+          'بررسی آنلاین تصویر. ابتدا نور، وضوح و وجود یک چهره را بررسی کن. اگر عکس برای بررسی مناسب نیست فقط {"retake":true} بده. در غیر این صورت فقط بر اساس نشانه‌های قابل مشاهده در پیشانی، گونه‌ها، بینی و چانه، ظاهر رنگ و بافت را خلاصه کن. عدد و اندازه‌گیری نساز. هر توصیه را به یک مشاهده یا نیاز بیان‌شده مرتبط کن. ساختار کامل توضیح، محصولات و روتین صبح و شب را رعایت کن.'
+    else
+      'mode':
+          'اسکن هوشمند. عکس و داده‌های همین بررسی را با هم تفسیر کن. محدودیت نور و نمونه را رعایت کن. امتیازهای خام مدل احتمال بیماری نیستند. اگر چهره قابل بررسی نیست فقط {"retake":true} بده.',
+    if (analysis != null) 'models': analysis.models,
     if (analysis != null)
       'measurements': {
         for (final area in analysis.values.entries)
@@ -380,10 +382,11 @@ String prompt(
       },
     if (analysis != null) 'quality': analysis.quality,
     if (analysis != null) 'patterns': analysis.predictions,
-    'answers': {
-      for (final (i, q) in questions.keys.indexed)
-        if (questions[q]!.contains(answers[i])) q: answers[i],
-    },
+    if (!onlinePhoto)
+      'answers': {
+        for (final (i, q) in questions.keys.indexed)
+          if (questions[q]!.contains(answers[i])) q: answers[i],
+      },
   };
   final regional = onlinePhoto || analysis != null
       ? '''

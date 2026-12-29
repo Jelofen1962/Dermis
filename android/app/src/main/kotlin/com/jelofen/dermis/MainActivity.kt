@@ -176,6 +176,21 @@ class MainActivity : FlutterActivity() {
                     }
                     call.method == "avatar" -> pick(result, 74, Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "image/*" })
                     (call.method == "choose" || call.method == "camera") && savingPower -> result.error("power", null, null)
+                    call.method == "guidePhoto" -> {
+                        pending = result
+                        background(result) {
+                            guidePhoto(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(call.arguments as ByteArray)))
+                        }
+                    }
+                    call.method == "rescan" -> {
+                        if (savingPower || !pack.ready()) {
+                            result.error(if (savingPower) "power" else "models", null, null)
+                        } else {
+                            forget()
+                            pending = result
+                            startAnalysis(result, ImageDecoder.createSource(java.nio.ByteBuffer.wrap(call.arguments as ByteArray)))
+                        }
+                    }
                     call.method == "onlineGallery" -> pick(result, 76,
                         Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "image/*" })
                     call.method == "onlineCamera" -> {
@@ -284,13 +299,7 @@ class MainActivity : FlutterActivity() {
         when (requestCode) {
             76, 77 -> background(reply) {
                 try {
-                    val image = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
-                        val scale = minOf(1.0, 1600.0 / max(info.size.width, info.size.height))
-                        decoder.setTargetSize(max(1, (info.size.width * scale).toInt()), max(1, (info.size.height * scale).toInt()))
-                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                        decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
-                    }
-                    try { preview(image) } finally { image.recycle() }
+                    guidePhoto(ImageDecoder.createSource(contentResolver, uri))
                 } finally {
                     if (requestCode == 77) {
                         revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
@@ -314,29 +323,33 @@ class MainActivity : FlutterActivity() {
                     reply.error("power", null, null)
                     return
                 }
-                cancelled = false
-                try {
-                    registerReceiver(powerChange, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
-                    running = true
-                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    startForegroundService(Intent(this, ScanService::class.java))
-                    background(reply) {
-                        val data = analyze(uri)
-                        scanData.set(data)
-                        if (cancelled) scanData.set(null)
-                        true
-                    }
-                } catch (e: Exception) {
-                    finishScan(true)
-                    pending = null
-                    reply.error("scan", null, null)
-                }
+                startAnalysis(reply, ImageDecoder.createSource(contentResolver, uri))
             }
             72 -> background(reply) {
                 val stream = checkNotNull(contentResolver.openOutputStream(uri, "wt"))
                 stream.use { it.write(checkNotNull(bytes)) }
                 true
             }
+        }
+    }
+
+    private fun startAnalysis(reply: MethodChannel.Result, source: ImageDecoder.Source) {
+        cancelled = false
+        try {
+            registerReceiver(powerChange, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+            running = true
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            startForegroundService(Intent(this, ScanService::class.java))
+            background(reply) {
+                val data = analyze(source)
+                scanData.set(data)
+                if (cancelled) scanData.set(null)
+                true
+            }
+        } catch (e: Exception) {
+            finishScan(true)
+            pending = null
+            reply.error("scan", null, null)
         }
     }
 
@@ -550,19 +563,29 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun guidePhoto(input: ImageDecoder.Source): ByteArray {
+        val image = ImageDecoder.decodeBitmap(input) { decoder, info, _ ->
+            val scale = minOf(1.0, 1600.0 / max(info.size.width, info.size.height))
+            decoder.setTargetSize(max(1, (info.size.width * scale).toInt()), max(1, (info.size.height * scale).toInt()))
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
+        }
+        return try { preview(image) } finally { image.recycle() }
+    }
+
     private fun preview(source: Bitmap): ByteArray {
         val stream = ByteArrayOutputStream()
         check(source.compress(Bitmap.CompressFormat.JPEG, 96, stream))
         return stream.toByteArray()
     }
 
-    private fun analyze(uri: Uri): Map<String, Any> {
+    private fun analyze(input: ImageDecoder.Source): Map<String, Any> {
         val started = android.os.SystemClock.elapsedRealtime()
         progress(12)
         val engine = detector
         var originalWidth = 0
         var originalHeight = 0
-        val source = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) {
+        val source = ImageDecoder.decodeBitmap(input) {
             decoder, info, _ ->
             originalWidth = info.size.width
             originalHeight = info.size.height

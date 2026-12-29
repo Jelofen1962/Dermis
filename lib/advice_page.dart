@@ -8,20 +8,21 @@ import 'package:http/http.dart' as http;
 import 'advice.dart';
 import 'aimony.dart';
 import 'care.dart';
-import 'elements.dart';
 import 'history.dart';
-import 'models.dart';
+import 'main.dart' show skinMetrics;
 import 'mirror.dart';
 
 class AdvicePage extends StatefulWidget {
   const AdvicePage({
     this.analysis,
+    this.onSmart,
     this.onlinePhoto,
     this.anchors = const {},
     this.preview,
     this.answers,
     super.key,
   });
+  final VoidCallback? onSmart;
   final Analysis? analysis;
   final Uint8List? onlinePhoto;
   final Map<String, Offset> anchors;
@@ -37,7 +38,7 @@ class _AdvicePageState extends State<AdvicePage> {
   final entries = <Analysis>[];
   final photos = <String, ImageProvider>{};
   Analysis? analysis;
-  final basicAnswers = <int, String>{};
+
   String? basicId;
   bool archived = false;
   Future<void> archive(String id, Guide guide) async {
@@ -81,7 +82,13 @@ class _AdvicePageState extends State<AdvicePage> {
       if (!mounted) return;
       for (final entry in history) {
         final scan = entry.analysis;
-        if (scan == null) continue;
+        if (scan == null) {
+          if (entry.photo case final file?)
+            photos[entry.time.microsecondsSinceEpoch.toString()] = FileImage(
+              file,
+            );
+          continue;
+        }
         if (scan.id != widget.analysis?.id) entries.add(scan);
         if (entry.photo case final file?)
           photos.putIfAbsent(scan.id, () => FileImage(file));
@@ -137,10 +144,18 @@ class _AdvicePageState extends State<AdvicePage> {
               'برنامه‌ی ${moment(DateTime.fromMicrosecondsSinceEpoch(int.parse(id)))}',
             ),
             subtitle: Text(
-              id == care.active ? 'برنامه‌ی فعلی تقویم' : 'بدون ذخیره‌ی عکس',
+              id == care.active
+                  ? 'برنامه‌ی فعلی تقویم'
+                  : photos.containsKey(id)
+                  ? 'آنلاین'
+                  : 'بدون ذخیره‌ی عکس',
             ),
             children: [
-              MirrorResult(guide: care.guides[id]!),
+              MirrorResult(
+                guide: care.guides[id]!,
+                photo: photos[id],
+                online: photos.containsKey(id),
+              ),
               TextButton(
                 onPressed: () async {
                   final yes = await showDialog<bool>(
@@ -180,7 +195,13 @@ class _AdvicePageState extends State<AdvicePage> {
 
   Future<void> run() async {
     final target = analysis;
-    if (busy || (target == null && !online && basicAnswers.isEmpty)) return;
+    if (busy || (target == null && !online)) return;
+    final photo = photos[target?.id];
+    if (!await confirmUpload(context, online) ||
+        !mounted ||
+        target != analysis ||
+        busy)
+      return;
     final id = target?.id ?? DateTime.now().microsecondsSinceEpoch.toString();
     final client = http.Client();
     setState(() {
@@ -190,15 +211,27 @@ class _AdvicePageState extends State<AdvicePage> {
     bool current() => mounted && request == client;
     try {
       final answers = target == null
-          ? basicAnswers
+          ? <int, String>{}
           : target == widget.analysis && widget.answers != null
           ? widget.answers!
           : care.resume.answers(target.id);
+      Uint8List? image = widget.onlinePhoto;
+      if (!online) {
+        final bytes = switch (photo) {
+          MemoryImage() => photo.bytes,
+          FileImage() => await photo.file.readAsBytes(),
+          _ => throw const ProviderError(
+            'عکس این بررسی در دسترس نیست. دوباره عکس بگیرید.',
+          ),
+        };
+        if (!current()) return;
+        image = await bridge.invokeMethod<Uint8List>('guidePhoto', bytes);
+      }
+      if (!current()) return;
+      if (image == null || image.isEmpty)
+        throw const ProviderError('عکس باز نشد.');
       final guide = await GuideService(client)
-          .generate(
-            prompt(target, answers, onlinePhoto: online),
-            photo: widget.onlinePhoto,
-          )
+          .generate(prompt(target, answers, onlinePhoto: online), photo: image)
           .timeout(const Duration(seconds: 90));
       if (!current()) return;
       setState(() => saving = true);
@@ -266,10 +299,12 @@ class _AdvicePageState extends State<AdvicePage> {
       canPop: !busy,
       child: Scaffold(
         backgroundColor: result ? paper : null,
-        appBar: AppBar(
-          title: Text(result ? 'نتیجه‌ی بررسی' : 'راهنمای مراقبت'),
-          automaticallyImplyLeading: !busy,
-        ),
+        appBar: result && photo != null
+            ? null
+            : AppBar(
+                title: Text(result ? 'نتیجه‌ی بررسی' : 'راهنمای مراقبت'),
+                automaticallyImplyLeading: !busy,
+              ),
         body: SafeArea(
           child: loading
               ? const Center(child: CircularProgressIndicator())
@@ -305,17 +340,6 @@ class _AdvicePageState extends State<AdvicePage> {
                           ),
                         ],
                       ),
-                      if (photo != null && !result)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(22),
-                          child: Image(
-                            image: ResizeImage(photo, width: 740),
-                            height: 152,
-                            fit: BoxFit.cover,
-                            alignment: const Alignment(0, -.25),
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                          ),
-                        ),
                       gap,
                     ],
                     if (error != null)
@@ -332,6 +356,13 @@ class _AdvicePageState extends State<AdvicePage> {
                         guide: guide,
                         photo: photo,
                         online: online,
+                        date: analysis?.time,
+                        onSmart: widget.onSmart,
+                        onLayers:
+                            analysis == widget.analysis &&
+                                widget.preview != null
+                            ? () => Navigator.pop(context)
+                            : null,
                         anchors: analysis == widget.analysis
                             ? widget.anchors
                             : const {},
@@ -351,63 +382,109 @@ class _AdvicePageState extends State<AdvicePage> {
                         onPressed: () => setState(() => editing = true),
                         child: const Text('ساخت برنامه‌ی تازه'),
                       ),
-                    ] else if (index >= 0)
-                      panel([
-                        const Text('بررسی نیمه‌آنلاین', style: sub),
-                        const Text(
-                          'فقط نتیجه‌ی اندازه‌گیری روی گوشی و پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.',
-                          style: hint,
+                    ] else if (photo != null) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(28),
+                        child: Image(
+                          image: ResizeImage.resizeIfNeeded(820, null, photo),
+                          height: MediaQuery.sizeOf(context).height * .35,
+                          fit: BoxFit.cover,
+                          alignment: const Alignment(0, -.24),
+                          errorBuilder: (_, _, _) =>
+                              const Center(child: Text('عکس باز نشد')),
                         ),
-                        gap,
-                        FilledButton(
-                          onPressed: run,
-                          child: const Text('ساخت برنامه'),
-                        ),
-                        if (guide != null)
-                          TextButton(
-                            onPressed: () => setState(() => editing = false),
-                            child: const Text('برنامه‌ی ذخیره‌شده'),
-                          ),
-                      ])
-                    else ...[
-                      if (!online) panel([const ModelControl(guide: true)]),
-                      if (online)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: Image.memory(
-                            widget.onlinePhoto!,
-                            height: 200,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
+                      ),
                       gap,
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: card,
+                          borderRadius: BorderRadius.circular(26),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              online ? 'بررسی آنلاین' : 'بررسی هوشمند',
+                              style: titleStyle.copyWith(color: heading),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              online
+                                  ? 'فقط از روی عکس، بدون اندازه‌گیری عمیق. ممکن است برخی جزئیات دیده نشوند.'
+                                  : 'بررسی رنگ و بافت در ${fa(analysis!.values.length - 1)} ناحیه آماده است. با کمک عکس و این اندازه‌گیری‌ها برنامه بسازید.',
+                              style: hint,
+                            ),
+                            if (analysis case final scan?) ...[
+                              gap,
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  for (final m in skinMetrics(
+                                    scan,
+                                    null,
+                                  ).where((m) => m.value != '—').take(3))
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: paper,
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            m.value,
+                                            style: sub.copyWith(color: heading),
+                                          ),
+                                          Text(m.label, style: hint),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                            gap,
+                            FilledButton.icon(
+                              icon: const Icon(CupertinoIcons.wand_stars),
+                              onPressed: run,
+                              label: const Text('ساخت راهنمای مراقبت'),
+                            ),
+                            if (!online &&
+                                widget.preview != null &&
+                                analysis == widget.analysis)
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const Text(
+                                  'دیدن لایه‌ها و اندازه‌گیری‌ها',
+                                ),
+                              ),
+                            if (guide != null)
+                              TextButton(
+                                onPressed: () =>
+                                    setState(() => editing = false),
+                                child: const Text('برنامه‌ی ذخیره‌شده'),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ] else ...[
                       panel([
-                        Text(
-                          online
-                              ? 'بررسی کاملاً آنلاین'
-                              : 'برنامه‌ی پایه بدون عکس',
-                          style: sub,
-                        ),
-                        Text(
-                          online
-                              ? 'نسخه‌ی کوچک‌شده‌ی عکس و پاسخ‌های انتخابی برای بررسی و ساخت برنامه به آیمونی ارسال می‌شوند.'
-                              : 'فقط پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.',
-                          style: hint,
-                        ),
-                        gap,
-                        FilledButton(
-                          onPressed: !online && basicAnswers.isEmpty
-                              ? null
-                              : run,
-                          child: Text(
-                            online
-                                ? 'ارسال عکس و ساخت برنامه'
-                                : 'ساخت برنامه‌ی پایه',
-                          ),
+                        const Text('برای راهنما، یک عکس لازم است.', style: sub),
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('بازگشت'),
                         ),
                       ]),
-                      gap,
-                      Questions(basicAnswers, onChange: () => setState(() {})),
+                      if (guide != null)
+                        TextButton(
+                          onPressed: () => setState(() => editing = false),
+                          child: const Text('برنامه‌ی ذخیره‌شده'),
+                        ),
                     ],
                     if (!online) archives(),
                   ],
@@ -425,7 +502,9 @@ class ArchivedGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: paper,
-    appBar: AppBar(title: const Text('نتیجه‌ی بررسی آنلاین')),
+    appBar: entry.photo == null
+        ? AppBar(title: const Text('نتیجه‌ی بررسی آنلاین'))
+        : null,
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.only(bottom: 20),
@@ -433,6 +512,7 @@ class ArchivedGuide extends StatelessWidget {
           MirrorResult(
             guide: entry.guide!,
             online: true,
+            date: entry.time,
             photo: entry.photo == null ? null : FileImage(entry.photo!),
           ),
           Text(moment(entry.time), style: hint, textAlign: TextAlign.center),
@@ -440,4 +520,62 @@ class ArchivedGuide extends StatelessWidget {
       ),
     ),
   );
+}
+
+Future<bool> confirmUpload(BuildContext context, bool online) async {
+  bool agreed = false;
+  return await showModalBottomSheet<bool>(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (sheet) => StatefulBuilder(
+          builder: (context, update) => SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'شرایط بررسی با هوش مصنوعی',
+                    style: titleStyle.copyWith(color: heading),
+                  ),
+                  gap,
+                  Text(
+                    online
+                        ? 'برای این بررسی فقط همین عکس به سرور هوش مصنوعی آیمونی فرستاده می‌شود.'
+                        : 'این عکس، اندازه‌گیری‌های پوست، نتایج مدل‌ها و پاسخ‌های همین بررسی به سرور هوش مصنوعی آیمونی فرستاده می‌شوند.',
+                    style: hint,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'مدت نگهداری داده‌ها در آیمونی مشخص نیست. این راهنما تشخیص پزشکی نیست.',
+                    style: hint.copyWith(color: quiet),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: agreed,
+                    onChanged: (v) => update(() => agreed = v == true),
+                    title: const Text(
+                      'شرایط را می‌پذیرم و با ارسال موافقم',
+                      style: sub,
+                    ),
+                  ),
+                  gap,
+                  FilledButton(
+                    onPressed: agreed ? () => Navigator.pop(sheet, true) : null,
+                    child: const Text('ارسال و بررسی'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(sheet, false),
+                    child: const Text('انصراف'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ) ??
+      false;
 }

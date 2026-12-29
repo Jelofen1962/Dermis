@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('basic guide only submits selected answers', () {
-    final text = prompt(null, {0: 'خشک'});
-    expect(text, contains('خشک'));
-    expect(text, isNot(contains('"measurements"')));
-    expect(text, isNot(contains('"patterns"')));
+  test('the two scan modes exclude answers-only plans', () {
+    expect(ScanMode.values, [ScanMode.online, ScanMode.smart]);
+    expect(() => prompt(null, {}), throwsArgumentError);
+    expect(
+      prompt(null, {0: 'خشک'}, onlinePhoto: true),
+      isNot(contains('"answers"')),
+    );
   });
 
   testWidgets('download is opt-in and disabling keeps the files', (t) async {

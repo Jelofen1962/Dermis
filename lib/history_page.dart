@@ -48,7 +48,6 @@ class _EntryDialogState extends State<_EntryDialog> {
             title: const Text('همراه با عکس'),
             subtitle: const Text('برای مقایسه‌ی تغییرات'),
           ),
-          const Text('نتیجه روی همین گوشی ذخیره و با حذف برنامه پاک می‌شود.'),
         ],
       ],
     ),

@@ -641,6 +641,7 @@ class Today extends StatelessWidget {
           ),
           delay: 40,
         ),
+        if (actions != null) ...[gap, const ScanSelector()],
       ],
     );
   }

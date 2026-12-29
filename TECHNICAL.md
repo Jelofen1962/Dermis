@@ -13,7 +13,7 @@ The native interface follows **شکوفه**, the third design. [style.md](style.
 | --- | --- |
 | Home | The percentage measures completed daily steps. Tap a product icon to toggle its step. Before the first scan, the portrait is an illustration and the adjacent card offers camera and gallery. |
 | Scan | Face location, segmentation, local measurements and classifiers run on device. A cancellation discards the current session after any in-flight native operation finishes. |
-| Guide | One validated response from Aimony Gemini with an optional image. No prompt clipboard, ZIP sharing, file imports or arbitrary provider selection. |
+| Guide | One validated response from Aimony Gemini with a required image. No prompt clipboard, ZIP sharing, file imports or arbitrary provider selection. |
 | Calendar | Solar Hijri display with Persian digits. The date picker and existing storage keys remain Gregorian. Tap the heading for another date and the bell for the selected period. Reminders start off. Android may defer notifications in idle mode. |
 | History | Saves previews and measurements privately when enabled. The technical PDF stays English. |
 
@@ -57,7 +57,9 @@ Product art is rasterized per size and pixel density. The photo view caches five
 
 ### Network and privacy
 
-Dermis generates optional guides with `gemini-4-hydrogen-medium` via Aimony. The app sends the measurements and optional scan answers after confirmation. Fully online scans use an orientation-corrected JPEG with the longer side capped at 1600 pixels, re-encoded without original EXIF data. Hybrid scans send measurements and selected answers only. Fully local scanning does not initiate a guide. The offer preference is independent of confirmation for sending data. The phone profile, archive and local measurements remain available independently of the network service.
+Dermis generates optional guides with `gemini-4-hydrogen-medium` via Aimony. Every request requires separate opt-in. Online sends a re-encoded JPEG up to 1600 pixels on the long side and the structured prompt. Smart also sends region measurements, quality, classifier results and available model metadata plus optional answers for that scan. Raw masks, device history, unrelated profile data and local file paths are excluded. The relay does not write uploads to disk. Aimony retention has not been verified. No head-to-head accuracy claim has been validated.
+
+The Smart upgrade on a live Online result reuses the already resized JPEG. To measure the full-resolution original, select it again in Smart. Archived Online results can enable the models for a new scan. Older measurements without a saved photo can still be viewed but cannot generate a new guide.
 
 Deploy [the relay](server/guide.mjs) on Node 22 or later. Set `AIMONY_API_KEY` to a rotated credential in the deployment environment. The relay listens on loopback by default, on port 8787. Put it behind your HTTPS gateway and apply access controls suitable for the evaluation audience. Apply a 12 MiB body limit at the gateway. The process also caps concurrency and accepts up to `GUIDE_DAILY_LIMIT` upstream calls per UTC day. The default is 100. This in-memory limit resets on process restart. Configure a provider spending limit for shared deployments.
 
@@ -85,7 +87,7 @@ The relay returns a JSON object for validation by the app.
 }
 ```
 
-The Mirror guide displays the portrait and a summary, with separate sheets for the routine and products. The optional `regions` array supports up to three distinct entries. Each has a zone (cheek, forehead or nose), Persian title and note. Online scans can include approximate normalized x/y positions measured from the upper left of the image. These positions are part of the saved online guide. Hybrid scans use only local, in-memory map centers to place markers. When positions are unavailable, region tabs remain usable. Older guides without regions retain the summary, routine and products.
+The Mirror guide displays the portrait and a summary, with separate sheets for the routine and products. The optional `regions` array supports up to three distinct entries. Each has a zone (cheek, forehead or nose), Persian title and note. Online scans can include approximate normalized x/y positions measured from the upper left of the image. These positions are part of the saved online guide. Smart scans use only local, in-memory map centers to place markers. When positions are unavailable, region tabs remain usable. Older guides without regions retain the summary, routine and products.
 
 The loading sweep uses a temporary thumbnail from the face detector or the selected online image. The line can be paused independently of the request. Local processing reports measured progress and network requests use an indeterminate indicator.
 

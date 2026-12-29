@@ -12,7 +12,14 @@ Future<ScanMode?> prepareScan(BuildContext context) async {
   if (care.mode == ScanMode.online) return ScanMode.online;
   final pack = await modelStatus();
   if (pack['installed'] && pack['enabled']) return care.mode;
-  if (care.skipOffer && care.mode != ScanMode.local) return ScanMode.online;
+  return offerModels(context, pack);
+}
+
+Future<ScanMode?> offerModels(
+  BuildContext context,
+  Pack pack, {
+  bool upgrade = false,
+}) async {
   if (!context.mounted) return null;
   return showModalBottomSheet<ScanMode>(
     context: context,
@@ -23,16 +30,16 @@ Future<ScanMode?> prepareScan(BuildContext context) async {
     builder: (_) => SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: ModelControl(initial: pack),
+        child: ModelControl(initial: pack, upgrade: upgrade),
       ),
     ),
   );
 }
 
 class ModelControl extends StatefulWidget {
-  const ModelControl({this.initial, this.guide = false, super.key});
+  const ModelControl({this.initial, this.upgrade = false, super.key});
   final Pack? initial;
-  final bool guide;
+  final bool upgrade;
 
   @override
   State<ModelControl> createState() => _ModelControlState();
@@ -45,11 +52,12 @@ class _ModelControlState extends State<ModelControl> {
   bool remember = true;
   void skip() {
     final care = Care.shared;
-    if (care.mode == ScanMode.local) {
+    if (widget.upgrade) {
       Navigator.pop(context);
       return;
     }
     care.skipOffer = remember;
+    if (remember) care.mode = ScanMode.online;
     care.save(context);
     Navigator.pop(context, ScanMode.online);
   }
@@ -61,7 +69,7 @@ class _ModelControlState extends State<ModelControl> {
   void initState() {
     super.initState();
     pack = widget.initial;
-    if (pack == null) refresh();
+    if (pack == null || (pack!['progress'] as int) >= 0) refresh();
   }
 
   @override
@@ -112,8 +120,15 @@ class _ModelControlState extends State<ModelControl> {
         }
       }
       await refresh();
+      if (mounted && !sheet && pack!['installed']) {
+        Care.shared.mode = pack!['enabled'] ? ScanMode.smart : ScanMode.online;
+        Care.shared.save(context);
+      }
       if (mounted && sheet && pack!['installed'] && pack!['enabled']) {
-        Navigator.pop(context, Care.shared.mode);
+        Care.shared.mode = ScanMode.smart;
+        Care.shared.skipOffer = false;
+        Care.shared.save(context);
+        Navigator.pop(context, ScanMode.smart);
       }
     } catch (_) {
       error = 'دوباره تلاش کنید.';
@@ -134,19 +149,13 @@ class _ModelControlState extends State<ModelControl> {
     final installed = data['installed'] == true;
     final enabled = installed && data['enabled'] == true;
     final progress = data['progress'] as int;
-    if (widget.guide && enabled) {
-      return const Text(
-        'برای بررسی دقیق‌تر، از صفحه‌ی عکس شروع کنید.',
-        style: hint,
-      );
-    }
     return PopScope(
       canPop: !busy,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (installed && !sheet && !widget.guide)
+          if (installed && !sheet && !widget.upgrade)
             SwitchListTile.adaptive(
               title: const Text('مدل‌های بررسی عکس'),
               subtitle: Text(
@@ -156,11 +165,13 @@ class _ModelControlState extends State<ModelControl> {
               onChanged: busy ? null : change,
             )
           else ...[
-            const Text('بررسی دقیق‌تر عکس', style: sub),
+            Text(widget.upgrade ? 'لایه‌های هوشمند' : 'اسکن عمیق', style: sub),
             const SizedBox(height: 6),
             Text(
-              installed
-                  ? 'مدل‌ها خاموش‌اند. برای بررسی این عکس آن‌ها را روشن کنید.'
+              enabled
+                  ? 'برای دیدن لایه‌ها باید عکس با مدل‌های هوشمند بررسی شود.'
+                  : installed
+                  ? 'برای اسکن عمیق مدل‌ها را روشن کنید.'
                   : 'این مدل‌ها با جدا کردن نواحی صورت می‌توانند دقت بررسی رنگ و بافت پوست را بهتر کنند.',
               style: hint,
             ),
@@ -182,9 +193,15 @@ class _ModelControlState extends State<ModelControl> {
             ] else ...[
               FilledButton(
                 onPressed: () => change(true),
-                child: Text(installed ? 'روشن کردن مدل‌ها' : 'دانلود مدل‌ها'),
+                child: Text(
+                  enabled
+                      ? 'انتخاب حالت هوشمند'
+                      : installed
+                      ? 'روشن کردن مدل‌ها'
+                      : 'دانلود مدل‌ها',
+                ),
               ),
-              if (sheet && Care.shared.mode != ScanMode.local) ...[
+              if (sheet && !widget.upgrade) ...[
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: remember,
@@ -192,21 +209,87 @@ class _ModelControlState extends State<ModelControl> {
                   title: const Text('دیگر این پیام را نشان نده'),
                 ),
                 const Text(
-                  'با «فعلاً نه» بررسی آنلاین را ادامه می‌دهید. ارسال عکس با تأیید شماست.',
+                  'با «فعلاً نه» بررسی آنلاین را ادامه می‌دهید.',
                   style: hint,
                 ),
               ],
               if (sheet)
                 TextButton(
                   onPressed: skip,
-                  child: Text(
-                    Care.shared.mode == ScanMode.local ? 'بازگشت' : 'فعلاً نه',
-                  ),
+                  child: Text(widget.upgrade ? 'بازگشت' : 'فعلاً نه'),
                 ),
             ],
           ],
           if (error != null) Text(error!, style: hint),
         ],
+      ),
+    );
+  }
+}
+
+class ScanSelector extends StatelessWidget {
+  const ScanSelector({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final care = Care.shared;
+    return ListenableBuilder(
+      listenable: care,
+      builder: (context, _) => Container(
+        decoration: BoxDecoration(
+          color: card,
+          borderRadius: BorderRadius.circular(26),
+        ),
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                for (final mode in ScanMode.values)
+                  Expanded(
+                    child: Semantics(
+                      selected: mode == care.mode,
+                      child: AnimatedContainer(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 210),
+                        decoration: BoxDecoration(
+                          color: mode == care.mode ? lilac : Colors.transparent,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: TextButton.icon(
+                          icon: Icon(
+                            mode == ScanMode.online
+                                ? Icons.cloud_outlined
+                                : Icons.layers_outlined,
+                            size: 20,
+                            color: heading,
+                          ),
+                          label: Text(
+                            mode == ScanMode.online ? 'آنلاین' : 'هوشمند',
+                            style: sub.copyWith(color: heading),
+                          ),
+                          onPressed: () {
+                            care.mode = mode;
+                            care.skipOffer = false;
+                            care.save(context);
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+              child: Text(
+                care.mode == ScanMode.online
+                    ? 'برآورد هوش مصنوعی از عکس، بدون اسکن عمیق. ممکن است جزئیات کمتری تشخیص دهد.'
+                    : 'اسکن عمیق تا پنج ناحیه، با نقشه‌های رنگ و بافت و راهنمای هوش مصنوعی.',
+                style: hint.copyWith(color: quiet),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

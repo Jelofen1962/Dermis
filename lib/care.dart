@@ -90,11 +90,11 @@ Widget panel(List<Widget> children, {Color? color, double pad = 16}) =>
       ),
     );
 
-enum ScanMode { hybrid, online, local }
+enum ScanMode { online, smart }
 
 class Care extends ChangeNotifier {
   final dark = ValueNotifier(false);
-  ScanMode mode = ScanMode.hybrid;
+  ScanMode mode = ScanMode.smart;
   bool skipOffer = false;
   static final shared = Care();
   ResumeState resume = ResumeState();
@@ -219,9 +219,9 @@ class Care extends ChangeNotifier {
     final j = jsonDecode(await file.readAsString());
     dark.value = j['dark'] == true;
     skipOffer = j['skipOffer'] == true;
-    mode =
-        ScanMode.values.where((m) => m.name == j['scanMode']).firstOrNull ??
-        ScanMode.hybrid;
+    mode = j['scanMode'] == 'online' || (j['scanMode'] == 'hybrid' && skipOffer)
+        ? ScanMode.online
+        : ScanMode.smart;
     name = j['name'];
     _encodedAvatar = j['avatar'];
     _avatar = _encodedAvatar == null ? null : base64Decode(_encodedAvatar!);

@@ -63,7 +63,8 @@ class BloomPhoto extends StatelessWidget {
   final VoidCallback? toggle;
   final ValueChanged<Zone> selectZone;
   final ValueChanged<int> selectMetric;
-  final Widget? overlay;
+  final Widget? overlay, portrait;
+  final String? modeLabel;
   final Widget? controls;
   const BloomPhoto({
     required this.image,
@@ -78,12 +79,14 @@ class BloomPhoto extends StatelessWidget {
     required this.selectZone,
     required this.selectMetric,
     this.overlay,
+    this.portrait,
+    this.modeLabel,
     this.controls,
     super.key,
   });
   @override
   Widget build(BuildContext context) {
-    final value = metrics[metric];
+    final value = metrics.isEmpty ? null : metrics[metric];
     final narrow = MediaQuery.sizeOf(context).width < 365;
     return Column(
       children: [
@@ -96,39 +99,44 @@ class BloomPhoto extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image(
-                    image: portraitForScreen(context, image),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const ColoredBox(
-                      color: Color(0xff24202a),
-                      child: Center(
-                        child: Text(
-                          'عکس باز نشد',
-                          style: TextStyle(color: Colors.white),
+                  portrait ??
+                      Image(
+                        image: portraitForScreen(context, image),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const ColoredBox(
+                          color: Color(0xff24202a),
+                          child: Center(
+                            child: Text(
+                              'عکس باز نشد',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
                   if (overlay != null)
                     Offstage(
                       offstage: original,
                       child: RepaintBoundary(child: overlay!),
                     ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0xfffffaff),
-                          Color(0xeff7effc),
-                          Color(0x00f7effc),
-                        ],
-                        stops: [0, .18, .39],
+                  const IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0xfffffaff),
+                            Color(0xeff7effc),
+                            Color(0x00f7effc),
+                          ],
+                          stops: [0, .18, .39],
+                        ),
                       ),
                     ),
                   ),
-                  if (!original && (overlay == null || controls != null))
+                  if (value != null &&
+                      !original &&
+                      (overlay == null || controls != null))
                     TweenAnimationBuilder<double>(
                       tween: Tween(begin: 0, end: 1),
                       duration: motion(context, 280),
@@ -251,7 +259,7 @@ class BloomPhoto extends StatelessWidget {
                         children: [
                           roundAction(
                             'back',
-                            'برگشت به خانه',
+                            modeLabel == null ? 'برگشت به خانه' : 'برگشت',
                             back,
                             onPhoto: true,
                           ),
@@ -264,7 +272,7 @@ class BloomPhoto extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      persianDate(date),
+                                      modeLabel ?? persianDate(date),
                                       style: small.copyWith(color: plum),
                                     ),
                                     Text(
@@ -297,112 +305,133 @@ class BloomPhoto extends StatelessWidget {
             ),
           ),
         ),
-        Rise(
-          Transform.translate(
-            offset: const Offset(0, -24),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: DecoratedBox(
-                decoration: surface(color: Colors.transparent),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(30),
-                  child: RepaintBoundary(
-                    child: Container(
-                      color: glass,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 20,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'برآورد از روی عکس',
-                                  style: type(17, 740),
+        if (value != null)
+          Rise(
+            Transform.translate(
+              offset: const Offset(0, -24),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: DecoratedBox(
+                  decoration: surface(color: Colors.transparent),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(30),
+                    child: RepaintBoundary(
+                      child: Container(
+                        color: glass,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 20,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    selected == null
+                                        ? 'تحلیل هوشمند'
+                                        : 'تحلیل ${zonesFa[selected!.index]}',
+                                    style: type(17, 740),
+                                  ),
                                 ),
-                              ),
-                              glyph('sparkle'),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          LayoutBuilder(
-                            builder: (context, box) => SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  for (final (i, m) in metrics.indexed) ...[
-                                    if (i > 0) const SizedBox(width: 3),
-                                    SizedBox(
-                                      width: math.max(
-                                        (box.maxWidth - 12) / 5,
-                                        MediaQuery.textScalerOf(
-                                          context,
-                                        ).scale(48),
-                                      ),
-                                      child: Press(
-                                        selected: i == metric,
-                                        onTap: () => selectMetric(i),
-                                        child: AnimatedContainer(
-                                          duration: motion(context, 220),
-                                          decoration: surface(
-                                            color: i == metric ? lilac : card,
-                                            radius: 50,
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 10,
-                                          ),
-                                          child: Column(
-                                            children: [
-                                              Text(
-                                                m.value,
-                                                style: type(
-                                                  narrow ? 13 : 14,
-                                                  680,
+                                glyph('sparkle'),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            LayoutBuilder(
+                              builder: (context, box) => SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    for (final (i, m) in metrics.indexed) ...[
+                                      if (i > 0) const SizedBox(width: 3),
+                                      SizedBox(
+                                        width: math.max(
+                                          (box.maxWidth - 12) / 5,
+                                          MediaQuery.textScalerOf(
+                                            context,
+                                          ).scale(48),
+                                        ),
+                                        child: Press(
+                                          selected: i == metric,
+                                          onTap: () => selectMetric(i),
+                                          child: AnimatedContainer(
+                                            duration: motion(context, 220),
+                                            decoration: surface(
+                                              color: i == metric ? lilac : card,
+                                              radius: 16,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 10,
+                                            ),
+                                            child: Column(
+                                              children: [
+                                                Text(
+                                                  m.value,
+                                                  style: type(
+                                                    narrow ? 13 : 14,
+                                                    680,
+                                                  ),
                                                 ),
-                                              ),
-                                              const SizedBox(height: 3),
-                                              Text(m.label, style: type(11)),
-                                            ],
+                                                const SizedBox(height: 3),
+                                                Text(m.label, style: type(11)),
+                                                const SizedBox(height: 6),
+                                                AnimatedContainer(
+                                                  duration: motion(
+                                                    context,
+                                                    200,
+                                                  ),
+                                                  height: 4,
+                                                  width: i == metric ? 22 : 5,
+                                                  decoration: BoxDecoration(
+                                                    color: i == metric
+                                                        ? heading
+                                                        : quiet.withAlpha(70),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          4,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                          AnimatedSwitcher(
-                            duration: motion(context, 200),
-                            layoutBuilder: (current, _) =>
-                                current ?? const SizedBox.shrink(),
-                            child: Text(
-                              value.value == '—'
-                                  ? 'برای این برآورد داده‌ی کافی نداریم.'
-                                  : value.note,
-                              key: ValueKey((metric, selected)),
-                              style: type(14, 400),
+                            const SizedBox(height: 14),
+                            AnimatedSwitcher(
+                              duration: motion(context, 200),
+                              layoutBuilder: (current, _) =>
+                                  current ?? const SizedBox.shrink(),
+                              child: Text(
+                                value.value == '—'
+                                    ? 'برای این برآورد داده‌ی کافی نداریم.'
+                                    : value.note,
+                                key: ValueKey((metric, selected)),
+                                style: type(14, 400),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'نور و زاویه‌ی عکس بر این برآورد اثر دارند.',
-                            style: small,
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            Text(
+                              'نور و زاویه‌ی عکس بر این برآورد اثر دارند.',
+                              style: small,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
+            delay: 40,
           ),
-          delay: 40,
-        ),
       ],
     );
   }

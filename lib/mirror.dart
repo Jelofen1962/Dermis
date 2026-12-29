@@ -1,10 +1,13 @@
+import 'dart:async';
+import 'package:flutter/services.dart' show HapticFeedback;
+import 'models.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import 'advice.dart';
 import 'care.dart';
 import 'elements.dart';
-import 'main.dart' show showStepDetails;
+import 'main.dart' show showStepDetails, BloomPhoto;
 
 class ScanWait extends StatefulWidget {
   const ScanWait({
@@ -274,11 +277,13 @@ class _Portrait extends StatelessWidget {
     this.points = const {},
     this.selected = '',
     this.select,
+    this.framed = false,
   });
   final ImageProvider photo;
   final Map<String, Offset> points;
   final String selected;
   final ValueChanged<String>? select;
+  final bool framed;
   @override
   Widget build(BuildContext context) {
     final height = (MediaQuery.sizeOf(context).height * .47).clamp(
@@ -407,18 +412,19 @@ class _Portrait extends StatelessWidget {
               ),
             ),
           ),
-          IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0, .80, 1],
-                  colors: [paper.withAlpha(0), paper.withAlpha(0), paper],
+          if (!framed)
+            IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0, .80, 1],
+                    colors: [paper.withAlpha(0), paper.withAlpha(0), paper],
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -432,23 +438,67 @@ class MirrorResult extends StatefulWidget {
     this.photo,
     this.anchors = const {},
     this.online = false,
+    this.date,
+    this.onSmart,
+    this.onLayers,
   });
   final Guide guide;
   final ImageProvider? photo;
   final Map<String, Offset> anchors;
   final bool online;
+  final DateTime? date;
+  final VoidCallback? onSmart, onLayers;
   @override
   State<MirrorResult> createState() => _MirrorResultState();
 }
 
 class _MirrorResultState extends State<MirrorResult> {
-  String selected = '';
-  void pick(String key) => setState(() => selected = key);
+  int index = 0;
+  bool original = false;
+  bool opening = false;
+  void pick(String zone) {
+    final n = widget.guide.regions.indexWhere((r) => r.zone == zone);
+    setState(() => index = n + 1);
+  }
+
+  Future<void> unlock() async {
+    if (opening) return;
+    opening = true;
+    try {
+      final pack = await modelStatus();
+      if (!mounted) return;
+      final mode = await offerModels(context, pack, upgrade: true);
+      if (!mounted || mode != ScanMode.smart) return;
+      if (widget.onSmart != null) {
+        widget.onSmart!();
+        Navigator.pop(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'برای دیدن لایه‌ها، عکس را در حالت هوشمند دوباره بررسی کنید.',
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('مدل‌ها در دسترس نیستند.')),
+        );
+    } finally {
+      opening = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final guide = widget.guide;
     final regions = guide.regions;
-    final current = regions.where((r) => r.zone == selected).firstOrNull;
+    final current = index > 0 && index <= regions.length
+        ? regions[index - 1]
+        : null;
+    final selected = current?.zone ?? '';
     final points = <String, Offset>{
       for (final r in regions)
         if (widget.online && r.x != null && r.y != null)
@@ -456,93 +506,192 @@ class _MirrorResultState extends State<MirrorResult> {
         else if (widget.anchors[r.zone] case final anchor?)
           r.zone: anchor,
     };
-    final labels = {'': 'خلاصه', for (final r in regions) r.zone: r.label};
+    final labels = [
+      'خلاصه',
+      for (final region in regions) region.label,
+      'روتین صبح',
+      'روتین شب',
+      'محصولات',
+    ];
+    final period = index - regions.length - 1;
+    final routine = period == 0 || period == 1;
+    final products = period == 2;
+    final canOpen = widget.online || widget.onLayers != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.photo case final photo?)
-          _Portrait(
-            photo: photo,
-            points: points,
-            selected: selected,
-            select: pick,
+          BloomPhoto(
+            image: photo,
+            date: widget.date ?? DateTime.now(),
+            points: const {},
+            selected: null,
+            metrics: const [],
+            metric: 0,
+            original: original,
+            back: () => Navigator.maybePop(context),
+            modeLabel: widget.online ? 'آنلاین' : 'هوشمند',
+            toggle: () => setState(() => original = !original),
+            selectZone: (_) {},
+            selectMetric: (_) {},
+            portrait: _Portrait(
+              photo: photo,
+              points: original ? const {} : points,
+              selected: selected,
+              select: pick,
+              framed: true,
+            ),
+            controls: !canOpen
+                ? null
+                : Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: Material(
+                      color: const Color(0xdf24202a),
+                      borderRadius: BorderRadius.circular(19),
+                      child: IconButton(
+                        tooltip: widget.online
+                            ? 'باز کردن لایه‌های هوشمند'
+                            : 'دیدن لایه‌ها',
+                        onPressed: widget.online ? unlock : widget.onLayers,
+                        icon: Badge(
+                          isLabelVisible: widget.online,
+                          backgroundColor: violet,
+                          label: const Icon(
+                            Icons.lock_rounded,
+                            size: 11,
+                            color: plum,
+                          ),
+                          child: const Icon(
+                            Icons.layers_outlined,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (regions.isNotEmpty) ...[
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: lilac,
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceEvenly,
-                      children: [
-                        for (final e in labels.entries)
-                          Semantics(
-                            selected: selected == e.key,
-                            child: TextButton(
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(48, 44),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                                foregroundColor: heading,
-                                backgroundColor: selected == e.key
-                                    ? card
-                                    : Colors.transparent,
-                              ),
-                              onPressed: () => pick(e.key),
-                              child: Text(e.value),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                gap,
-              ],
-              AnimatedSize(
-                duration: motion(context),
-                alignment: Alignment.topRight,
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        fa(current?.title ?? guide.summary),
-                        style: sub.copyWith(color: heading, fontSize: 18),
+              Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final (i, label) in labels.indexed)
+                    Semantics(
+                      selected: i == index,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: heading,
+                          backgroundColor: i == index
+                              ? lilac
+                              : Colors.transparent,
+                          minimumSize: const Size(52, 44),
+                        ),
+                        onPressed: () => setState(() => index = i),
+                        child: Text(label),
                       ),
-                      const SizedBox(height: 6),
-                      Text(fa(current?.note ?? guide.why), style: hint),
-                      if (current == null) ...[
-                        const SizedBox(height: 8),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              GuideDeck(
+                index: index,
+                count: labels.length,
+                onChange: (v) => setState(() => index = v),
+                tint: period == 0
+                    ? sand
+                    : period == 1
+                    ? lilac
+                    : card,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          products
+                              ? Icons.spa_outlined
+                              : routine
+                              ? (period == 0
+                                    ? CupertinoIcons.sun_max
+                                    : CupertinoIcons.moon)
+                              : CupertinoIcons.wand_stars,
+                          size: 21,
+                          color: heading,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            products
+                                ? 'محصولات پیشنهادی'
+                                : routine
+                                ? labels[index]
+                                : current?.title ?? 'نگاهی به پوست شما',
+                            style: sub.copyWith(color: heading),
+                          ),
+                        ),
                         Text(
-                          fa(guide.caution),
+                          fa('${index + 1} / ${labels.length}'),
                           style: hint.copyWith(color: quiet),
                         ),
                       ],
+                    ),
+                    gap,
+                    if (products)
+                      for (final p in guide.products.values)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Bottle(p.kind),
+                          title: Text(fa(p.name), style: sub),
+                          subtitle: Text(fa(p.reason), style: hint),
+                          onTap: () => showStepDetails(
+                            context,
+                            guide.steps[(guide.data['routine'] as List)
+                                .indexWhere((r) => r['product'] == p.id)],
+                          ),
+                        )
+                    else if (routine)
+                      for (final step in guide.steps.where(
+                        (s) => s.period == period,
+                      ))
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Bottle(step.kind),
+                          title: Text(fa(step.product), style: sub),
+                          subtitle: Text(clock(step.minute)),
+                          onTap: () => showStepDetails(context, step),
+                        )
+                    else if (current != null)
+                      Text(fa(current.note), style: hint.copyWith(fontSize: 16))
+                    else ...[
+                      Text(
+                        fa(guide.summary),
+                        style: sub.copyWith(fontSize: 18),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(fa(guide.why), style: hint),
+                      gap,
+                      Text(
+                        fa(guide.caution),
+                        style: hint.copyWith(color: quiet),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
-              gap,
               FilledButton.icon(
                 icon: const Icon(CupertinoIcons.sun_max),
                 label: const Text('برنامه‌ی مراقبت'),
                 onPressed: () => details(context, false),
               ),
-              TextButton.icon(
-                icon: const Icon(CupertinoIcons.chevron_left, size: 16),
-                label: const Text('محصولات پیشنهادی'),
-                onPressed: () => details(context, true),
-              ),
+              if (!products)
+                TextButton.icon(
+                  icon: const Icon(CupertinoIcons.chevron_left, size: 16),
+                  label: const Text('محصولات پیشنهادی'),
+                  onPressed: () => details(context, true),
+                ),
             ],
           ),
         ),
@@ -646,6 +795,217 @@ class _MirrorResultState extends State<MirrorResult> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class GuideDeck extends StatefulWidget {
+  const GuideDeck({
+    super.key,
+    required this.index,
+    required this.count,
+    required this.onChange,
+    required this.child,
+    required this.tint,
+  });
+  final int index, count;
+  final ValueChanged<int> onChange;
+  final Widget child;
+  final Color tint;
+  @override
+  State<GuideDeck> createState() => _GuideDeckState();
+}
+
+class _GuideDeckState extends State<GuideDeck>
+    with SingleTickerProviderStateMixin {
+  late final slide = AnimationController(
+    vsync: this,
+    lowerBound: -1,
+    upperBound: 1,
+    value: 0,
+  );
+  Timer? hintTimer;
+  bool moving = false;
+  double drag = 0;
+  bool interacted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    hintTimer?.cancel();
+    if (interacted || motion(context) == Duration.zero) return;
+    hintTimer = Timer(const Duration(seconds: 5), () async {
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      await slide.animateTo(
+        .13,
+        duration: motion(context, 260),
+        curve: Curves.easeOutCubic,
+      );
+      if (mounted) restore();
+    });
+  }
+
+  void restore() => slide.animateTo(
+    0,
+    duration: motion(context, 210),
+    curve: Curves.easeOutCubic,
+  );
+  void interrupt() {
+    interacted = true;
+    hintTimer?.cancel();
+    slide.stop();
+  }
+
+  @override
+  void didUpdateWidget(GuideDeck oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.index != oldWidget.index) {
+      interrupt();
+      moving = false;
+      slide.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    hintTimer?.cancel();
+    slide.dispose();
+    super.dispose();
+  }
+
+  Future<void> advance(int delta) async {
+    if (moving) return;
+    interrupt();
+    moving = true;
+    HapticFeedback.selectionClick();
+    await slide.animateTo(
+      delta.toDouble(),
+      duration: motion(context, 180),
+      curve: Curves.easeInCubic,
+    );
+    if (!mounted) return;
+    widget.onChange((widget.index + delta) % widget.count);
+    moving = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(26);
+    return Column(
+      children: [
+        GestureDetector(
+          key: const ValueKey('guideDeck'),
+          onHorizontalDragStart: (_) {
+            if (!moving) {
+              interrupt();
+              drag = 0;
+            }
+          },
+          onHorizontalDragUpdate: (d) {
+            if (moving) return;
+            drag += d.delta.dx / context.size!.width;
+            if (motion(context) != Duration.zero) slide.value = drag;
+          },
+          onHorizontalDragCancel: () {
+            if (!moving) restore();
+          },
+          onHorizontalDragEnd: (d) {
+            if (moving) return;
+            final speed = d.primaryVelocity ?? 0;
+            if (drag.abs() > .16 || speed.abs() > 280) {
+              advance((speed.abs() > 280 ? speed : drag) > 0 ? 1 : -1);
+            } else {
+              restore();
+            }
+          },
+          child: AnimatedSize(
+            duration: motion(context, 230),
+            alignment: Alignment.topCenter,
+            curve: Curves.easeOutCubic,
+            child: Stack(
+              children: [
+                for (final i in [2, 1])
+                  PositionedDirectional(
+                    start: 11.0 * i,
+                    end: 11.0 * i,
+                    top: 16,
+                    bottom: 16.0 - 8 * i,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Color.lerp(violet, paper, i == 1 ? 0.36 : 0.62),
+                        borderRadius: radius,
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: AnimatedBuilder(
+                    animation: slide,
+                    builder: (_, child) => FractionalTranslation(
+                      translation: Offset(slide.value, 0),
+                      child: Transform.rotate(
+                        angle: slide.value * .095,
+                        alignment: Alignment.bottomCenter,
+                        child: Opacity(
+                          opacity: (1 - slide.value.abs() * slide.value.abs())
+                              .clamp(0, 1)
+                              .toDouble(),
+                          child: child,
+                        ),
+                      ),
+                    ),
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(widget.index),
+                      tween: Tween(begin: 0, end: 1),
+                      duration: motion(context, 210),
+                      curve: Curves.easeOutCubic,
+                      builder: (_, t, child) => Transform.scale(
+                        scale: .94 + .06 * t,
+                        child: Opacity(opacity: t, child: child),
+                      ),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 172),
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: widget.tint,
+                          borderRadius: radius,
+                        ),
+                        child: widget.child,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              tooltip: 'کارت قبلی',
+              icon: const Icon(CupertinoIcons.chevron_right, size: 17),
+              onPressed: () => advance(-1),
+            ),
+            for (int i = 0; i < widget.count; i++)
+              AnimatedContainer(
+                duration: motion(context, 180),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                height: 6,
+                width: i == widget.index ? 20 : 6,
+                decoration: BoxDecoration(
+                  color: i == widget.index ? heading : quiet.withAlpha(85),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+            IconButton(
+              tooltip: 'کارت بعدی',
+              icon: const Icon(CupertinoIcons.chevron_left, size: 17),
+              onPressed: () => advance(1),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

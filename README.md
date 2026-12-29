@@ -41,7 +41,7 @@
 
 ## English
 
-Dermis helps you compare photos over time and follow a morning and evening routine. It offers online, hybrid and offline photo scans and displays dates in the Solar Hijri calendar. The interface is in Persian. The screenshots above show sample data from the previous release.
+Dermis helps you compare photos over time and follow a morning and evening routine. It offers Online and Smart scans and displays dates in the Solar Hijri calendar. The interface is in Persian. The screenshots above show sample data from the previous release.
 
 ### Install
 
@@ -52,7 +52,7 @@ Dermis helps you compare photos over time and follow a morning and evening routi
 3. Create your local profile. Adding a profile photo is optional.
 4. For photo measurements choose **دانلود مدل‌ها** on the first scan or in **فضای من**. The app shows the download size and required free space. Use Wi-Fi and keep the app open until the download finishes. The five models run offline after installation. Turn them off in **فضای من** to pause new measurements while keeping the files and saved scans.
 
-The calendar and basic routine work without a download. You can also request a basic online plan from your answers alone.
+The calendar and basic routine work without a download.
 
 > **Before updating** — Evaluation builds use temporary signing keys. Android may reject an update signed with a different key. Uninstalling clears local photos, history and plans. Export any reports you need first. PDFs cannot restore the journal.
 
@@ -62,17 +62,14 @@ The calendar and basic routine work without a download. You can also request a b
 - **Track a routine** by checking off morning and evening steps. The percentage on Home measures steps completed. You can turn on reminders for either period.
 - **Compare two scans** in History. If you scan again within three hours, choose whether to replace the previous scan or keep both. Dismissing the prompt keeps both.
 
-### Privacy and optional AI
+### Scans and guides
 
-History auto-save is on by default. Turn it off under **فضای من** to save scans individually. Photo previews, your profile and saved routines stay on the device. Live face coordinates are excluded from history.
+History auto-save is on by default. Turn it off under **فضای من** to save scans individually.
 
-Open **راهنمای مراقبت** from the analysis or your profile. Tap a dot or a region name on the Mirror result to read a localized observation. Open the morning and evening routine or the suggested products and tap a product for directions. The separate photo viewer retains the layer controls.
+- **Online · آنلاین** uses a resized photo with AI. It can miss fine detail. Tap the locked layer button to download or enable the models and run Smart on the current photo.
+- **Smart · هوشمند** measures up to five facial regions on the phone. Inspect layers and analytics immediately. For the AI guide, confirm sending the photo together with model results, measurements and optional answers.
 
-Under **فضای من**, switch on dark mode and choose how to scan.
-
-- **کاملاً آنلاین** sends a resized JPEG and selected answers to Aimony after you confirm. You can get here from **فعلاً نه** on the download sheet. Uncheck the reminder box to see the offer next time.
-- **نیمه‌آنلاین** uses downloaded models to measure the photo. Only measurements and selected answers go online when you confirm the plan.
-- **روی گوشی** runs the scan offline and opens the local report. Online guidance remains a separate action.
+Choose a mode in the photo tab or **فضای من**. Each upload needs confirmation. Swipe the guide cards for observations, products and a routine. Tap a product for instructions.
 
 Online scans use the configured Aimony connection automatically. No activation step is required. [Relay configuration](TECHNICAL.md#network-and-privacy)
 
@@ -91,7 +88,7 @@ Online scans use the configured Aimony connection automatically. No activation s
 <li>برای بیشتر گوشی‌ها نسخه‌ی <bdi>ARM64</bdi> مناسب است. برای گوشی‌های ۳۲ بیتی نسخه‌ی <bdi>armeabi-v7a</bdi> را انتخاب کنید.</li>
 <li>فایل دانلودشده‌ی <bdi>APK</bdi> را روی اندروید ۹ یا بالاتر باز کنید.</li>
 <li>نام خود را وارد کنید. افزودن عکس پروفایل اختیاری است.</li>
-<li>برای بررسی عکس، «دانلود مدل‌ها» را بزنید. حجم دانلود و فضای لازم پیش از شروع نمایش داده می‌شوند. بهتر است از وای‌فای استفاده کنید و تا پایان دانلود برنامه را باز نگه دارید. بعد از دانلود، بررسی عکس آفلاین است.</li>
+<li>برای بررسی عکس، «دانلود مدل‌ها» را بزنید. حجم دانلود و فضای لازم پیش از شروع نمایش داده می‌شوند. بهتر است از وای‌فای استفاده کنید و تا پایان دانلود برنامه را باز نگه دارید. اندازه‌گیری‌ها روی گوشی انجام می‌شوند. ساخت راهنمای هوش مصنوعی به اینترنت نیاز دارد.</li>
 <li>در «فضای من» می‌توانید «مدل‌های بررسی عکس» را خاموش کنید. فایل‌ها و تاریخچه روی گوشی می‌مانند. استفاده از تقویم و برنامه‌ی پایه به دانلود نیاز ندارد.</li>
 </ol>
 
@@ -105,11 +102,10 @@ Online scans use the configured Aimony connection automatically. No activation s
 <li><strong>تاریخچه</strong> — برای مقایسه، دو بررسی را انتخاب کنید. اگر از بررسی قبلی کمتر از سه ساعت گذشته باشد، می‌توانید آن را جایگزین کنید یا هر دو را نگه دارید. با بستن پیام، هر دو بررسی می‌مانند.</li>
 </ul>
 
-<h3>حریم خصوصی و راهنمای هوش مصنوعی</h3>
+<h3>دو روش بررسی</h3>
 
-<p>ذخیره‌ی خودکار تاریخچه به‌صورت پیش‌فرض روشن است. اگر ترجیح می‌دهید هر بار خودتان درباره‌ی ذخیره تصمیم بگیرید، این گزینه را در «فضای من» خاموش کنید. عکس‌ها، پروفایل و برنامه‌های مراقبتی روی گوشی می‌مانند. مختصات نقاط چهره در تاریخچه ذخیره نمی‌شود.</p>
-
-<p>از صفحهٔ بررسی، «راهنمای مراقبت» را باز کنید. برای خواندن توضیح هر ناحیه، روی نقطه یا نام آن بزنید. برنامه‌ی صبح و شب و محصولات پیشنهادی از همین صفحه باز می‌شوند. برای دیدن روش استفاده، در تقویم روی نام محصول بزنید. ساخت راهنمای آنلاین با تأیید شما انجام می‌شود. در حالت آنلاین نسخه‌ی کوچک‌شده‌ی عکس و در حالت نیمه‌آنلاین فقط نتیجه‌ی اندازه‌گیری و پاسخ‌های انتخابی ارسال می‌شوند. گزینه‌ی «فعلاً نه» شما را به بررسی آنلاین می‌برد. برای دیدن دوباره‌ی پیام دانلود، «پیشنهاد دانلود مدل‌ها» را در «فضای من» روشن کنید.</p>
+<p>در صفحه‌ی عکس یا «فضای من» روش بررسی را انتخاب کنید. حالت آنلاین فقط عکس را با هوش مصنوعی بررسی می‌کند و ممکن است جزئیات کمتری ببیند. برای باز کردن لایه‌ها روی نماد قفل بزنید.</p>
+<p>حالت هوشمند تا پنج ناحیه‌ی صورت را اندازه می‌گیرد. برای ساخت راهنما، عکس همراه با نتایج مدل‌ها و پاسخ‌های اختیاری همین بررسی با تأیید شما فرستاده می‌شود. برای دیدن توضیحات، محصولات و روتین صبح و شب، کارت‌ها را ورق بزنید.</p>
 
 </div>
 

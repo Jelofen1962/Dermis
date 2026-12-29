@@ -323,7 +323,7 @@ class _IntroPreviewState extends State<_IntroPreview> {
     (
       CupertinoIcons.slider_horizontal_3,
       'انتخاب روش بررسی',
-      'آنلاین یا روی گوشی، روش بررسی را در فضای من انتخاب کنید.',
+      'بررسی آنلاین یا اسکن عمیق هوشمند را انتخاب کنید.',
     ),
   ];
 
@@ -498,10 +498,6 @@ class _ProfileEditorState extends State<ProfileEditor> {
                   labelText: 'دوست دارید شما را چه صدا کنیم؟',
                 ),
                 onChanged: (v) => setState(() => name = v),
-              ),
-              const Text(
-                'نام، عکس پروفایل و تاریخچه‌ی شما فقط روی این گوشی می‌مانند. هر زمان بخواهید می‌توانید آن‌ها را تغییر دهید یا حذف کنید.',
-                style: hint,
               ),
               gap,
               SwitchListTile(

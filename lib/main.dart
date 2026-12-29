@@ -668,6 +668,7 @@ class _PhotoPageState extends State<PhotoPage> {
     if (busy || openingHistory || preparing) return;
     preparing = true;
     ScanMode? mode;
+    Uint8List? rescan;
     try {
       mode = await prepareScan(context);
       if (mode == null || !mounted) return;
@@ -680,9 +681,18 @@ class _PhotoPageState extends State<PhotoPage> {
           camera ? 'onlineCamera' : 'onlineGallery',
         );
         if (mounted && photo != null) {
-          await openSection('online', AdvicePage(onlinePhoto: photo));
+          await openSection(
+            'online',
+            AdvicePage(
+              onlinePhoto: photo,
+              onSmart: () {
+                rescan = photo;
+              },
+            ),
+          );
         }
-        return;
+        if (rescan == null || !mounted) return;
+        mode = ScanMode.smart;
       }
     } catch (_) {
       if (mounted)
@@ -703,7 +713,8 @@ class _PhotoPageState extends State<PhotoPage> {
     });
     try {
       final picked = await channel.invokeMethod<bool>(
-        camera ? 'camera' : 'choose',
+        rescan == null ? (camera ? 'camera' : 'choose') : 'rescan',
+        rescan,
       );
       if (!mounted || cancelled || picked != true) return;
       clear();
@@ -769,7 +780,7 @@ class _PhotoPageState extends State<PhotoPage> {
         });
     }
     if (mounted &&
-        mode == ScanMode.hybrid &&
+        mode == ScanMode.smart &&
         !cancelled &&
         problem == null &&
         committingDone) {
@@ -853,6 +864,8 @@ class _PhotoPageState extends State<PhotoPage> {
           child: Text('انتخاب از گالری', style: type(13)),
         ),
       ] else ...[
+        const ScanSelector(),
+        gap,
         FilledButton.icon(
           onPressed: () => choose(true),
           icon: const Icon(CupertinoIcons.camera),
@@ -908,7 +921,7 @@ class _PhotoPageState extends State<PhotoPage> {
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('شروعی دلنشین', style: titleStyle),
+          Text('بررسی پوست', style: titleStyle.copyWith(color: heading)),
           gap,
           ClipRRect(
             borderRadius: BorderRadius.circular(34),
@@ -916,7 +929,7 @@ class _PhotoPageState extends State<PhotoPage> {
               'art/portrait.png',
               cacheWidth: 960,
               fit: BoxFit.cover,
-              height: MediaQuery.sizeOf(context).height * .38,
+              height: MediaQuery.sizeOf(context).height * .31,
             ),
           ),
           gap,
@@ -1000,8 +1013,6 @@ class _PhotoPageState extends State<PhotoPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              scanActions(),
-              gap,
               if (r == null) ...[
                 TextButton(onPressed: history, child: const Text('تاریخچه')),
                 FilledButton(
@@ -1083,6 +1094,8 @@ class _PhotoPageState extends State<PhotoPage> {
                     child: const Text('پاک کردن بررسی ذخیره‌نشده'),
                   ),
               ],
+              gap,
+              scanActions(),
             ],
           ),
         ),
@@ -1139,42 +1152,7 @@ class _PhotoPageState extends State<PhotoPage> {
         ),
       ], pad: 6),
       gap,
-      panel([
-        const Text('روش بررسی عکس', style: sub),
-        for (final mode in ScanMode.values)
-          RadioListTile<ScanMode>(
-            contentPadding: EdgeInsets.zero,
-            value: mode,
-            groupValue: care.mode,
-            title: Text(switch (mode) {
-              ScanMode.online => 'کاملاً آنلاین',
-              ScanMode.hybrid => 'نیمه‌آنلاین',
-              ScanMode.local => 'روی گوشی',
-            }),
-            subtitle: Text(switch (mode) {
-              ScanMode.online => 'بررسی عکس و ساخت برنامه با آیمونی',
-              ScanMode.hybrid =>
-                'اندازه‌گیری روی گوشی و ساخت برنامه بدون ارسال عکس',
-              ScanMode.local => 'بررسی آفلاین با مدل‌های دانلودشده',
-            }, style: hint),
-            onChanged: (value) {
-              care.mode = value!;
-              care.skipOffer = false;
-              care.save(context);
-            },
-          ),
-        if (care.mode == ScanMode.hybrid)
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('پیشنهاد دانلود مدل‌ها'),
-            subtitle: const Text('بدون مدل‌ها، بررسی آنلاین پیشنهاد می‌شود.'),
-            value: !care.skipOffer,
-            onChanged: (value) {
-              care.skipOffer = !value;
-              care.save(context);
-            },
-          ),
-      ]),
+      const ScanSelector(),
       gap,
       panel([const ModelControl()]),
     ],

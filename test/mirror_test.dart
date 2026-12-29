@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dermis/advice.dart';
 import 'package:dermis/main.dart';
+import 'package:dermis/care.dart' show bridge;
 import 'package:dermis/mirror.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,6 +73,23 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
+      final messenger = t.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(bridge, (call) async {
+        expect(call.method, 'modelStatus');
+        return {
+          'installed': false,
+          'enabled': false,
+          'bytes': 450000000,
+          'space': 480000000,
+          'progress': -1,
+        };
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(bridge, null));
+      await t.tap(find.byTooltip('باز کردن لایه‌های هوشمند'));
+      await t.pumpAndSettle();
+      expect(find.text('دانلود مدل‌ها'), findsOneWidget);
+      await t.tap(find.text('بازگشت'));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('mirror-cheek')));
       await t.pumpAndSettle();
       expect(find.text('نمونه‌ی مشاهده'), findsOneWidget);
@@ -80,9 +98,12 @@ void main() {
       expect(find.text('توضیح بینی'), findsOneWidget);
       final routine = find.text('برنامه‌ی مراقبت');
       await t.ensureVisible(routine);
+      await t.pumpAndSettle();
+      expect(routine.hitTestable(), findsOneWidget);
       await t.tap(routine);
       await t.pumpAndSettle();
-      await t.tap(find.text('شب'));
+      expect(find.text('روتین روزانه'), findsOneWidget);
+      await t.tap(find.text('شب').hitTestable());
       await t.pumpAndSettle();
       expect(find.text('۲۱:۰۰'), findsOneWidget);
       await t.tap(find.text('کرم'));
