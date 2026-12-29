@@ -87,6 +87,7 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         cancelled = true
         closing = true
+        pack.cancel()
         releaseModels()
         finishScan(true)
         super.onDestroy()
@@ -128,13 +129,10 @@ class MainActivity : FlutterActivity() {
     private var document: ByteArray? = null
     private var picker = 0
     private var pending: MethodChannel.Result? = null
+    private val pack by lazy { ModelPack(applicationContext) }
     private val detector by lazy {
         check(OpenCVLoader.initLocal())
-        val model = File(cacheDir, "yunet.onnx")
-        assets.open("flutter_assets/assets/yunet.onnx").use { input ->
-            model.outputStream().use { input.copyTo(it) }
-        }
-        FaceDetectorYN.create(model.path, "", Size(640.0, 640.0), 0.8f)
+        FaceDetectorYN.create(pack.file("yunet").path, "", Size(640.0, 640.0), 0.8f)
     }
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
@@ -150,7 +148,27 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     call.method == "powerSaver" -> result.success(savingPower)
+                    call.method == "modelStatus" -> result.success(pack.status())
+                    call.method == "cancelModels" -> {
+                        pack.cancel()
+                        result.success(null)
+                    }
                     pending != null -> result.error("busy", null, null)
+                    call.method == "downloadModels" && !running -> {
+                        pending = result
+                        background(result) { pack.download() }
+                    }
+                    call.method == "enableModels" && !running -> {
+                        if (!pack.status().getValue("installed").equals(true)) {
+                            result.error("missing", null, null)
+                        } else {
+                            pack.toggle(call.arguments == true)
+                            if (call.arguments != true) releaseModels()
+                            result.success(pack.status())
+                        }
+                    }
+                    (call.method == "camera" || call.method == "choose") && !pack.ready() ->
+                        result.error("models", null, null)
                     call.method == "originalPhoto" -> {
                         val uri = scanSource
                         if (uri == null) {
@@ -369,24 +387,6 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    // Android clears codeCacheDir on app upgrades. Publish only complete
-    // extractions, and fall back to a temporary file on space-limited devices.
-    private fun modelFile(name: String): File {
-        val file = File(codeCacheDir, "dermis-$name.onnx")
-        if (file.isFile && file.length() > 0) return file
-        val tmp = File.createTempFile("dermis", ".onnx", codeCacheDir)
-        try {
-            assets.open("flutter_assets/assets/$name.onnx").use { stream ->
-                tmp.outputStream().use { stream.copyTo(it) }
-            }
-            if (codeCacheDir.usableSpace > 768L * 1024 * 1024 && tmp.renameTo(file)) return file
-            return tmp
-        } catch (e: Exception) {
-            tmp.delete()
-            throw e
-        }
-    }
-
     private val warmSessions = mutableMapOf<String, OrtSession>()
     @Volatile private var closing = false
 
@@ -408,24 +408,20 @@ class MainActivity : FlutterActivity() {
         check(!closing && !cancelled)
         val cached = warmSessions[name]
         if (cached != null) return@synchronized work(cached)
-        val file = modelFile(name)
-        try {
-            val session = OrtSession.SessionOptions().use { options ->
-                options.setIntraOpNumThreads(2)
-                if (name == "segformer") {
-                    options.setCPUArenaAllocator(false)
-                    options.setMemoryPatternOptimization(false)
-                }
-                OrtEnvironment.getEnvironment().createSession(file.path, options)
+        val file = pack.file(name)
+        val session = OrtSession.SessionOptions().use { options ->
+            options.setIntraOpNumThreads(2)
+            if (name == "segformer") {
+                options.setCPUArenaAllocator(false)
+                options.setMemoryPatternOptimization(false)
             }
-            if (name != "segformer" && file.length() <= 32L * 1024 * 1024 &&
-                android.os.Process.is64Bit() && !getSystemService(ActivityManager::class.java).isLowRamDevice) {
-                warmSessions[name] = session
-                work(session)
-            } else session.use(work)
-        } finally {
-            if (file.name != "dermis-$name.onnx") file.delete()
+            OrtEnvironment.getEnvironment().createSession(file.path, options)
         }
+        if (name != "segformer" && file.length() <= 32L * 1024 * 1024 &&
+            android.os.Process.is64Bit() && !getSystemService(ActivityManager::class.java).isLowRamDevice) {
+            warmSessions[name] = session
+            work(session)
+        } else session.use(work)
     }
 
     // One session, one crop in memory at a time. Keep positions in the oriented

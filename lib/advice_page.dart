@@ -10,6 +10,7 @@ import 'aimony.dart';
 import 'care.dart';
 import 'elements.dart';
 import 'history.dart';
+import 'models.dart';
 import 'main.dart' show showStepDetails;
 
 class AdvicePage extends StatefulWidget {
@@ -34,13 +35,15 @@ class _AdvicePageState extends State<AdvicePage> {
   final entries = <Analysis>[];
   final photos = <String, ImageProvider>{};
   Analysis? analysis;
+  final basicAnswers = <int, String>{};
+  String? basicId;
   bool loading = true;
   bool saving = false;
   bool includePhoto = false;
   bool editing = false;
   String? error;
   http.Client? request;
-  Guide? get stored => care.guides[analysis?.id];
+  Guide? get stored => care.guides[analysis?.id ?? basicId];
   bool get busy => request != null;
   bool get canSendPhoto => widget.livePhoto && analysis == widget.analysis;
 
@@ -104,7 +107,7 @@ class _AdvicePageState extends State<AdvicePage> {
 
   Widget archives() {
     final other = care.guides.keys.where(
-      (id) => !entries.any((a) => a.id == id),
+      (id) => id != basicId && !entries.any((a) => a.id == id),
     );
     if (other.isEmpty) return const SizedBox.shrink();
     return Column(
@@ -160,7 +163,8 @@ class _AdvicePageState extends State<AdvicePage> {
 
   Future<void> run() async {
     final target = analysis;
-    if (busy || target == null) return;
+    if (busy || (target == null && basicAnswers.isEmpty)) return;
+    final id = target?.id ?? DateTime.now().microsecondsSinceEpoch.toString();
     final sendPhoto = includePhoto && canSendPhoto;
     final client = http.Client();
     setState(() {
@@ -176,7 +180,9 @@ class _AdvicePageState extends State<AdvicePage> {
           throw const ProviderError('عکس در دسترس نیست. بدون عکس ادامه دهید.');
       }
       if (!current()) return;
-      final answers = target == widget.analysis && widget.answers != null
+      final answers = target == null
+          ? basicAnswers
+          : target == widget.analysis && widget.answers != null
           ? widget.answers!
           : care.resume.answers(target.id);
       final guide = await GuideService(client)
@@ -184,7 +190,8 @@ class _AdvicePageState extends State<AdvicePage> {
           .timeout(const Duration(seconds: 90));
       if (!current()) return;
       setState(() => saving = true);
-      await care.install(target.id, guide);
+      await care.install(id, guide);
+      if (target == null) basicId = id;
       if (current()) editing = false;
     } catch (e) {
       if (current()) {
@@ -287,7 +294,7 @@ class _AdvicePageState extends State<AdvicePage> {
                           ),
                       ])
                     else if (guide != null && !editing) ...[
-                      _GuideCards(key: ValueKey(analysis!.id), guide: guide),
+                      _GuideCards(key: ValueKey(analysis?.id ?? basicId), guide: guide),
                       if (available)
                         TextButton(
                           onPressed: () => setState(() => editing = true),
@@ -328,11 +335,31 @@ class _AdvicePageState extends State<AdvicePage> {
                             child: const Text('برنامه‌ی ذخیره‌شده'),
                           ),
                       ])
-                    else if (care.guides.isEmpty)
-                      const Text(
-                        'برای دریافت راهنما ابتدا یک عکس را بررسی کنید.',
-                        style: hint,
-                      ),
+                    else ...[
+                      panel([const ModelControl(guide: true)]),
+                      gap,
+                      if (available)
+                        panel([
+                          const Text('برنامه‌ی پایه بدون عکس', style: sub),
+                          Questions(
+                            basicAnswers,
+                            onChange: () => setState(() {}),
+                          ),
+                          const Text(
+                            'فقط پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.',
+                            style: hint,
+                          ),
+                          FilledButton(
+                            onPressed: basicAnswers.isEmpty ? null : run,
+                            child: const Text('ساخت برنامه‌ی پایه'),
+                          ),
+                        ])
+                      else
+                        const Text(
+                          'برنامه‌ی روزانه در تقویم در دسترس است. ساخت برنامه‌ی آنلاین فعلاً فعال نیست.',
+                          style: hint,
+                        ),
+                    ],
                     if (!busy) archives(),
                   ],
                 ),

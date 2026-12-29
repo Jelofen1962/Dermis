@@ -356,13 +356,15 @@ const instructions = '''
 ''';
 
 String prompt(
-  Analysis analysis,
+  Analysis? analysis,
   Map<int, String> answers, {
   Map<String, String> profile = const {},
 }) {
   final data = {
     if (profile.isNotEmpty) 'profile': profile,
-    'measurements': {
+    if (analysis == null)
+      'mode': 'برنامه‌ی پایه فقط بر اساس پاسخ‌ها، بدون تحلیل عکس',
+    if (analysis != null) 'measurements': {
       for (final area in analysis.values.entries)
         area.key: {
           for (final m in area.value.entries)
@@ -371,8 +373,8 @@ String prompt(
                 : double.parse(m.value.toStringAsFixed(2)),
         },
     },
-    'quality': analysis.quality,
-    'patterns': analysis.predictions,
+    if (analysis != null) 'quality': analysis.quality,
+    if (analysis != null) 'patterns': analysis.predictions,
     'answers': {
       for (final (i, q) in questions.keys.indexed)
         if (questions[q]!.contains(answers[i])) q: answers[i],

@@ -40,7 +40,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ env.RUN_ID }}
-          pattern: 'dermis-release*'
+          pattern: 'dermis-{release*,model-bundle.zip}'
           merge-multiple: true
           skip-decompress: true
       - name: Publish the original packages at their build commit
@@ -61,11 +61,16 @@ jobs:
             echo "Release $tag already exists. Leaving its packages unchanged."
             exit 0
           fi
-          gh release create "$tag" "${packages[@]}" "$report" SHA256SUMS \
+          zip=dermis-model-bundle.zip
+          echo "$(jq -er '.download.sha256' "$report")  $zip" | sha256sum -c -
+          test "$(jq -er '.download.url' "$report")" = "https://github.com/$GH_REPO/releases/download/$tag/$zip"
+          sha256sum "$zip" >> SHA256SUMS
+          gh release create "$tag" "$zip" "${packages[@]}" "$report" SHA256SUMS \
             --target "$commit" --title "Dermis $version · درمیس" --notes-file - <<EOF
           Android 9+ · Persian · فارسی
 
           **Most phones** — Download **dermis-release-arm64-v8a.apk** and open it on Android 9 or newer.
+          The app offers the optional photo analysis download on first use. No manual extraction is needed.
           This evaluation build uses a temporary signing key. Uninstalling removes private history.
 
           **برای بیشتر گوشی‌ها** فایل **dermis-release-arm64-v8a.apk** را دانلود و روی گوشی باز کنید.

@@ -49,3 +49,17 @@ if __name__ == "__main__":
         dest.mkdir(exist_ok=True)
         for name in ("acne.onnx", "wrinkles.onnx", review.NOTICE, skin.NAME, skin.SPOTS, skin.LICENSE, "yunet.onnx", "LICENSE", "manifest.json"):
             (dest / name).write_bytes(z.read(name))
+
+    # Ship only signed metadata and notices in Android packages.
+    files = {}
+    for path in sorted(dest.glob("*.onnx")):
+        files[path.name] = dict(size=path.stat().st_size,
+                                sha256=hashlib.file_digest(path.open("rb"), "sha256").hexdigest())
+        path.unlink()
+    assert set(files) == {"yunet.onnx", "segformer.onnx", "spots.onnx", "wrinkles.onnx", "acne.onnx"}
+    version = re.search(r"^version: ([0-9.]+)\+", Path("pubspec.yaml").read_text(), re.M)[1]
+    with open(ZIP, "rb") as stream:
+        pack = dict(url=f"https://github.com/Jelofen1962/Dermis/releases/download/v{version}/{ZIP}",
+                    bytes=Path(ZIP).stat().st_size,
+                    sha256=hashlib.file_digest(stream, "sha256").hexdigest(), files=files)
+    (dest / "pack.json").write_text(json.dumps(pack))

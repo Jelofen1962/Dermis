@@ -29,6 +29,9 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     var calls = 0;
     messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'modelStatus') {
+        return {'installed': true, 'enabled': true};
+      }
       if (call.method != 'choose') return null;
       if (++calls == 1) throw PlatformException(code: 'decode');
       return null;

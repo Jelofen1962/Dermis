@@ -20,6 +20,7 @@ import 'appearance.dart';
 import 'history.dart';
 import 'history_page.dart';
 import 'maps.dart';
+import 'models.dart';
 import 'patterns.dart';
 import 'regions.dart';
 import 'report.dart';
@@ -629,8 +630,18 @@ class _PhotoPageState extends State<PhotoPage> {
 
   String? stage;
   bool get busy => stage != null;
+  bool preparing = false;
   Future<void> choose([bool camera = false]) async {
-    if (busy || openingHistory) return;
+    if (busy || openingHistory || preparing) return;
+    preparing = true;
+    try {
+      if (!await prepareScan(context) || !mounted) return;
+    } catch (_) {
+      if (mounted) setState(() => problem = 'وضعیت مدل‌ها در دسترس نیست.');
+      return;
+    } finally {
+      preparing = false;
+    }
     answers.clear();
     setState(() {
       cancelled = false;
@@ -1054,6 +1065,8 @@ class _PhotoPageState extends State<PhotoPage> {
           trailing: const Icon(CupertinoIcons.chevron_left),
         ),
       ], pad: 6),
+      gap,
+      panel([const ModelControl()]),
     ],
   );
   Widget processing() => Center(

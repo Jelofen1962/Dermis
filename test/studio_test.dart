@@ -85,6 +85,9 @@ void main() {
       final pending = Completer<void>();
       final methods = <String>[];
       messenger.setMockMethodCallHandler(bridge, (call) async {
+        if (call.method == 'modelStatus') {
+          return {'installed': true, 'enabled': true};
+        }
         methods.add(call.method);
         if (call.method == 'camera') await pending.future;
         if (call.method == 'choose') throw PlatformException(code: 'power');
