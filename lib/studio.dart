@@ -185,7 +185,12 @@ class BloomSplash extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Image.asset('icon.png', width: 100, cacheWidth: 300, excludeFromSemantics: true),
+              Image.asset(
+                'icon.png',
+                width: 100,
+                cacheWidth: 300,
+                excludeFromSemantics: true,
+              ),
               const SizedBox(height: 12),
               Text('درمیس', style: type(24, 800)),
             ],

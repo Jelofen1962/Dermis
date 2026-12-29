@@ -157,7 +157,7 @@ jobs:
             --slurpfile model assets/manifest.json \
             '{commit:$commit,export_run:$run,model:$model[0],
               packages:[inputs | split(" ") | {file:.[0],bytes:(.[1]|tonumber),sha256:.[2]}],
-              signing:"Android debug key, release mode",guide_configured:((env.DERMIS_GUIDE_URL // "")!=""),device_tested:false,flutter:"3.32.8",
+              signing:"Android debug key, release mode",developer_mode:false,guide_configured:((env.DERMIS_GUIDE_URL // "")!=""),device_tested:false,flutter:"3.32.8",
               formatting:"passed",analysis:"passed",flutter_tests:"passed"}' < packages.txt > dermis-release-report.json
       - uses: actions/upload-artifact@v7
         with:
