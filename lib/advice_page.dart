@@ -508,8 +508,13 @@ class ArchivedGuide extends StatelessWidget {
           if (entry.photo case final file?)
             ClipRRect(
               borderRadius: BorderRadius.circular(24),
-              child: Image.file(file, height: 180, cacheWidth: 740, fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink()),
+              child: Image.file(
+                file,
+                height: 180,
+                cacheWidth: 740,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
             ),
           gap,
           _GuideCards(guide: entry.guide!),

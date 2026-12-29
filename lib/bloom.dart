@@ -349,7 +349,10 @@ class Today extends StatelessWidget {
                       'سلام، ${fa(care.name)} جان',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: titleStyle.copyWith(color: heading, fontSize: narrow ? 19 : 21),
+                      style: titleStyle.copyWith(
+                        color: heading,
+                        fontSize: narrow ? 19 : 21,
+                      ),
                     ),
                   ],
                 ),

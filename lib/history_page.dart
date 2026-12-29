@@ -107,7 +107,9 @@ class _HistoryPageState extends State<HistoryPage> {
       if (!mounted || error != null) return;
       final valid = entries.where((e) => e.analysis != null).toList();
       final page = resume.historyPage;
-      final saved = entries.where((e) => e.guide != null && e.id == resume.detailId).firstOrNull;
+      final saved = entries
+          .where((e) => e.guide != null && e.id == resume.detailId)
+          .firstOrNull;
       if (page == 'advice' && saved != null) open(page, ArchivedGuide(saved));
       final entry = valid
           .where((e) => e.analysis!.id == resume.detailId)
@@ -303,11 +305,12 @@ class _HistoryPageState extends State<HistoryPage> {
                   label: const Text('روند تغییرات'),
                 ),
               const SizedBox(height: 12),
-              if (valid.isNotEmpty) Text(
-                valid.length >= 2
-                    ? 'برای مقایسه، دو بررسی را انتخاب کنید.'
-                    : 'با ثبت دو بررسی می‌توانید تغییرات را ببینید.',
-              ),
+              if (valid.isNotEmpty)
+                Text(
+                  valid.length >= 2
+                      ? 'برای مقایسه، دو بررسی را انتخاب کنید.'
+                      : 'با ثبت دو بررسی می‌توانید تغییرات را ببینید.',
+                ),
               const SizedBox(height: 12),
             ],
           );
@@ -370,16 +373,20 @@ class _HistoryPageState extends State<HistoryPage> {
                         const Text('فقط نتیجه'),
                       if (a == null)
                         const Text('بررسی آنلاین · مشاهده‌ی نتیجه')
-                      else TextButton.icon(
-                        onPressed: () =>
-                            open('advice', AdvicePage(analysis: a), id: a.id),
-                        icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                        label: Text(
-                          Care.shared.guides.containsKey(a.id)
-                              ? 'برنامه‌ی ذخیره‌شده'
-                              : 'دریافت برنامه',
+                      else
+                        TextButton.icon(
+                          onPressed: () =>
+                              open('advice', AdvicePage(analysis: a), id: a.id),
+                          icon: const Icon(
+                            Icons.auto_awesome_outlined,
+                            size: 18,
+                          ),
+                          label: Text(
+                            Care.shared.guides.containsKey(a.id)
+                                ? 'برنامه‌ی ذخیره‌شده'
+                                : 'دریافت برنامه',
+                          ),
                         ),
-                      ),
                     ],
                   ),
             trailing: PopupMenuButton<String>(

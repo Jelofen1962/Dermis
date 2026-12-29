@@ -155,8 +155,13 @@ class HistoryEntry {
   final File? photo;
 
   final Guide? guide;
-  String? get id => analysis?.id ?? (guide == null ? null : folder.uri.pathSegments.where((s) => s.isNotEmpty).last);
-  DateTime get time => analysis?.time ?? DateTime.fromMicrosecondsSinceEpoch(int.parse(id!));
+  String? get id =>
+      analysis?.id ??
+      (guide == null
+          ? null
+          : folder.uri.pathSegments.where((s) => s.isNotEmpty).last);
+  DateTime get time =>
+      analysis?.time ?? DateTime.fromMicrosecondsSinceEpoch(int.parse(id!));
   String get title => name.isEmpty ? (analysis?.date ?? time.toString()) : name;
 }
 
@@ -184,7 +189,13 @@ class HistoryStore {
       Directory('${root.path}/${time.microsecondsSinceEpoch}').exists();
 
   Future<void> save(Analysis analysis, String name, Uint8List? preview) async {
-    await _save(analysis.time, name, preview, 'analysis.json', jsonEncode(analysis));
+    await _save(
+      analysis.time,
+      name,
+      preview,
+      'analysis.json',
+      jsonEncode(analysis),
+    );
   }
 
   Future<void> saveOnline(String id, Guide guide, Uint8List photo) {
@@ -192,7 +203,13 @@ class HistoryStore {
     return _save(time, '', photo, 'guide.json', jsonEncode(guide.data));
   }
 
-  Future<void> _save(DateTime time, String name, Uint8List? preview, String filename, String payload) async {
+  Future<void> _save(
+    DateTime time,
+    String name,
+    Uint8List? preview,
+    String filename,
+    String payload,
+  ) async {
     await root.create(recursive: true);
     final target = '${root.path}/${time.microsecondsSinceEpoch}';
     if (await contains(time)) {
@@ -237,7 +254,13 @@ class HistoryStore {
         final guide = Guide(jsonDecode(await online.readAsString()));
         final title = await File('${folder.path}/name').readAsString();
         final photo = File('${folder.path}/preview.jpg');
-        return HistoryEntry(folder, null, title, await photo.exists() ? photo : null, guide);
+        return HistoryEntry(
+          folder,
+          null,
+          title,
+          await photo.exists() ? photo : null,
+          guide,
+        );
       }
       final data = Analysis.decode(
         await File('${folder.path}/analysis.json').readAsString(),
