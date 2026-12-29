@@ -76,8 +76,13 @@ jobs:
           echo "$(jq -er '.download.sha256' "$report")  $zip" | sha256sum -c -
           test "$(jq -er '.download.url' "$report")" = "https://github.com/$GH_REPO/releases/download/$tag/$zip"
           sha256sum "$zip" >> SHA256SUMS
+          target=(--target "$commit")
+          if tagged=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+            test "$tagged" = "$commit"
+            target=(--verify-tag)
+          fi
           gh release create "$tag" "$zip" "${packages[@]}" "$report" SHA256SUMS \
-            --target "$commit" --title "Dermis $version · درمیس" --notes-file - 2>publish.err <<EOF || { echo "::error::$(head -c 400 publish.err)"; exit 1; }
+            "${target[@]}" --title "Dermis $version · درمیس" --notes-file - 2>publish.err <<EOF || { echo "::error::$(head -c 400 publish.err)"; exit 1; }
           Android 9+ · Persian · فارسی
 
           **Most phones** — Download **dermis-release-arm64-v8a.apk** and open it on Android 9 or newer.
