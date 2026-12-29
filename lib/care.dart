@@ -18,6 +18,8 @@ Color get ink => night ? const Color(0xfffaf7ff) : const Color(0xff24202a);
 Color get quiet => night ? const Color(0xffd1c8da) : const Color(0xff635b6c);
 Color get inverseInk => night ? const Color(0xff201a28) : Colors.white;
 const gap = SizedBox(height: 16);
+const plum = Color(0xff41275e);
+Color get heading => night ? const Color(0xffe3ccff) : plum;
 const titleStyle = TextStyle(
   fontFamily: 'Vazirmatn',
   fontVariations: [FontVariation('wght', 760)],
@@ -144,7 +146,7 @@ class Care extends ChangeNotifier {
 
   Future<void> deleteScan(HistoryStore store, HistoryEntry entry) async {
     await store.remove(entry);
-    final id = entry.analysis?.id;
+    final id = entry.id;
     if (id != null) {
       resume.forget(id);
       await resume.persist();

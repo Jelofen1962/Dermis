@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show MethodChannel;
 
+import 'advice.dart' show Guide;
 import 'appearance.dart';
 import 'patterns.dart';
 import 'regions.dart';
@@ -146,14 +147,17 @@ class Analysis {
 }
 
 class HistoryEntry {
-  HistoryEntry(this.folder, this.analysis, this.name, this.photo);
+  HistoryEntry(this.folder, this.analysis, this.name, this.photo, [this.guide]);
 
   final Directory folder;
   final Analysis? analysis;
   final String name;
   final File? photo;
 
-  String get title => name.isEmpty ? analysis!.date : name;
+  final Guide? guide;
+  String? get id => analysis?.id ?? (guide == null ? null : folder.uri.pathSegments.where((s) => s.isNotEmpty).last);
+  DateTime get time => analysis?.time ?? DateTime.fromMicrosecondsSinceEpoch(int.parse(id!));
+  String get title => name.isEmpty ? (analysis?.date ?? time.toString()) : name;
 }
 
 class HistoryStore {
@@ -180,15 +184,24 @@ class HistoryStore {
       Directory('${root.path}/${time.microsecondsSinceEpoch}').exists();
 
   Future<void> save(Analysis analysis, String name, Uint8List? preview) async {
+    await _save(analysis.time, name, preview, 'analysis.json', jsonEncode(analysis));
+  }
+
+  Future<void> saveOnline(String id, Guide guide, Uint8List photo) {
+    final time = DateTime.fromMicrosecondsSinceEpoch(int.parse(id));
+    return _save(time, '', photo, 'guide.json', jsonEncode(guide.data));
+  }
+
+  Future<void> _save(DateTime time, String name, Uint8List? preview, String filename, String payload) async {
     await root.create(recursive: true);
-    final target = '${root.path}/${analysis.id}';
-    if (await contains(analysis.time)) {
+    final target = '${root.path}/${time.microsecondsSinceEpoch}';
+    if (await contains(time)) {
       throw const FileSystemException('Already saved');
     }
     final draft = await root.createTemp('draft-');
     try {
-      final file = File('${draft.path}/analysis.json');
-      await file.writeAsString(jsonEncode(analysis), flush: true);
+      final file = File('${draft.path}/$filename');
+      await file.writeAsString(payload, flush: true);
       await File('${draft.path}/name').writeAsString(name.trim(), flush: true);
       if (preview != null) {
         final image = File('${draft.path}/preview.jpg');
@@ -217,6 +230,15 @@ class HistoryStore {
 
   Future<HistoryEntry> _read(Directory folder) async {
     try {
+      final online = File('${folder.path}/guide.json');
+      if (await online.exists()) {
+        final id = folder.path.split(Platform.pathSeparator).last;
+        DateTime.fromMicrosecondsSinceEpoch(int.parse(id));
+        final guide = Guide(jsonDecode(await online.readAsString()));
+        final title = await File('${folder.path}/name').readAsString();
+        final photo = File('${folder.path}/preview.jpg');
+        return HistoryEntry(folder, null, title, await photo.exists() ? photo : null, guide);
+      }
       final data = Analysis.decode(
         await File('${folder.path}/analysis.json').readAsString(),
       );
@@ -277,7 +299,7 @@ class HistoryStore {
     for (var i = 0; i < folders.length; i += 6) {
       final batch = await Future.wait(folders.skip(i).take(6).map(_read));
       for (final item in batch) {
-        (item.analysis == null ? damaged : entries).add(item);
+        (item.id == null ? damaged : entries).add(item);
       }
     }
     return entries..addAll(damaged);

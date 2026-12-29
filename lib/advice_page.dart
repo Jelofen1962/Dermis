@@ -37,6 +37,17 @@ class _AdvicePageState extends State<AdvicePage> {
   Analysis? analysis;
   final basicAnswers = <int, String>{};
   String? basicId;
+  bool archived = false;
+  Future<void> archive(String id, Guide guide) async {
+    try {
+      final store = await HistoryStore.open();
+      await store.saveOnline(id, guide, widget.onlinePhoto!);
+      archived = true;
+    } catch (_) {
+      error = 'برنامه آماده است. ذخیره در تاریخچه انجام نشد.';
+    }
+  }
+
   bool loading = true;
   bool saving = false;
 
@@ -191,6 +202,10 @@ class _AdvicePageState extends State<AdvicePage> {
       setState(() => saving = true);
       await care.install(id, guide);
       if (target == null) basicId = id;
+      if (online) {
+        archived = false;
+        if (care.autoSave) await archive(id, guide);
+      }
       if (current()) editing = false;
     } catch (e) {
       if (current()) {
@@ -297,6 +312,17 @@ class _AdvicePageState extends State<AdvicePage> {
                         key: ValueKey(analysis?.id ?? basicId),
                         guide: guide,
                       ),
+                      if (online && !archived)
+                        TextButton(
+                          onPressed: () async {
+                            if (saving) return;
+                            saving = true;
+                            error = null;
+                            await archive(basicId!, guide);
+                            if (mounted) setState(() => saving = false);
+                          },
+                          child: const Text('ذخیره‌ی عکس و نتیجه در تاریخچه'),
+                        ),
                       TextButton(
                         onPressed: () => setState(() => editing = true),
                         child: const Text('ساخت برنامه‌ی تازه'),
@@ -464,4 +490,31 @@ class _GuideCardsState extends State<_GuideCards> {
       ],
     );
   }
+}
+
+class ArchivedGuide extends StatelessWidget {
+  const ArchivedGuide(this.entry, {super.key});
+  final HistoryEntry entry;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('نتیجه‌ی بررسی آنلاین')),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(moment(entry.time), style: hint),
+          gap,
+          if (entry.photo case final file?)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Image.file(file, height: 180, cacheWidth: 740, fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            ),
+          gap,
+          _GuideCards(guide: entry.guide!),
+        ],
+      ),
+    ),
+  );
 }

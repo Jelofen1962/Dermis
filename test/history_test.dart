@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dermis/advice.dart' show Guide;
+import 'advice_test.dart' show sample;
 import 'package:dermis/history.dart';
 import 'package:dermis/history_page.dart';
 import 'package:dermis/progress_page.dart';
@@ -41,6 +43,24 @@ class _Store extends HistoryStore {
 }
 
 void main() {
+  test('online history survives restart without inventing measurements', () async {
+    final root = await Directory.systemTemp.createTemp('online-');
+    addTearDown(() => root.delete(recursive: true));
+    final now = DateTime.now();
+    final id = now.microsecondsSinceEpoch.toString();
+    final photo = Uint8List.fromList([1, 2, 3]);
+    await HistoryStore(root).saveOnline(id, Guide(jsonDecode(sample)), photo);
+    final store = HistoryStore(root);
+    final entry = (await store.load()).single;
+    expect(entry.id, id);
+    expect(entry.guide!.steps, hasLength(2));
+    expect(await entry.photo!.readAsBytes(), photo);
+    expect(await store.latest(), isNull);
+    await store.rename(entry, 'test');
+    expect((await store.load()).single.title, 'test');
+    await store.remove(entry);
+    expect(await store.load(), isEmpty);
+  });
   test(
     'shared worker snapshot invalidates on save, rename and removal',
     () async {

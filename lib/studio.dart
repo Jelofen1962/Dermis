@@ -51,11 +51,12 @@ ThemeData studioTheme() {
     textTheme: studioText(),
     dividerColor: Colors.transparent,
     dividerTheme: const DividerThemeData(color: Colors.transparent),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       centerTitle: true,
-      titleTextStyle: titleStyle,
+      foregroundColor: heading,
+      titleTextStyle: titleStyle.copyWith(color: heading),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: card,

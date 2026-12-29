@@ -107,6 +107,8 @@ class _HistoryPageState extends State<HistoryPage> {
       if (!mounted || error != null) return;
       final valid = entries.where((e) => e.analysis != null).toList();
       final page = resume.historyPage;
+      final saved = entries.where((e) => e.guide != null && e.id == resume.detailId).firstOrNull;
+      if (page == 'advice' && saved != null) open(page, ArchivedGuide(saved));
       final entry = valid
           .where((e) => e.analysis!.id == resume.detailId)
           .firstOrNull;
@@ -301,7 +303,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   label: const Text('روند تغییرات'),
                 ),
               const SizedBox(height: 12),
-              Text(
+              if (valid.isNotEmpty) Text(
                 valid.length >= 2
                     ? 'برای مقایسه، دو بررسی را انتخاب کنید.'
                     : 'با ثبت دو بررسی می‌توانید تغییرات را ببینید.',
@@ -319,10 +321,14 @@ class _HistoryPageState extends State<HistoryPage> {
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 6),
             selected: checked,
-            onTap: a == null
+            onTap: entry.guide != null
+                ? () => open('advice', ArchivedGuide(entry), id: entry.id)
+                : a == null
                 ? null
                 : () => open('detail', AnalysisPage([entry]), id: a.id),
-            leading: a == null
+            leading: entry.guide != null
+                ? const Icon(Icons.cloud_done_outlined)
+                : a == null
                 ? const Icon(Icons.warning_amber)
                 : valid.length < 2
                 ? const Icon(Icons.assignment_outlined)
@@ -334,16 +340,16 @@ class _HistoryPageState extends State<HistoryPage> {
                         : null,
                   ),
             title: Text(
-              a != null && entry.name.isEmpty
-                  ? moment(a.time)
+              entry.id != null && entry.name.isEmpty
+                  ? moment(entry.time)
                   : fa(entry.title),
             ),
-            subtitle: a == null
+            subtitle: entry.id == null
                 ? const Text('این نتیجه باز نمی‌شود')
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (entry.name.isNotEmpty) Text(moment(a.time)),
+                      if (entry.name.isNotEmpty) Text(moment(entry.time)),
                       if (entry.photo != null)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -362,7 +368,9 @@ class _HistoryPageState extends State<HistoryPage> {
                         )
                       else
                         const Text('فقط نتیجه'),
-                      TextButton.icon(
+                      if (a == null)
+                        const Text('بررسی آنلاین · مشاهده‌ی نتیجه')
+                      else TextButton.icon(
                         onPressed: () =>
                             open('advice', AdvicePage(analysis: a), id: a.id),
                         icon: const Icon(Icons.auto_awesome_outlined, size: 18),
@@ -384,7 +392,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 }
               },
               itemBuilder: (_) => [
-                if (a != null)
+                if (entry.id != null)
                   const PopupMenuItem(
                     value: 'rename',
                     child: Text('ویرایش نام'),

@@ -119,8 +119,8 @@ class BloomPhoto extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0xda1e1325), Color(0x001e1325)],
-                        stops: [0, .36],
+                        colors: [Color(0xfffffaff), Color(0xeff7effc), Color(0x00f7effc)],
+                        stops: [0, .18, .39],
                       ),
                     ),
                   ),
@@ -262,13 +262,13 @@ class BloomPhoto extends StatelessWidget {
                                     Text(
                                       persianDate(date),
                                       style: small.copyWith(
-                                        color: Colors.white,
+                                        color: plum,
                                       ),
                                     ),
                                     Text(
                                       'پوست از نزدیک',
                                       style: titleStyle.copyWith(
-                                        color: Colors.white,
+                                        color: plum,
                                         fontSize: narrow ? 19 : 21,
                                       ),
                                     ),
