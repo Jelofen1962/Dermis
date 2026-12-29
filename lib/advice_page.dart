@@ -11,18 +11,20 @@ import 'care.dart';
 import 'elements.dart';
 import 'history.dart';
 import 'models.dart';
-import 'main.dart' show showStepDetails;
+import 'mirror.dart';
 
 class AdvicePage extends StatefulWidget {
   const AdvicePage({
     this.analysis,
     this.onlinePhoto,
+    this.anchors = const {},
     this.preview,
     this.answers,
     super.key,
   });
   final Analysis? analysis;
   final Uint8List? onlinePhoto;
+  final Map<String, Offset> anchors;
   final Uint8List? preview;
   final Map<int, String>? answers;
 
@@ -138,7 +140,7 @@ class _AdvicePageState extends State<AdvicePage> {
               id == care.active ? 'برنامه‌ی فعلی تقویم' : 'بدون ذخیره‌ی عکس',
             ),
             children: [
-              _GuideCards(guide: care.guides[id]!),
+              MirrorResult(guide: care.guides[id]!),
               TextButton(
                 onPressed: () async {
                   final yes = await showDialog<bool>(
@@ -231,22 +233,53 @@ class _AdvicePageState extends State<AdvicePage> {
   Widget build(BuildContext context) {
     final index = entries.indexWhere((scan) => scan == analysis);
     final guide = stored;
-    final photo = photos[analysis?.id];
+    final photo = online
+        ? MemoryImage(widget.onlinePhoto!)
+        : photos[analysis?.id];
+    final result = guide != null && !editing;
+    if (busy) {
+      return PopScope(
+        canPop: false,
+        child: Scaffold(
+          backgroundColor: paper,
+          appBar: AppBar(
+            title: const Text('بررسی پوست'),
+            automaticallyImplyLeading: false,
+          ),
+          body: SafeArea(
+            child: ScanWait(
+              photo: photo,
+              stage: saving
+                  ? 'در حال ذخیره‌ی برنامه'
+                  : online
+                  ? 'در حال بررسی عکس و تنظیم روتین'
+                  : 'در حال آماده‌سازی برنامه‌ی مراقبت',
+              progress: saving ? 1 : null,
+              cancel: saving ? null : cancel,
+            ),
+          ),
+        ),
+      );
+    }
 
     return PopScope(
       canPop: !busy,
       child: Scaffold(
+        backgroundColor: result ? paper : null,
         appBar: AppBar(
-          title: const Text('راهنمای مراقبت'),
+          title: Text(result ? 'نتیجه‌ی بررسی' : 'راهنمای مراقبت'),
           automaticallyImplyLeading: !busy,
         ),
         body: SafeArea(
           child: loading
               ? const Center(child: CircularProgressIndicator())
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 26),
+                  key: ValueKey((analysis?.id, basicId, result)),
+                  padding: result
+                      ? const EdgeInsets.only(bottom: 22)
+                      : const EdgeInsets.fromLTRB(16, 10, 16, 26),
                   children: [
-                    if (index >= 0 && !busy) ...[
+                    if (index >= 0 && (!result || entries.length > 1)) ...[
                       Row(
                         children: [
                           IconButton(
@@ -272,7 +305,7 @@ class _AdvicePageState extends State<AdvicePage> {
                           ),
                         ],
                       ),
-                      if (photo != null)
+                      if (photo != null && !result)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(22),
                           child: Image(
@@ -293,24 +326,15 @@ class _AdvicePageState extends State<AdvicePage> {
                           child: Text(error!, style: hint),
                         ),
                       ),
-                    if (busy)
-                      panel([
-                        Text(
-                          saving ? 'در حال ذخیره' : 'در حال آماده‌سازی راهنما',
-                          style: sub,
-                        ),
-                        gap,
-                        const LinearProgressIndicator(),
-                        if (!saving)
-                          TextButton(
-                            onPressed: cancel,
-                            child: const Text('لغو'),
-                          ),
-                      ])
-                    else if (guide != null && !editing) ...[
-                      _GuideCards(
+                    if (result) ...[
+                      MirrorResult(
                         key: ValueKey(analysis?.id ?? basicId),
                         guide: guide,
+                        photo: photo,
+                        online: online,
+                        anchors: analysis == widget.analysis
+                            ? widget.anchors
+                            : const {},
                       ),
                       if (online && !archived)
                         TextButton(
@@ -385,109 +409,11 @@ class _AdvicePageState extends State<AdvicePage> {
                       gap,
                       Questions(basicAnswers, onChange: () => setState(() {})),
                     ],
-                    if (!online && !busy) archives(),
+                    if (!online) archives(),
                   ],
                 ),
         ),
       ),
-    );
-  }
-}
-
-class _GuideCards extends StatefulWidget {
-  const _GuideCards({required this.guide, super.key});
-  final Guide guide;
-  @override
-  State<_GuideCards> createState() => _GuideCardsState();
-}
-
-class _GuideCardsState extends State<_GuideCards> {
-  final controller = PageController();
-  int index = 0;
-  static const titles = ['خلاصه', 'محصولات', 'برنامه'];
-  void show(int page) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      controller.jumpToPage(page);
-    } else {
-      controller.animateToPage(
-        page,
-        duration: motion(context, 270),
-        curve: Curves.easeOutCubic,
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final guide = widget.guide;
-    return Column(
-      children: [
-        Wrap(
-          spacing: 4,
-          children: [
-            for (final (page, title) in titles.indexed)
-              ChoiceChip(
-                label: Text(title),
-                selected: page == index,
-                onSelected: (_) => show(page),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 320,
-          child: PageView(
-            controller: controller,
-            onPageChanged: (value) => setState(() => index = value),
-            children:
-                [
-                      panel([
-                        Text(fa(guide.summary), style: sub),
-                        gap,
-                        Text(fa(guide.why), style: hint),
-                        const SizedBox(height: 8),
-                        Text(fa(guide.caution), style: hint),
-                      ]),
-                      panel([
-                        for (final product in guide.products.values)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(fa(product.name), style: sub),
-                            subtitle: Text(fa(product.reason), style: hint),
-                          ),
-                      ]),
-                      panel([
-                        for (final step in guide.steps)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(fa(step.product), style: sub),
-                            subtitle: Text(
-                              '${times[step.period]} · ${clock(step.minute)}',
-                              style: hint,
-                            ),
-                            trailing: const Icon(
-                              CupertinoIcons.chevron_left,
-                              size: 16,
-                            ),
-                            onTap: () => showStepDetails(context, step),
-                          ),
-                      ]),
-                    ]
-                    .map(
-                      (card) =>
-                          SingleChildScrollView(primary: false, child: card),
-                    )
-                    .toList(),
-          ),
-        ),
-        Text('${fa(index + 1)} از ${fa(titles.length)}', style: hint),
-      ],
     );
   }
 }
@@ -498,26 +424,18 @@ class ArchivedGuide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    backgroundColor: paper,
     appBar: AppBar(title: const Text('نتیجه‌ی بررسی آنلاین')),
     body: SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(bottom: 20),
         children: [
-          Text(moment(entry.time), style: hint),
-          gap,
-          if (entry.photo case final file?)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: Image.file(
-                file,
-                height: 180,
-                cacheWidth: 740,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-            ),
-          gap,
-          _GuideCards(guide: entry.guide!),
+          MirrorResult(
+            guide: entry.guide!,
+            online: true,
+            photo: entry.photo == null ? null : FileImage(entry.photo!),
+          ),
+          Text(moment(entry.time), style: hint, textAlign: TextAlign.center),
         ],
       ),
     ),

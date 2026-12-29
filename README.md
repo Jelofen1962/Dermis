@@ -66,7 +66,7 @@ The calendar and basic routine work without a download. You can also request a b
 
 History auto-save is on by default. Turn it off under **فضای من** to save scans individually. Photo previews, your profile and saved routines stay on the device. Live face coordinates are excluded from history.
 
-Open **راهنمای مراقبت** from the analysis or your profile. Swipe through the summary, products and routine. In Calendar, tap a step for usage instructions.
+Open **راهنمای مراقبت** from the analysis or your profile. Tap a dot or a region name on the Mirror result to read a localized observation. Open the morning and evening routine or the suggested products and tap a product for directions. The separate photo viewer retains the layer controls.
 
 Under **فضای من**, switch on dark mode and choose how to scan.
 
@@ -109,7 +109,7 @@ Online scans use the configured Aimony connection automatically. No activation s
 
 <p>ذخیره‌ی خودکار تاریخچه به‌صورت پیش‌فرض روشن است. اگر ترجیح می‌دهید هر بار خودتان درباره‌ی ذخیره تصمیم بگیرید، این گزینه را در «فضای من» خاموش کنید. عکس‌ها، پروفایل و برنامه‌های مراقبتی روی گوشی می‌مانند. مختصات نقاط چهره در تاریخچه ذخیره نمی‌شود.</p>
 
-<p>از صفحهٔ بررسی، «راهنمای مراقبت» را باز کنید. خلاصه، محصولات و برنامه در کارت‌های ورق‌زدنی نمایش داده می‌شوند. برای دیدن روش استفاده، در تقویم روی نام محصول بزنید. ساخت راهنمای آنلاین با تأیید شما انجام می‌شود. در حالت آنلاین نسخه‌ی کوچک‌شده‌ی عکس و در حالت نیمه‌آنلاین فقط نتیجه‌ی اندازه‌گیری و پاسخ‌های انتخابی ارسال می‌شوند. گزینه‌ی «فعلاً نه» شما را به بررسی آنلاین می‌برد. برای دیدن دوباره‌ی پیام دانلود، «پیشنهاد دانلود مدل‌ها» را در «فضای من» روشن کنید.</p>
+<p>از صفحهٔ بررسی، «راهنمای مراقبت» را باز کنید. برای خواندن توضیح هر ناحیه، روی نقطه یا نام آن بزنید. برنامه‌ی صبح و شب و محصولات پیشنهادی از همین صفحه باز می‌شوند. برای دیدن روش استفاده، در تقویم روی نام محصول بزنید. ساخت راهنمای آنلاین با تأیید شما انجام می‌شود. در حالت آنلاین نسخه‌ی کوچک‌شده‌ی عکس و در حالت نیمه‌آنلاین فقط نتیجه‌ی اندازه‌گیری و پاسخ‌های انتخابی ارسال می‌شوند. گزینه‌ی «فعلاً نه» شما را به بررسی آنلاین می‌برد. برای دیدن دوباره‌ی پیام دانلود، «پیشنهاد دانلود مدل‌ها» را در «فضای من» روشن کنید.</p>
 
 </div>
 

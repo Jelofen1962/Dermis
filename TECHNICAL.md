@@ -27,7 +27,7 @@ The native interface follows **شکوفه**, the third design. [style.md](style.
 
 ### Compare the interface concepts
 
-The reference site uses illustrative numbers. The app uses measured tone consistency, texture regularity, possible shine, local red contrast and dark spot counts. A dash indicates a missing measurement. Live scans can show region markers. Saved history keeps the image and measurements without face coordinates, so reopening a stored photo after restart gives a summary without markers.
+The reference site uses illustrative numbers. The app uses measured tone consistency, texture regularity, possible shine, local red contrast and dark spot counts. A dash indicates a missing measurement. Live scans can show region markers. Local measurement history keeps the image and measurements without face coordinates, so reopening a stored photo after restart gives a summary without markers.
 
 The [Flutter rendering test](test/bloom_test.dart) uses the reference portrait and sample data to check both 390 × 806 and 320 × 700 layouts. Setting `BLOOM_PREVIEW=true` on the GitHub Actions runner also produces PNGs. The app uses `path_drawing` to render the original icon paths and `shamsi_date` to convert displayed dates.
 
@@ -85,7 +85,11 @@ The relay returns a JSON object for validation by the app.
 }
 ```
 
-The app displays three swipeable cards only after validation. Products have unique IDs from p1 to p8. Both routine periods are required and ordered by 24-hour time. A failed response preserves the existing plan. Calendar displays product names and times, with usage instructions in a bottom sheet.
+The Mirror guide displays the portrait and a summary, with separate sheets for the routine and products. The optional `regions` array supports up to three distinct entries. Each has a zone (cheek, forehead or nose), Persian title and note. Online scans can include approximate normalized x/y positions measured from the upper left of the image. These positions are part of the saved online guide. Hybrid scans use only local, in-memory map centers to place markers. When positions are unavailable, region tabs remain usable. Older guides without regions retain the summary, routine and products.
+
+The loading sweep uses a temporary thumbnail from the face detector or the selected online image. The line can be paused independently of the request. Local processing reports measured progress and network requests use an indeterminate indicator.
+
+ Products have unique IDs from p1 to p8. Both routine periods are required and ordered by 24-hour time. A failed response preserves the existing plan. Calendar displays product names and times, with usage instructions in a bottom sheet.
 
 ### Finding a saved plan
 Open **تاریخچه** and choose **برنامه‌ی ذخیره‌شده** on the scan, or open its detail page and choose **برنامه‌ی مراقبت این عکس**. Opening a previous plan leaves the current calendar unchanged. With history auto-save disabled, a confirmed plan still saves independently of the photo. Find it under **راهنما**. Deleting the active guide returns the calendar to the starter routine. Earlier days with recorded checkmarks keep their steps.

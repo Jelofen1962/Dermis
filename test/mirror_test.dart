@@ -1,0 +1,116 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:dermis/advice.dart';
+import 'package:dermis/main.dart';
+import 'package:dermis/mirror.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'advice_test.dart' show sample;
+
+void main() {
+  final guide = Guide({
+    ...jsonDecode(sample) as Map<String, dynamic>,
+    'regions': [
+      {
+        'zone': 'cheek',
+        'title': 'بافت گونه',
+        'note': 'نمونه‌ی مشاهده',
+        'x': .3,
+        'y': .5,
+      },
+      {
+        'zone': 'nose',
+        'title': 'بافت بینی',
+        'note': 'توضیح بینی',
+        'x': .65,
+        'y': .55,
+      },
+    ],
+  });
+  test('legacy and regional guides round-trip independently', () {
+    expect(Guide(jsonDecode(sample)).regions, isEmpty);
+    expect(
+      Guide(jsonDecode(jsonEncode(guide.data))).regions.last.label,
+      'بینی',
+    );
+    expect(RegionNote.coordinate(2), isNull);
+    expect(RegionNote.coordinate('0.3'), isNull);
+    expect(prompt(null, {}, onlinePhoto: true), contains('regions'));
+  });
+  testWidgets(
+    'Mirror opens regional observations, product details and evening routine',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 700);
+      addTearDown(t.view.reset);
+      final bytes = await t.runAsync(
+        () => File('art/portrait.png').readAsBytes(),
+      );
+      final photo = MemoryImage(bytes!);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: studioTheme(),
+          home: Scaffold(
+            body: Directionality(
+              textDirection: TextDirection.rtl,
+              child: ListView(
+                children: [
+                  MirrorResult(guide: guide, photo: photo, online: true),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final context = t.element(find.byType(MirrorResult));
+      await t.runAsync(
+        () => precacheImage(
+          ResizeImage.resizeIfNeeded(900, null, photo),
+          context,
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('mirror-cheek')));
+      await t.pumpAndSettle();
+      expect(find.text('نمونه‌ی مشاهده'), findsOneWidget);
+      await t.tap(find.text('بینی'));
+      await t.pumpAndSettle();
+      expect(find.text('توضیح بینی'), findsOneWidget);
+      final routine = find.text('برنامه‌ی مراقبت');
+      await t.ensureVisible(routine);
+      await t.tap(routine);
+      await t.pumpAndSettle();
+      await t.tap(find.text('شب'));
+      await t.pumpAndSettle();
+      expect(find.text('۲۱:۰۰'), findsOneWidget);
+      await t.tap(find.text('کرم'));
+      await t.pumpAndSettle();
+      expect(find.text('کم'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+  testWidgets('scan tips and cancellation work while waiting', (t) async {
+    var stopped = false;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: studioTheme(),
+        home: Scaffold(
+          body: ScanWait(
+            stage: 'بررسی',
+            progress: .32,
+            cancel: () => stopped = true,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('۳۲٪'), findsOneWidget);
+    await t.tap(find.textContaining('نور یکسان'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('نم‌دار'), findsOneWidget);
+    await t.tap(find.text('لغو و پاک کردن این بررسی'));
+    expect(stopped, isTrue);
+  });
+}

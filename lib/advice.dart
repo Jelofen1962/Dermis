@@ -385,7 +385,15 @@ String prompt(
         if (questions[q]!.contains(answers[i])) q: answers[i],
     },
   };
-  return '$instructions\n${jsonEncode(data)}';
+  final regional = onlinePhoto || analysis != null
+      ? '''
+به شیء اصلی یک آرایه به نام regions اضافه کن. برای هر ناحیه‌ی قابل بررسی از cheek، forehead و nose حداکثر یک مورد با این قالب بنویس:
+{"zone":"cheek","title":"عنوان کوتاه فارسی","note":"یک مشاهده‌ی مستند و یک پیشنهاد ملایم","x":null,"y":null}
+برای ناحیه‌ی نامشخص چیزی ننویس. عنوان حداکثر ۵ واژه و متن حداکثر ۱۸۰ نویسه باشد.
+${onlinePhoto ? 'در عکس، x و y را برای مرکز هر ناحیه (برای گونه فقط یکی از گونه‌ها) به صورت عدد اعشاری بین صفر و یک از گوشه بالا سمت چپ کل عکس بده. اگر مطمئن نیستی هر دو null باشند.' : 'فقط از نواحی اندازه‌گیری‌شده استفاده کن. برای x و y حتماً null بده.'}
+'''
+      : '';
+  return '$instructions$regional\n${jsonEncode(data)}';
 }
 
 Json _object(dynamic value, String keys) {
@@ -444,13 +452,52 @@ class StepItem {
   );
 }
 
+class RegionNote {
+  static const labels = {
+    'cheek': 'گونه‌ها',
+    'forehead': 'پیشانی',
+    'nose': 'بینی',
+  };
+  final String zone, title, note;
+  final double? x, y;
+  RegionNote(Json item)
+    : zone = _text(item['zone'], 12),
+      title = _persian(item['title'], 80),
+      note = _persian(item['note'], 400),
+      x = coordinate(item['x']),
+      y = coordinate(item['y']) {
+    if (!labels.containsKey(zone)) throw const FormatException();
+  }
+  static double? coordinate(Object? n) =>
+      n is num && n > 0 && n < 1 ? n.toDouble() : null;
+  String get label => labels[zone]!;
+}
+
 class Guide {
   final Json data;
   late final String summary, why, caution;
   final products = <String, Product>{};
   final steps = <StepItem>[];
+  final regions = <RegionNote>[];
   Guide(this.data) {
-    _object(data, 'explanation products routine');
+    final hasRegions = data.containsKey('regions');
+    _object(
+      data,
+      hasRegions
+          ? 'explanation products routine regions'
+          : 'explanation products routine',
+    );
+    if (hasRegions) {
+      final rows = data['regions'];
+      if (rows is! List || rows.length > 3) throw const FormatException();
+      for (final row in rows) {
+        if (row is! Json) throw const FormatException();
+        final region = RegionNote(row);
+        if (regions.any((r) => r.zone == region.zone))
+          throw const FormatException();
+        regions.add(region);
+      }
+    }
     final info = _object(data['explanation'], 'summary why caution');
     summary = _persian(info['summary'], 1000);
     why = _persian(info['why'], 2000);

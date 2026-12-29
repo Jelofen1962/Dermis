@@ -21,6 +21,7 @@ import 'history.dart';
 import 'history_page.dart';
 import 'maps.dart';
 import 'models.dart';
+import 'mirror.dart';
 import 'patterns.dart';
 import 'regions.dart';
 import 'report.dart';
@@ -491,6 +492,10 @@ class _PhotoPageState extends State<PhotoPage> {
         cancel(true);
         return;
       }
+      if (call.method == 'scanThumbnail') {
+        setState(() => scanThumbnail = call.arguments as Uint8List);
+        return;
+      }
       if (call.method == 'progress') {
         final part = call.arguments as int;
         if (part / 100 <= fraction) return;
@@ -588,8 +593,24 @@ class _PhotoPageState extends State<PhotoPage> {
   }
 
   void recommendations() {
+    final map = skin;
+    final anchors = <String, Offset>{};
+    if (map != null) {
+      for (final zone in [Zone.left, Zone.right, Zone.forehead, Zone.nose]) {
+        final center = map.paths[zone]?.getBounds().center;
+        if (center == null || !readings.containsKey(zone)) continue;
+        final key = zone == Zone.left || zone == Zone.right
+            ? 'cheek'
+            : zone.name;
+        anchors.putIfAbsent(
+          key,
+          () => Offset(center.dx / map.size.width, center.dy / map.size.height),
+        );
+      }
+    }
     final page = AdvicePage(
       analysis: captured,
+      anchors: anchors,
 
       preview: preview,
       answers: report == null ? null : answers,
@@ -639,6 +660,7 @@ class _PhotoPageState extends State<PhotoPage> {
     }
   }
 
+  Uint8List? scanThumbnail;
   String? stage;
   bool get busy => stage != null;
   bool preparing = false;
@@ -741,6 +763,7 @@ class _PhotoPageState extends State<PhotoPage> {
       if (mounted)
         setState(() {
           stage = null;
+          scanThumbnail = null;
           scanning = false;
           committing = false;
         });
@@ -1156,49 +1179,14 @@ class _PhotoPageState extends State<PhotoPage> {
       panel([const ModelControl()]),
     ],
   );
-  Widget processing() => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(30),
-      child: Column(
-        children: [
-          if (scanning && fraction >= .12 && !cancelled)
-            const Orbit()
-          else
-            const Icon(CupertinoIcons.viewfinder, size: 56),
-          gap,
-          Semantics(
-            liveRegion: true,
-            child: Text(stage!, style: sub, textAlign: TextAlign.center),
-          ),
-          gap,
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: fraction),
-            duration: motion(context),
-            builder: (_, v, child) => LinearProgressIndicator(
-              value: scanning ? v : null,
-              minHeight: 11,
-              borderRadius: BorderRadius.circular(20),
-              color: violet,
-              backgroundColor: Colors.white,
-            ),
-          ),
-          if (scanning) ...[
-            gap,
-            Text('${fa((fraction * 100).round())}٪', style: titleStyle),
-            if (scanning && !committing && fraction >= .12 && !cancelled) ...[
-              gap,
-              Questions(answers),
-            ],
-            gap,
-            if (!committing)
-              TextButton(
-                onPressed: cancelled ? null : () => cancel(),
-                child: const Text('لغو و پاک کردن این بررسی'),
-              ),
-          ],
-        ],
-      ),
-    ),
+  Widget processing() => ScanWait(
+    photo: scanThumbnail == null ? null : MemoryImage(scanThumbnail!),
+    stage: stage!,
+    progress: scanning ? fraction : null,
+    cancel: scanning && !committing && !cancelled ? () => cancel() : null,
+    questions: scanning && !committing && !cancelled && fraction >= .12
+        ? Questions(answers)
+        : null,
   );
   @override
   Widget build(BuildContext context) {

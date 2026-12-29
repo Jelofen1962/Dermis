@@ -588,6 +588,11 @@ class MainActivity : FlutterActivity() {
         val bgr = Mat()
         val faces = Mat()
         try {
+            // Reuse the detector thumbnail for the in-progress portrait only.
+            val thumbnail = preview(bitmap)
+            runOnUiThread {
+                if (running && !cancelled) channel.invokeMethod("scanThumbnail", thumbnail)
+            }
             Utils.bitmapToMat(bitmap, rgba)
             Imgproc.cvtColor(rgba, bgr, Imgproc.COLOR_RGBA2BGR)
             engine.setInputSize(bgr.size())
