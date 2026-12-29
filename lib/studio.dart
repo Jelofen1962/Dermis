@@ -138,9 +138,9 @@ class _BloomRoute extends PageTransitionsBuilder {
     return FadeTransition(
       opacity: animation.drive(CurveTween(curve: const Interval(.28, 1))),
       child: SlideTransition(
-        position: animation.drive(CurveTween(curve: Curves.easeOutCubic)).drive(
-          Tween(begin: const Offset(0, .035), end: Offset.zero),
-        ),
+        position: animation
+            .drive(CurveTween(curve: Curves.easeOutCubic))
+            .drive(Tween(begin: const Offset(0, .035), end: Offset.zero)),
         child: FadeTransition(
           opacity: secondaryAnimation.drive(Tween(begin: 1.0, end: 0.0)),
           child: child,
@@ -180,8 +180,12 @@ class BloomSplash extends StatelessWidget {
       color: const Color(0xffeee8f3),
       child: SafeArea(
         child: Center(
-          child: Image.asset('icon.png', width: 100, cacheWidth: 300,
-            semanticLabel: 'درمیس'),
+          child: Image.asset(
+            'icon.png',
+            width: 100,
+            cacheWidth: 300,
+            semanticLabel: 'درمیس',
+          ),
         ),
       ),
     ),
@@ -215,9 +219,12 @@ class _WelcomeState extends State<Welcome> {
   @override
   Widget build(BuildContext context) {
     final page = switch (phase) {
-      -1 => Center(child: TextButton(
-        onPressed: start, child: const Text('باز کردن پروفایل · تلاش دوباره'),
-      )),
+      -1 => Center(
+        child: TextButton(
+          onPressed: start,
+          child: const Text('باز کردن پروفایل · تلاش دوباره'),
+        ),
+      ),
       1 => _IntroPreview(onDone: () => setState(() => phase = 2)),
       2 => ProfileEditor(first: true, finish: () => setState(() => phase = 3)),
       3 => const PhotoPage(loadLatest: true),
@@ -239,9 +246,21 @@ class _IntroPreviewState extends State<_IntroPreview> {
   final controller = PageController();
   int page = 0;
   static const slides = [
-    (CupertinoIcons.viewfinder, 'یک عکس، یک شروع', 'ظاهر پوستتان را در نور ملایم بررسی کنید.'),
-    (CupertinoIcons.calendar, 'مراقبت در چند قدم', 'برنامه‌ی صبح و شب را در تقویم دنبال کنید.'),
-    (CupertinoIcons.lock, 'عکس در اختیار شماست', 'بررسی روی گوشی انجام می‌شود. ارسال به راهنما با اجازه‌ی شماست.'),
+    (
+      CupertinoIcons.viewfinder,
+      'یک عکس، یک شروع',
+      'ظاهر پوستتان را در نور ملایم بررسی کنید.',
+    ),
+    (
+      CupertinoIcons.calendar,
+      'مراقبت در چند قدم',
+      'برنامه‌ی صبح و شب را در تقویم دنبال کنید.',
+    ),
+    (
+      CupertinoIcons.lock,
+      'عکس در اختیار شماست',
+      'بررسی روی گوشی انجام می‌شود. ارسال به راهنما با اجازه‌ی شماست.',
+    ),
   ];
 
   @override
@@ -268,24 +287,40 @@ class _IntroPreviewState extends State<_IntroPreview> {
                 return Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    child: panel([
-                      if (index == 0) ClipRRect(
-                        borderRadius: BorderRadius.circular(22),
-                        child: Image.asset('art/portrait.png', height: 160,
-                          fit: BoxFit.cover, alignment: const Alignment(0, -.3),
-                          cacheWidth: 700),
-                      ) else Icon(icon, size: 54, color: ink),
-                      gap,
-                      Text(title, style: type(23, 780)),
-                      const SizedBox(height: 6),
-                      Text(description, style: hint),
-                    ], color: Colors.white, pad: 18),
+                    child: panel(
+                      [
+                        if (index == 0)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(22),
+                            child: Image.asset(
+                              'art/portrait.png',
+                              height: 160,
+                              fit: BoxFit.cover,
+                              alignment: const Alignment(0, -.3),
+                              cacheWidth: 700,
+                            ),
+                          )
+                        else
+                          Icon(icon, size: 54, color: ink),
+                        gap,
+                        Text(title, style: type(23, 780)),
+                        const SizedBox(height: 6),
+                        Text(description, style: hint),
+                      ],
+                      color: Colors.white,
+                      pad: 18,
+                    ),
                   ),
                 );
               },
             ),
           ),
-          Center(child: Text('${fa(page + 1)} از ${fa(slides.length)}', style: small)),
+          Center(
+            child: Text(
+              '${fa(page + 1)} از ${fa(slides.length)}',
+              style: small,
+            ),
+          ),
           const SizedBox(height: 10),
           FilledButton(
             onPressed: () {
@@ -294,7 +329,10 @@ class _IntroPreviewState extends State<_IntroPreview> {
               } else if (MediaQuery.disableAnimationsOf(context)) {
                 controller.jumpToPage(page + 1);
               } else {
-                controller.nextPage(duration: motion(context, 320), curve: Curves.easeOutCubic);
+                controller.nextPage(
+                  duration: motion(context, 320),
+                  curve: Curves.easeOutCubic,
+                );
               }
             },
             child: Text(page == slides.length - 1 ? 'ساخت پروفایل' : 'ادامه'),
@@ -742,35 +780,61 @@ class _RoutineState extends State<Routine> {
                 alignment: Alignment.topCenter,
                 child: Column(
                   children: [
-                    if (rows.isEmpty) const Text('برنامه‌ای برای این نوبت نیست.', style: hint),
+                    if (rows.isEmpty)
+                      const Text('برنامه‌ای برای این نوبت نیست.', style: hint),
                     for (final (index, step) in rows)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Container(
                           decoration: surface(radius: 24),
-                          padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 8, 6),
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            8,
+                            6,
+                            8,
+                            6,
+                          ),
                           child: Row(
                             children: [
                               Column(
                                 children: [
                                   IconButton(
-                                    tooltip: done.contains(index) ? 'برداشتن علامت' : 'انجام شد',
+                                    tooltip: done.contains(index)
+                                        ? 'برداشتن علامت'
+                                        : 'انجام شد',
                                     isSelected: done.contains(index),
-                                    onPressed: future ? null : () => care.toggle(context, day, index),
+                                    onPressed: future
+                                        ? null
+                                        : () =>
+                                              care.toggle(context, day, index),
                                     icon: const Icon(CupertinoIcons.circle),
-                                    selectedIcon: const Icon(CupertinoIcons.check_mark_circled_solid),
+                                    selectedIcon: const Icon(
+                                      CupertinoIcons.check_mark_circled_solid,
+                                    ),
                                   ),
-                                  Text(clock(stepMinute(steps, step)), style: small),
+                                  Text(
+                                    clock(stepMinute(steps, step)),
+                                    style: small,
+                                  ),
                                 ],
                               ),
                               space6,
                               Expanded(
                                 child: ListTile(
                                   contentPadding: EdgeInsets.zero,
-                                  title: Text(fa(step.product), style: sub, maxLines: 2,
-                                    overflow: TextOverflow.ellipsis),
-                                  subtitle: const Text('روش استفاده', style: hint),
-                                  trailing: const Icon(CupertinoIcons.chevron_left, size: 15),
+                                  title: Text(
+                                    fa(step.product),
+                                    style: sub,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: const Text(
+                                    'روش استفاده',
+                                    style: hint,
+                                  ),
+                                  trailing: const Icon(
+                                    CupertinoIcons.chevron_left,
+                                    size: 15,
+                                  ),
                                   onTap: () => showStepDetails(context, step),
                                 ),
                               ),
@@ -789,7 +853,6 @@ class _RoutineState extends State<Routine> {
   }
 }
 
-
 Future<void> showStepDetails(BuildContext context, StepItem step) =>
     showModalBottomSheet<void>(
       context: context,
@@ -806,7 +869,10 @@ Future<void> showStepDetails(BuildContext context, StepItem step) =>
               const SizedBox(height: 8),
               Text(fa(step.detail), style: hint),
               const SizedBox(height: 16),
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text('بستن')),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('بستن'),
+              ),
             ],
           ),
         ),

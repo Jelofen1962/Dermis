@@ -407,7 +407,10 @@ class _PhotoPageState extends State<PhotoPage> {
             offstage: i != tab,
             child: TickerMode(
               enabled: i == tab,
-              child: _TabEntrance(selected: i == tab, child: pages[i] ?? const SizedBox.shrink()),
+              child: _TabEntrance(
+                selected: i == tab,
+                child: pages[i] ?? const SizedBox.shrink(),
+              ),
             ),
           ),
       ],
@@ -934,16 +937,16 @@ class _PhotoPageState extends State<PhotoPage> {
                 FilledButton(
                   onPressed: () =>
                       openSection('guide', AdvicePage(analysis: analysis)),
-                  child: const Text('راهنمای هوش مصنوعی'),
+                  child: const Text('راهنمای مراقبت'),
                 ),
               ] else ...[
                 Text(
-                  'از ۵ ناحیه، ${fa(usable)} ناحیه قابل بررسی بود. این برآورد به شناخت ظاهر پوست کمک می‌کند و جای تشخیص پزشکی را نمی‌گیرد.',
+                  '${fa(usable)} از ۵ ناحیه قابل بررسی بود.',
                   style: hint,
                 ),
                 if (r.colorLimited)
                   const Text(
-                    'نور دو طرف صورت یکسان نیست. برای مقایسه‌ی رنگ دوباره در نور یکدست عکس بگیرید.',
+                    'برای مقایسه در نور یکدست عکس بگیرید.',
                   ),
                 if (r.scan['detectorAvailable'] != true)
                   const Text('این بار تشخیص نقاط در دسترس نبود.'),
@@ -951,7 +954,7 @@ class _PhotoPageState extends State<PhotoPage> {
                 FilledButton.icon(
                   onPressed: recommendations,
                   icon: const Icon(CupertinoIcons.wand_stars),
-                  label: const Text('راهنمای هوش مصنوعی'),
+                  label: const Text('راهنمای مراقبت'),
                 ),
                 gap,
                 panel([
@@ -1193,7 +1196,9 @@ class _TabEntrance extends StatefulWidget {
   @override
   State<_TabEntrance> createState() => _TabEntranceState();
 }
-class _TabEntranceState extends State<_TabEntrance> with SingleTickerProviderStateMixin {
+
+class _TabEntranceState extends State<_TabEntrance>
+    with SingleTickerProviderStateMixin {
   late final controller = AnimationController(vsync: this, value: 1);
   @override
   void didUpdateWidget(_TabEntrance oldWidget) {
@@ -1207,11 +1212,13 @@ class _TabEntranceState extends State<_TabEntrance> with SingleTickerProviderSta
       }
     }
   }
+
   @override
   void dispose() {
     controller.dispose();
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) => FadeTransition(
     opacity: controller.drive(CurveTween(curve: Curves.easeOutCubic)),

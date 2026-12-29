@@ -13,7 +13,7 @@ The native interface follows **شکوفه**, the third design. [style.md](style.
 | --- | --- |
 | Home | The percentage measures completed daily steps. Tap a product icon to toggle its step. Before the first scan, the portrait is an illustration and the adjacent card offers camera and gallery. |
 | Scan | Face location, segmentation, local measurements and classifiers run on device. A cancellation discards the current session after any in-flight native operation finishes. |
-| Guide | One authenticated streamed response with an optional image. No prompt clipboard, ZIP sharing, file imports or arbitrary provider selection. |
+| Guide | One validated response from Aimony Gemini with an optional image. No prompt clipboard, ZIP sharing, file imports or arbitrary provider selection. |
 | Calendar | Solar Hijri display with Persian digits. The date picker and existing storage keys remain Gregorian. Tap the heading for another date and the bell for the selected period. Reminders start off. Android may defer notifications in idle mode. |
 | History | Saves previews and measurements privately when enabled. The technical PDF stays English. |
 
@@ -23,7 +23,7 @@ The native interface follows **شکوفه**, the third design. [style.md](style.
 - Private local checkpoints keep the current tab, scroll positions, date, period, selected region and metric, comparison pair, chart choices, guide and saved answers. A deleted scan loses its linked answers. Restarting never resumes a camera capture, unsaved scan, provider request or pending confirmation. Live overlays stay in memory.
 - Each local profile sees a shuffled set of 100 optional questions. The next question is reserved on disk before display. Skipping counts as seen. The order survives a normal restart and resets after exhaustion. Clearing app data or losing the checkpoint also resets it. Editing the profile name does not reset the order.
 - Replacement is offered only for a newer scan less than three hours after the last valid saved one. A dismissal keeps both. Replacement saves the new entry first, keeps the old title and then deletes the prior entry and its linked plan. Removing the active plan resets today's schedule. If the new save fails the old scan remains.
-- The launcher and animated credit share the supplied [icon.png](icon.png). The creator sheet opens the phone dialer or a Telegram link only on request.
+- The launcher and full-screen startup use the supplied [icon.png](icon.png). Three first-run previews introduce the app before profile setup.
 
 ### Compare the interface concepts
 
@@ -39,9 +39,9 @@ The preview uses the existing portrait and Vazirmatn files. The GitHub Actions p
 
 A push to main that changes application or build files starts [Model export](.github/workflows/model-export.yml). A successful export triggers [Flutter build](.github/workflows/flutter-build.yml) using the same revision. The runners prepare Flutter 3.32.8, Java 17, Android 35 and the verified model bundle. The app targets Android 9 or newer. The launcher, FileProvider, scan service and alarm receiver are declared in the checked-in Android manifest. The rest of the Android host is generated in CI.
 
-[ci/fonts.sh](ci/fonts.sh) extracts SF Arabic VF and Sepahbod from the supplied archives on GitHub Actions. Package verification compares both font files byte for byte. The Android app loads its fonts offline. The original HTML design reference keeps its original type.
+All interface text uses the bundled Vazirmatn variable font with multiple weights. Package verification also checks the OFL notice. The original HTML design reference keeps its original type.
 
-Tabs mount on first visit. Hidden tabs pause animations and defer care updates. The history and guide screens share a metadata snapshot loaded on a worker and invalidated by saves, renames and deletions. Product searches share in-flight requests and up to forty recent results.
+Tabs mount on first visit. Hidden tabs pause animations and defer care updates. The history and guide screens share a metadata snapshot loaded on a worker and invalidated by saves, renames and deletions.
 
 Android retains the RGB buffer until classification or cancellation. A Dart worker receives the native arrays, extracts regions, measures the photo and packs heatmap channels. Layer changes convert a single channel into RGBA on a worker. Rapid changes discard stale results. Comparison previews use a bounded display decode. The underlying scan and saved JPEG retain their original resolution.
 
@@ -51,17 +51,15 @@ Product art is rasterized per size and pixel density. The photo view caches five
 
 ### Network and privacy
 
-Regular builds offer on-device analysis and optional GapGPT guidance through `gapgpt/deepseek-v4.1-flash` by default at `https://api.gapgpt.ir/v1/chat/completions`. Open Settings → AI settings from the profile or guide. Choose DeepSeek, Gemma or a custom model ID that supports streaming chat completions and JSON responses. Testing uses the selected model. GapGPT settings also support saving without a probe. A failed check preserves the previous configuration. A plan requires separate confirmation. Both requests may incur charges. Only the plan request includes measurements, quality, model pattern descriptions and optional answers. The app excludes the profile name, avatar, archive and face coordinates. Separate per-request controls cover medical and skin history and the live original photo. The encrypted profile excludes blood type from the provider payload. The active scan URI is cleared when the original is discarded. The request supports JPEG, PNG or WebP up to 8 MiB, including original metadata. Base64 image content is embedded in the provider’s JSON image field and the entire request uses HTTP Content-Encoding gzip. No provider retry or downgrade is automatic. Vision and compressed body support depend on the service and model.
+Dermis generates optional guides with `gemini-4-hydrogen-medium` via Aimony. The app sends the measurements and optional scan answers after confirmation. The original live photo is optional. JPEG, PNG and WebP are supported up to 8 MiB. An original can contain metadata such as location. The phone profile, archive and local measurements remain available independently of the network service.
 
-Opt-in product matching maps each proposed type and selected keywords to a generic Persian search. Digikala search runs asynchronously while the guide is open, with paging and direct links restricted to Digikala. The app offers a browser search if the catalog endpoint is unavailable. Remote providers may retain submitted data.
+Deploy [the relay](server/guide.mjs) on Node 22 or later. Set `AIMONY_API_KEY` to a rotated credential in the deployment environment. The relay listens on loopback by default, on port 8787. Put it behind your HTTPS gateway and apply access controls suitable for the evaluation audience. Apply a 12 MiB body limit at the gateway. The process also caps concurrency and accepts up to `GUIDE_DAILY_LIMIT` upstream calls per UTC day. The default is 100. This in-memory limit resets on process restart. Configure a provider spending limit for shared deployments.
 
-Provider choice persists. Each key stays in memory unless you enable encrypted storage for that provider. To change retention without replacing a key, leave the field blank and save. Offline mode disables online requests while preserving stored keys. Deleting the active key switches to offline mode and leaves existing plans, history and reminders intact. Credentials stay out of the plan store, logs and build arguments. Rotate exposed credentials. A cloud vault binding does not provision Android clients.
-
-For a **Gemini development build**, manually dispatch Flutter build on main with a successful main `model_run_id` and `developer_mode` enabled. Choose Gemini in AI settings and enter its own key. Saving Gemini settings probes `gemini-3.8-flash` with a short instruction. Availability depends on the Google account and endpoint. There is no silent fallback to another provider. Normal automated builds leave Gemini out.
+Set the GitHub Actions repository variable `DERMIS_GUIDE_URL` to the HTTPS endpoint ending in `/v1/guide` before building. Only the public relay URL is compiled into the app. The relay uses the fixed Aimony `/v1/ask` endpoint and sends multipart `prompt`, `model` and optional `image` fields. An unconfigured build presents an unavailable state for new guides and opens existing saved plans.
 
 ### Response contract
 
-The same JSON object drives both providers. A minimal illustrative response follows.
+The relay returns a JSON object for validation by the app.
 
 ```json
 {
@@ -81,7 +79,7 @@ The same JSON object drives both providers. A minimal illustrative response foll
 }
 ```
 
-The SSE decoder handles split UTF-8 and JSON string escapes. The UI renders complete sections as they arrive. Product IDs must be unique within p1–p8. Allowed types are cleanser, serum, cream, spf and other. Both periods are required, in 24-hour order. Each item must resolve to a listed product, with no duplicate use in the same period. A malformed or interrupted response leaves the existing plan intact. A low temperature and validation constrain output, but the provider can still vary the wording or give poor advice.
+The app displays three swipeable cards only after validation. Products have unique IDs from p1 to p8. Both routine periods are required and ordered by 24-hour time. A failed response preserves the existing plan. Calendar displays product names and times, with usage instructions in a bottom sheet.
 
 ### Finding a saved plan
 Open **تاریخچه** and choose **برنامه‌ی ذخیره‌شده** on the scan, or open its detail page and choose **برنامه‌ی مراقبت این عکس**. Opening a previous plan leaves the current calendar unchanged. With history auto-save disabled, a confirmed plan still saves independently of the photo. Find it under **راهنما**. Deleting the active guide returns the calendar to the starter routine. Earlier days with recorded checkmarks keep their steps.
@@ -91,7 +89,7 @@ Open **تاریخچه** and choose **برنامه‌ی ذخیره‌شده** on 
 - Check onboarding, variable type, RTL navigation, reduced motion and large text on a narrow phone.
 - Try the camera and picker with battery saver both on and off. Switch apps during a scan. Check wake-lock release after success, failure and cancellation. The Android short service and CPU lock are bounded to 150 seconds.
 - Review profile editing, comparison, deletion and restart. Test cancelling generation and disconnecting midway. Confirm both preserve the previous routine.
-- Check a valid plan, time changes, reminder permission denial, reboot and disabling notifications. Test provider connections only with authorized inputs. Automated provider tests use simulated streams.
+- Check a valid plan, time changes, reminder permission denial, reboot and disabling notifications. Test provider connections only with authorized inputs. Automated relay and client tests use simulated responses.
 
 ## Portrait regions
 

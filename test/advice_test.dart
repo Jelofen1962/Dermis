@@ -46,18 +46,22 @@ void main() {
       }
     },
   );
-  test('guide relay receives the optional image and no provider token', () async {
-    final endpoint = Uri.https('guide.example.test', '/v1/guide');
-    final client = MockClient((request) async {
-      expect(request.url, endpoint);
-      expect(request.followRedirects, false);
-      expect(request.headers['authorization'], isNull);
-      expect(jsonDecode(request.body), {'prompt': 'نمونه', 'image': 'AQID'});
-      return http.Response.bytes(utf8.encode(sample), 200);
-    });
-    final guide = await GuideService(client, endpoint: endpoint).generate(
-      'نمونه', photo: base64Decode('AQID'),
-    );
-    expect(guide.steps, hasLength(2));
-  });
+  test(
+    'guide relay receives the optional image and no provider token',
+    () async {
+      final endpoint = Uri.https('guide.example.test', '/v1/guide');
+      final client = MockClient((request) async {
+        expect(request.url, endpoint);
+        expect(request.followRedirects, false);
+        expect(request.headers['authorization'], isNull);
+        expect(jsonDecode(request.body), {'prompt': 'نمونه', 'image': 'AQID'});
+        return http.Response.bytes(utf8.encode(sample), 200);
+      });
+      final guide = await GuideService(
+        client,
+        endpoint: endpoint,
+      ).generate('نمونه', photo: base64Decode('AQID'));
+      expect(guide.steps, hasLength(2));
+    },
+  );
 }

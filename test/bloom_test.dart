@@ -91,8 +91,9 @@ void main() {
       final today = DateTime(2025, 12, 9);
       final care = Care.shared;
       await tester.runAsync(() async {
-        await (FontLoader('Vazirmatn')
-          ..addFont(rootBundle.load('fonts/Vazirmatn.ttf'))).load();
+        await (FontLoader(
+          'Vazirmatn',
+        )..addFont(rootBundle.load('fonts/Vazirmatn.ttf'))).load();
         care.avatar = await File('art/portrait.png').readAsBytes();
       });
       care.name = 'باران';

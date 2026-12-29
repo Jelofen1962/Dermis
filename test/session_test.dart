@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:dermis/advice.dart';
 import 'package:dermis/history.dart';
-import 'package:dermis/care.dart';
 import 'package:dermis/patterns.dart';
 import 'package:dermis/main.dart';
 import 'package:dermis/regions.dart';

@@ -198,6 +198,7 @@ class BloomPhoto extends StatelessWidget {
                                     child: Center(
                                       child: AnimatedSwitcher(
                                         duration: motion(context, 200),
+                                        layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
                                         child: Container(
                                           key: ValueKey((selected, metric)),
                                           padding: const EdgeInsets.symmetric(
@@ -376,6 +377,7 @@ class BloomPhoto extends StatelessWidget {
                           const SizedBox(height: 14),
                           AnimatedSwitcher(
                             duration: motion(context, 200),
+                            layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
                             child: Text(
                               value.value == '—'
                                   ? 'برای این برآورد داده‌ی کافی نداریم.'
