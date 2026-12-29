@@ -183,7 +183,9 @@ class BloomSplash extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final background = night ? paper : const Color(0xffeee8f3);
+    final background = Theme.of(context).brightness == Brightness.dark
+        ? paper
+        : const Color(0xffeee8f3);
     return SizedBox.expand(
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: reduce ? 1 : 0, end: 1),

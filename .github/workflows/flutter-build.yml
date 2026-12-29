@@ -85,7 +85,8 @@ jobs:
         run: |
           dart format lib test
           if ! git diff --exit-code -- lib test > "$RUNNER_TEMP/format.patch"; then
-            gzip -c "$RUNNER_TEMP/format.patch" | base64 -w 3000 | awk '{print "::warning::format-" NR "-" $0}'
+            echo "::error::Dart format patch $(base64 -w0 "$RUNNER_TEMP/format.patch")"
+            exit 1
           fi
       - run: node --test server/guide.test.mjs
       - run: |
@@ -119,8 +120,6 @@ jobs:
           name: dermis-synthetic-report
           path: dermis-sample.pdf
           if-no-files-found: error
-      - name: Enforce clean formatting
-        run: git diff --exit-code -- lib test
       - name: Build Android packages
         shell: bash
         run: |

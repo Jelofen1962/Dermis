@@ -86,7 +86,14 @@ class Dermis extends StatelessWidget {
       locale: const Locale('fa'),
       supportedLocales: const [Locale('fa')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      builder: (_, child) => CanvasPage(child!),
+      builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+            .copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: paper,
+            ),
+        child: CanvasPage(child!),
+      ),
       home: const Welcome(),
     ),
   );

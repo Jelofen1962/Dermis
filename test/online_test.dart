@@ -45,7 +45,9 @@ void main() {
     expect(count, 2);
   });
 
-  testWidgets('Not now continues online and the offer starts checked', (t) async {
+  testWidgets('Not now continues online and the offer starts checked', (
+    t,
+  ) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(390, 844);
     addTearDown(t.view.reset);
@@ -80,7 +82,10 @@ void main() {
     await t.ensureVisible(button);
     await t.tap(button);
     await t.pumpAndSettle();
-    expect(t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value, isTrue);
+    expect(
+      t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isTrue,
+    );
     expect(calls, isNot(contains('downloadModels')));
     await t.tap(find.text('فعلاً نه'));
     await t.pumpAndSettle();
