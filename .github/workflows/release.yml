@@ -54,7 +54,11 @@ jobs:
           packages=(dermis-release-{arm64-v8a,armeabi-v7a,x86_64}.apk dermis-release.aab)
           sha256sum "${packages[@]}" > SHA256SUMS
           report=dermis-release-report.json
-          commit=$(jq -er 'select(.developer_mode == false and .guide_configured == true) | .commit' "$report")
+          if ! jq -e '.guide_configured == true' "$report" >/dev/null; then
+            echo "Skipping publication of the offline-only build."
+            exit 0
+          fi
+          commit=$(jq -er 'select(.developer_mode == false) | .commit' "$report")
           jq -r '.packages[] | "\(.sha256)  \(.file)"' "$report" | sort > expected
           sort SHA256SUMS | diff - expected
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
