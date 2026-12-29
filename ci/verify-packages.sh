@@ -8,7 +8,7 @@ for path in "$@"; do
     echo "Unexpected legacy font in $path" >&2
     exit 1
   fi
-  for asset in fonts/SFArabic.ttf fonts/Sepahbod.otf art/portrait.png icon.png; do
+  for asset in fonts/Vazirmatn.ttf fonts/OFL.txt art/portrait.png icon.png; do
     unzip -p "$path" "*assets/flutter_assets/$asset" | cmp - "$asset"
   done
   echo "$path $(stat -c%s "$path") $(sha256sum "$path" | cut -d' ' -f1)" | tee -a packages.txt

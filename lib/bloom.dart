@@ -50,7 +50,7 @@ Widget glyph(String name, {double size = 22, Color color = ink}) =>
     CustomPaint(size: Size.square(size), painter: _Stroke(name, color));
 TextStyle type(double size, [double weight = 550, Color color = ink]) =>
     TextStyle(
-      fontFamily: 'SFArabic',
+      fontFamily: 'Vazirmatn',
       fontVariations: [ui.FontVariation('wght', weight)],
       fontSize: size,
       height: 1.7,
@@ -473,6 +473,7 @@ class Today extends StatelessWidget {
                         ),
                         child: Press(
                           selected: done.contains(i),
+                          label: fa(s.product),
                           onTap: () => care.toggle(context, date, i),
                           child: Column(
                             children: [
@@ -502,13 +503,6 @@ class Today extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 7),
-                              Text(
-                                fa(s.product),
-                                style: type(11),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),

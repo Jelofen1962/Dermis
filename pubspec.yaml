@@ -1,7 +1,7 @@
 name: dermis
 description: Offline portrait and skin appearance analysis
 publish_to: none
-version: 2.4.1+18
+version: 2.5.0+19
 environment:
   sdk: '>=3.8.0 <4.0.0'
 dependencies:
@@ -24,10 +24,8 @@ flutter:
     - assets/
     - art/portrait.png
     - icon.png
+    - fonts/OFL.txt
   fonts:
-    - family: SFArabic
+    - family: Vazirmatn
       fonts:
-        - asset: fonts/SFArabic.ttf
-    - family: Sepahbod
-      fonts:
-        - asset: fonts/Sepahbod.otf
+        - asset: fonts/Vazirmatn.ttf

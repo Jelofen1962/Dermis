@@ -91,27 +91,8 @@ void main() {
       final today = DateTime(2025, 12, 9);
       final care = Care.shared;
       await tester.runAsync(() async {
-        for (final name in ['SFArabic', 'Sepahbod']) {
-          await (FontLoader(name)..addFont(
-                rootBundle.load(
-                  name == 'SFArabic'
-                      ? 'fonts/SFArabic.ttf'
-                      : 'fonts/Sepahbod.otf',
-                ),
-              ))
-              .load();
-        }
-        // The host test engine has no Android system fallback for Latin.
-        final latin = File(
-          '${Platform.environment["FLUTTER_ROOT"]}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
-        );
-        final face = await latin.exists()
-            ? latin
-            : File('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
-        await (FontLoader('Roboto')..addFont(
-              face.readAsBytes().then((bytes) => ByteData.sublistView(bytes)),
-            ))
-            .load();
+        await (FontLoader('Vazirmatn')
+          ..addFont(rootBundle.load('fonts/Vazirmatn.ttf'))).load();
         care.avatar = await File('art/portrait.png').readAsBytes();
       });
       care.name = 'باران';

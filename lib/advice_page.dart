@@ -1,147 +1,96 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:http/http.dart' as http;
-import 'advice.dart';
-import 'ai_settings.dart';
-import 'care.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Uint8List;
-import 'skin_profile.dart';
-import 'catalog.dart';
+import 'package:http/http.dart' as http;
+
+import 'advice.dart';
+import 'aimony.dart';
+import 'care.dart';
 import 'elements.dart';
-import 'gap_api.dart';
 import 'history.dart';
-import 'shop.dart';
+import 'main.dart' show showStepDetails;
 
 class AdvicePage extends StatefulWidget {
+  const AdvicePage({this.analysis, this.livePhoto = false, this.preview, this.answers, super.key});
   final Analysis? analysis;
-  final Map<int, String>? answers;
-  final bool rememberAnswers;
   final bool livePhoto;
-  const AdvicePage({
-    this.analysis,
-    this.livePhoto = false,
-    this.answers,
-    this.rememberAnswers = true,
-    super.key,
-  });
+  final Uint8List? preview;
+  final Map<int, String>? answers;
+
   @override
   State<AdvicePage> createState() => _AdvicePageState();
 }
 
 class _AdvicePageState extends State<AdvicePage> {
   final care = Care.shared;
-  final ai = AiPreferences.shared;
-  final answers = <int, String>{};
-  Map<String, String> profile = {};
-  bool sharePhoto = false, shareProfile = false;
-  String? shopping;
-  bool get canSendPhoto =>
-      widget.livePhoto && analysis != null && analysis == widget.analysis;
-  void resetConsent() {
-    sharePhoto = false;
-    shareProfile = false;
-  }
-
-  void changedProvider() {
-    if (mounted) setState(resetConsent);
-  }
-
-  Widget catalogToggle(String id) => ValueListenableBuilder(
-    valueListenable: digikalaOk,
-    builder: (_, ok, _) =>
-        ok == false ? const SizedBox.shrink() : catalogSwitch(id),
-  );
-  Widget catalogSwitch(String id) => SwitchListTile.adaptive(
-    contentPadding: EdgeInsets.zero,
-    title: const Text('یافتن محصولات در دیجی‌کالا'),
-    subtitle: const Text(
-      'نام محصول پیشنهادی برای جست‌وجو به دیجی‌کالا فرستاده می‌شود. هنگام ساخت برنامه، نام محصولات پیداشده و مشخصاتِ تأییدشده در یک درخواست دوم (با هزینه) به مدل فرستاده می‌شود. ترکیبات را خودتان بررسی کنید.',
-      style: hint,
-    ),
-    value: shopping == id,
-    onChanged: (v) => setState(() => shopping = v ? id : null),
-  );
-  void restoreAnswers() {
-    final id = analysis?.id;
-    resetConsent();
-    shopping = null;
-    answers.clear();
-    if (id == null) return;
-    if (care.resume.guideId != id) care.resume.offsets.remove('guide');
-    care.resume.guideId = id;
-    if (analysis == widget.analysis && !widget.rememberAnswers)
-      answers.addAll(widget.answers ?? {});
-    answers.addAll(care.resume.answers(id));
-    care.resume.checkpoint();
-  }
-
-  void remember() {
-    if (analysis == widget.analysis && !widget.rememberAnswers) {
-      widget.answers
-        ?..clear()
-        ..addAll(answers);
-      return;
-    }
-    care.resume.record(analysis!.id, answers);
-    care.resume.checkpoint();
-  }
-
+  final entries = <Analysis>[];
+  final photos = <String, ImageProvider>{};
   Analysis? analysis;
-  List<Analysis> entries = [];
-  bool loading = true, busy = false, editing = false, saving = false;
-  http.Client? request;
+  bool loading = true;
+  bool saving = false;
+  bool includePhoto = false;
+  bool editing = false;
   String? error;
-  Json parts = {};
+  http.Client? request;
   Guide? get stored => care.guides[analysis?.id];
+  bool get busy => request != null;
+  bool get canSendPhoto => widget.livePhoto && analysis == widget.analysis;
+
   @override
   void initState() {
     super.initState();
-    ai.addListener(changedProvider);
     load();
   }
 
   Future<void> load() async {
-    try {
-      profile = SkinProfile.forGuide(await SkinProfile.read());
-    } catch (_) {}
-    if (!mounted) return;
-    try {
-      final history = await HistoryStore.open();
-      final list = await history.load();
-      entries = [
-        if (widget.analysis != null) widget.analysis!,
-        for (final e in list)
-          if (e.analysis != null && e.analysis!.id != widget.analysis?.id)
-            e.analysis!,
-      ];
-      analysis =
-          widget.analysis ??
-          entries.where((a) => a.id == care.resume.guideId).firstOrNull ??
-          entries.where((a) => a.id == care.active).firstOrNull ??
-          entries.firstOrNull;
-      if (mounted) restoreAnswers();
-    } catch (_) {
-      error = 'تاریخچه باز نشد. دوباره امتحان کنید.';
+    if (widget.analysis case final scan?) {
+      entries.add(scan);
+      if (widget.preview case final preview?) photos[scan.id] = MemoryImage(preview);
     }
-    if (mounted) setState(() => loading = false);
+    try {
+      final history = await (await HistoryStore.open()).load();
+      if (!mounted) return;
+      for (final entry in history) {
+        final scan = entry.analysis;
+        if (scan == null) continue;
+        if (scan.id != widget.analysis?.id) entries.add(scan);
+        if (entry.photo case final file?) photos.putIfAbsent(scan.id, () => FileImage(file));
+      }
+    } catch (_) {
+      if (entries.isEmpty) error = 'تاریخچه باز نشد.';
+    }
+    if (!mounted) return;
+    setState(() {
+      analysis = widget.analysis ??
+          entries.where((scan) => scan.id == care.resume.guideId).firstOrNull ??
+          entries.where((scan) => scan.id == care.active).firstOrNull ??
+          entries.firstOrNull;
+      loading = false;
+    });
   }
 
   @override
   void dispose() {
-    ai.removeListener(changedProvider);
     request?.close();
     super.dispose();
   }
 
+  void select(int index) {
+    setState(() {
+      analysis = entries[index];
+      includePhoto = false;
+      error = null;
+      editing = false;
+    });
+    care.resume.guideId = analysis!.id;
+    care.resume.checkpoint();
+  }
+
   void cancel() {
     request?.close();
-    setState(() {
-      request = null;
-      busy = false;
-      parts = {};
-      error = 'درخواست متوقف شد. ممکن است هزینه‌ی بخش ارسال‌شده محاسبه شود.';
-    });
+    setState(() => request = null);
   }
 
   Widget archives() {
@@ -162,7 +111,7 @@ class _AdvicePageState extends State<AdvicePage> {
               id == care.active ? 'برنامه‌ی فعلی تقویم' : 'بدون ذخیره‌ی عکس',
             ),
             children: [
-              content(care.guides[id]!.data, id: id),
+              _GuideCards(guide: care.guides[id]!),
               TextButton(
                 onPressed: () async {
                   final yes = await showDialog<bool>(
@@ -201,369 +150,200 @@ class _AdvicePageState extends State<AdvicePage> {
   }
 
   Future<void> run() async {
-    if (busy || analysis == null) return;
-    final key = ai.keyFor(ai.mode);
-    if (key == null) return;
-    final target = analysis!;
-    final includePhoto = sharePhoto && canSendPhoto;
-    final included = shareProfile ? profile : const <String, String>{};
-    final shop = shopping == target.id && digikalaOk.value != false;
-    final gemini = ai.mode == AssistantMode.gemini;
-    final model = ai.model;
-    resetConsent();
+    final target = analysis;
+    if (busy || target == null) return;
+    final sendPhoto = includePhoto && canSendPhoto;
     final client = http.Client();
-    final service = GuideApi(
-      client,
-      gemini: ai.mode == AssistantMode.gemini,
-      model: ai.model,
-    );
     setState(() {
-      error = null;
-      busy = true;
       request = client;
-      parts = {};
+      error = null;
     });
-    FocusManager.instance.primaryFocus?.unfocus();
     bool current() => mounted && request == client;
     try {
       Uint8List? photo;
-      if (includePhoto) {
-        try {
-          photo = await bridge.invokeMethod<Uint8List>('originalPhoto');
-        } catch (_) {}
-        if (!current()) return;
-        if (photo == null)
-          throw const ProviderError(
-            'اصل عکس در دسترس نیست یا بیش از ۸ مگابایت است. عکس دیگری انتخاب کنید یا بدون عکس ادامه دهید.',
-          );
+      if (sendPhoto) {
+        photo = await bridge.invokeMethod<Uint8List>('originalPhoto');
+        if (photo == null) throw const ProviderError('عکس در دسترس نیست. بدون عکس ادامه دهید.');
       }
-      final result = await service
-          .generate(key, prompt(target, answers, profile: included), (data) {
-            if (current()) setState(() => parts = data);
-          }, photo: photo)
-          .timeout(const Duration(seconds: 100));
+      if (!current()) return;
+      final answers = target == widget.analysis && widget.answers != null
+          ? widget.answers! : care.resume.answers(target.id);
+      final guide = await GuideService(client)
+          .generate(prompt(target, answers), photo: photo)
+          .timeout(const Duration(seconds: 90));
       if (!current()) return;
       setState(() => saving = true);
-      await care.install(target.id, result);
-      if (shop) {
-        unawaited(
-          Shop.shared.find(
-            target.id,
-            result,
-            key: key,
-            gemini: gemini,
-            model: model,
-            profile: included,
-          ),
-        );
-      }
-      if (current()) {
-        editing = false;
-        parts = {};
-      }
+      await care.install(target.id, guide);
+      if (current()) editing = false;
     } catch (e) {
-      if (current())
-        error = saving
-            ? 'ذخیره نشد. فضای گوشی را بررسی کنید.'
-            : switch (e) {
-                ProviderError() => e.message,
-                TimeoutException() =>
-                  'زمان انتظار پایان یافت. پیش از تلاش دوباره، مصرف حسابتان را بررسی کنید.',
-                FormatException() || TypeError() =>
-                  'ساختار پاسخ کامل نبود. برنامه‌ی شما تغییری نکرد.',
-                _ => 'اتصال کامل نشد. اینترنت و دسترسی مدل را بررسی کنید.',
-              };
+      if (current()) {
+        error = switch (e) {
+          ProviderError() => e.message,
+          TimeoutException() => 'زمان انتظار پایان یافت.',
+          FormatException() || TypeError() => 'پاسخ کامل نبود. دوباره امتحان کنید.',
+          _ => saving ? 'برنامه ذخیره نشد.' : 'درخواست کامل نشد.',
+        };
+      }
     } finally {
       client.close();
-      if (current())
-        setState(() {
-          busy = false;
-          saving = false;
-          request = null;
-          if (error != null) parts = {};
-        });
+      if (current()) setState(() {
+        request = null;
+        saving = false;
+      });
     }
-  }
-
-  Widget content(Json data, {String? id}) {
-    final info = data['explanation'];
-    final guide = data.length == 3 ? Guide(data) : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (info != null) ...[
-          panel([
-            const Text('پوست شما در این عکس', style: sub),
-            gap,
-            Text(
-              fa(info['summary']),
-              style: const TextStyle(fontSize: 17, height: 1.8),
-            ),
-            gap,
-            const Text('اولویت‌های مراقبت و دلیل آن‌ها', style: sub),
-            Text(fa(info['why']), style: hint),
-          ]),
-          gap,
-        ],
-        if (data['products'] != null) ...[
-          const Text('محصولات پیشنهادی', style: sub),
-          if (guide != null && id != null) catalogToggle(id),
-          gap,
-          for (final row in data['products'])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: panel([
-                Row(
-                  children: [
-                    Bottle(row['kind']),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(fa(row['name']), style: sub),
-                          Text(fa(row['reason']), style: hint),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                if (guide != null && id != null && shopping == id)
-                  ListenableBuilder(
-                    listenable: Listenable.merge([Shop.shared, digikalaOk]),
-                    builder: (_, _) => digikalaOk.value == false
-                        ? const SizedBox.shrink()
-                        : Column(
-                            children: [
-                              if (Shop.shared.status[id] != null)
-                                Text(Shop.shared.status[id]!, style: hint),
-                              ProductMatches(
-                                searchQuery(row['name']),
-                                found: Shop.shared.found[id]?[row['id']],
-                                picked:
-                                    Shop.shared.picks[id]?[row['id']] ??
-                                    const [],
-                                key: ValueKey((id, row['id'], row['name'])),
-                              ),
-                            ],
-                          ),
-                  ),
-              ]),
-            ),
-        ],
-        if (guide != null) ...[
-          for (int i = 0; i < 2; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: panel([
-                Text('مراقبت ${times[i]}', style: sub),
-                for (final step in guide.steps.where(
-                  (item) => item.period == i,
-                ))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Text(clock(step.minute)),
-                    title: Text(fa(step.product)),
-                    subtitle: Text(fa(step.detail)),
-                  ),
-              ], color: i == 0 ? sand : lilac),
-            ),
-        ],
-        if (info != null) ...[gap, Text(fa(info['caution']), style: hint)],
-      ],
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final ready = stored != null && !editing;
+    final index = entries.indexOf(analysis);
+    final guide = stored;
+    final photo = photos[analysis?.id];
+    final available = GuideService.supported(GuideService.deployedEndpoint);
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('راهنمای پوست'),
-          automaticallyImplyLeading: !busy,
-        ),
+        appBar: AppBar(title: const Text('راهنمای مراقبت'), automaticallyImplyLeading: !busy),
         body: SafeArea(
-          child: loading
-              ? const Center(child: CircularProgressIndicator())
-              : ResumeScroll(
-                  busy ? "generation" : "guide",
-                  ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      if (error != null) ...[Text(error!, style: sub), gap],
-                      if (!busy) archives(),
-                      if (analysis == null &&
-                          error == null &&
-                          care.guides.isEmpty)
-                        panel([
-                          const Icon(CupertinoIcons.camera, size: 38),
-                          gap,
-                          const Text(
-                            'ابتدا عکسی برای بررسی انتخاب کنید تا پیشنهادها با پوستتان هماهنگ باشند.',
-                            textAlign: TextAlign.center,
-                          ),
-                          gap,
-                          FilledButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('برگشت به بررسی'),
-                          ),
-                        ]),
-                      if (analysis != null && !busy) ...[
-                        if (entries.length > 1)
-                          DropdownButtonFormField<Analysis>(
-                            itemHeight: null,
-                            value: analysis,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'بررسی انتخابی',
-                            ),
-                            items: [
-                              for (final a in entries)
-                                DropdownMenuItem(
-                                  value: a,
-                                  child: Text(
-                                    '${moment(a.time)} ${care.guides.containsKey(a.id) ? '• برنامه دارد' : ''}',
-                                  ),
-                                ),
-                            ],
-                            onChanged: (val) => setState(() {
-                              analysis = val;
-                              editing = false;
-                              restoreAnswers();
-                              error = null;
-                            }),
-                          )
-                        else
-                          Text('بررسی ${moment(analysis!.time)}', style: hint),
-                        gap,
-                        if (ready) ...[
-                          content(stored!.data, id: analysis!.id),
-                          gap,
-                          Text(
-                            care.active == analysis!.id
-                                ? 'برنامه‌ی فعلی تقویم'
-                                : 'برنامه‌ی قبلی',
-                            style: sub,
-                          ),
-                          TextButton(
-                            onPressed: () => setState(() => editing = true),
-                            child: const Text('دریافت برنامه‌ی تازه'),
-                          ),
-                        ] else ...[
-                          Questions(
-                            answers,
-                            key: ValueKey(analysis!.id),
-                            onChange: remember,
-                          ),
-                          gap,
-                          panel([const AiLink()], pad: 4),
-                          gap,
-                          ListenableBuilder(
-                            listenable: ai,
-                            builder: (_, child) => ai.ready
-                                ? Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      if (canSendPhoto)
-                                        CheckboxListTile(
-                                          contentPadding: EdgeInsets.zero,
-                                          title: const Text(
-                                            'ارسال اصل عکس برای همین درخواست',
-                                          ),
-                                          subtitle: const Text(
-                                            'فقط برای مدل تصویری با پشتیبانی از gzip. فایل اصلی تا ۸ مگابایت، همراه با چهره و اطلاعات احتمالی مکان دوربین ارسال می‌شود.',
-                                            style: hint,
-                                          ),
-                                          value: sharePhoto,
-                                          onChanged: (v) => setState(
-                                            () => sharePhoto = v == true,
-                                          ),
-                                        ),
-                                      if (profile.isNotEmpty)
-                                        CheckboxListTile(
-                                          contentPadding: EdgeInsets.zero,
-                                          title: const Text(
-                                            'ارسال مشخصات و شرایط پوستی برای همین درخواست',
-                                          ),
-                                          subtitle: Text(
-                                            profile.keys.join('، '),
-                                            style: hint,
-                                          ),
-                                          value: shareProfile,
-                                          onChanged: (v) => setState(
-                                            () => shareProfile = v == true,
-                                          ),
-                                        ),
-                                      catalogToggle(analysis!.id),
-                                      Text(
-                                        'با تأیید شما، اندازه‌گیری‌ها، پاسخ‌های اختیاری و موارد انتخاب‌شده به ${ai.mode.title} ارسال می‌شوند. ممکن است سرویس اطلاعات را نگه دارد و هزینه دریافت کند.',
-                                        style: hint,
-                                      ),
-                                      gap,
-                                      const Text(
-                                        'برنامه‌ی تازه جایگزین روتین امروز می‌شود و علامت‌های امروز را پاک می‌کند. ساعت یادآورها تغییر نمی‌کند. این راهنما تشخیص پزشکی نیست.',
-                                        style: hint,
-                                      ),
-                                      gap,
-                                      FilledButton(
-                                        onPressed: run,
-                                        child: const Text(
-                                          'تأیید و ساخت برنامه',
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                : const Text(
-                                    'برای دریافت برنامه، سرویس و کلید خود را در تنظیمات هوش مصنوعی ثبت کنید.',
-                                    style: hint,
-                                  ),
-                          ),
-                          if (stored != null)
-                            TextButton(
-                              onPressed: () => setState(() => editing = false),
-                              child: const Text('نمایش برنامه‌ی قبلی'),
-                            ),
-                        ],
-                      ],
-                      if (busy) ...[
-                        const Orbit(),
-                        gap,
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            saving
-                                ? 'ذخیره روی گوشی'
-                                : '${fa(parts.length)} از ۳ بخش آماده است',
-                            style: sub,
-                          ),
-                        ),
-                        gap,
-                        LinearProgressIndicator(
-                          value: parts.isEmpty ? null : parts.length / 3,
-                          color: ink,
-                          backgroundColor: lilac,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        if (!saving)
-                          TextButton(
-                            onPressed: cancel,
-                            child: const Text('توقف درخواست'),
-                          ),
-                        AnimatedSize(
-                          duration: motion(context),
-                          alignment: Alignment.topCenter,
-                          child: content(parts),
-                        ),
-                      ],
-                    ],
+          child: loading ? const Center(child: CircularProgressIndicator()) : ListView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 26),
+            children: [
+              if (index >= 0 && !busy) ...[
+                Row(children: [
+                  IconButton(
+                    icon: const Icon(CupertinoIcons.chevron_right),
+                    tooltip: 'عکس قبلی',
+                    onPressed: index > 0 ? () => select(index - 1) : null,
                   ),
-                  key: ValueKey((busy, analysis?.id)),
-                ),
+                  Expanded(child: Text(moment(analysis!.time), textAlign: TextAlign.center, style: hint)),
+                  IconButton(
+                    icon: const Icon(CupertinoIcons.chevron_left),
+                    tooltip: 'عکس بعدی',
+                    onPressed: index + 1 < entries.length ? () => select(index + 1) : null,
+                  ),
+                ]),
+                if (photo != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: Image(image: ResizeImage(photo, width: 740), height: 152,
+                      fit: BoxFit.cover, alignment: const Alignment(0, -.25),
+                      errorBuilder: (_, _, _) => const SizedBox.shrink()),
+                  ),
+                gap,
+              ],
+              if (error != null) Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Semantics(liveRegion: true, child: Text(error!, style: hint)),
+              ),
+              if (busy) panel([
+                Text(saving ? 'در حال ذخیره' : 'در حال آماده‌سازی راهنما', style: sub),
+                gap,
+                const LinearProgressIndicator(),
+                if (!saving) TextButton(onPressed: cancel, child: const Text('لغو')),
+              ]) else if (guide != null && !editing) ...[
+                _GuideCards(key: ValueKey(analysis!.id), guide: guide),
+                if (available) TextButton(onPressed: () => setState(() => editing = true),
+                  child: const Text('ساخت برنامه‌ی تازه')),
+              ] else if (index >= 0) panel([
+                if (available) ...[
+                  const Text('با تأیید شما نتیجه‌ی بررسی و پاسخ‌های انتخابی برای ساخت برنامه ارسال می‌شوند.', style: hint),
+                  if (canSendPhoto) SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('ارسال اصل عکس'),
+                    subtitle: const Text('ممکن است اطلاعات مکان عکس هم ارسال شود.', style: hint),
+                    value: includePhoto,
+                    onChanged: (value) => setState(() => includePhoto = value),
+                  ),
+                  gap,
+                  FilledButton(onPressed: run, child: const Text('ساخت برنامه')),
+                ] else const Text('راهنمای آنلاین هنوز در دسترس نیست.', style: hint),
+                if (guide != null) TextButton(onPressed: () => setState(() => editing = false),
+                  child: const Text('برنامه‌ی ذخیره‌شده')),
+              ]) else if (care.guides.isEmpty)
+                const Text('برای دریافت راهنما ابتدا یک عکس را بررسی کنید.', style: hint),
+              if (!busy) archives(),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _GuideCards extends StatefulWidget {
+  const _GuideCards({required this.guide, super.key});
+  final Guide guide;
+  @override
+  State<_GuideCards> createState() => _GuideCardsState();
+}
+
+class _GuideCardsState extends State<_GuideCards> {
+  final controller = PageController();
+  int index = 0;
+  static const titles = ['خلاصه', 'محصولات', 'برنامه'];
+  void show(int page) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      controller.jumpToPage(page);
+    } else {
+      controller.animateToPage(page, duration: motion(context, 270), curve: Curves.easeOutCubic);
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final guide = widget.guide;
+    return Column(
+      children: [
+        Wrap(
+          spacing: 4,
+          children: [
+            for (final (page, title) in titles.indexed)
+              ChoiceChip(label: Text(title), selected: page == index,
+                onSelected: (_) => show(page)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 320,
+          child: PageView(
+            controller: controller,
+            onPageChanged: (value) => setState(() => index = value),
+            children: [
+              panel([
+                Text(fa(guide.summary), style: sub),
+                gap,
+                Text(fa(guide.why), style: hint),
+                const SizedBox(height: 8),
+                Text(fa(guide.caution), style: hint),
+              ]),
+              panel([
+                for (final product in guide.products.values)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(fa(product.name), style: sub),
+                    subtitle: Text(fa(product.reason), style: hint),
+                  ),
+              ]),
+              panel([
+                for (final step in guide.steps)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(fa(step.product), style: sub),
+                    subtitle: Text('${times[step.period]} · ${clock(step.minute)}', style: hint),
+                    trailing: const Icon(CupertinoIcons.chevron_left, size: 16),
+                    onTap: () => showStepDetails(context, step),
+                  ),
+              ]),
+            ].map((card) => SingleChildScrollView(primary: false, child: card)).toList(),
+          ),
+        ),
+        Text('${fa(index + 1)} از ${fa(titles.length)}', style: hint),
+      ],
     );
   }
 }

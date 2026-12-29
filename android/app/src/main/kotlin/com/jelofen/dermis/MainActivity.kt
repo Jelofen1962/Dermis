@@ -40,7 +40,6 @@ private const val GRID = 1024
 class MainActivity : FlutterActivity() {
     private lateinit var channel: MethodChannel
     private var cameraUri: Uri? = null
-    private val digikala by lazy { DigikalaPage(this) }
     private val capture by lazy { File(cacheDir, "capture/scan.jpg") }
     @Volatile private var cancelled = false
     private var running = false
@@ -89,7 +88,6 @@ class MainActivity : FlutterActivity() {
         cancelled = true
         closing = true
         releaseModels()
-        digikala.close()
         finishScan(true)
         super.onDestroy()
     }
@@ -152,28 +150,7 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     call.method == "powerSaver" -> result.success(savingPower)
-                    call.method == "digikalaProducts" -> {
-                        val query = call.arguments as? String
-                        if (query.isNullOrBlank() || query.length > 100) {
-                            result.error("input", null, null)
-                        } else {
-                            digikala.search(query, result)
-                        }
-                    }
                     pending != null -> result.error("busy", null, null)
-                    call.method == "dialCreator" || call.method == "telegramCreator" -> {
-                        val target = if (call.method == "dialCreator") {
-                            Intent(Intent.ACTION_DIAL, Uri.parse("tel:+989109721962"))
-                        } else {
-                            Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/Jelofen1962"))
-                        }
-                        try {
-                            startActivity(target)
-                            result.success(null)
-                        } catch (_: android.content.ActivityNotFoundException) {
-                            result.error("unavailable", null, null)
-                        }
-                    }
                     call.method == "originalPhoto" -> {
                         val uri = scanSource
                         if (uri == null) {
@@ -193,19 +170,6 @@ class MainActivity : FlutterActivity() {
                                     bytes.toByteArray()
                                 }
                             }
-                        }
-                    }
-                    call.method == "digikala" -> {
-                        val target = call.arguments as? String
-                        val link = target?.let { Uri.parse(it) }
-                        if (link == null || link.scheme != "https" || link.authority != "www.digikala.com" ||
-                            !(link.path == "/search/" || link.path?.matches(Regex("/product/dkp-[0-9]+/")) == true)) {
-                            result.error("invalid", null, null)
-                        } else try {
-                            startActivity(Intent(Intent.ACTION_VIEW, link))
-                            result.success(null)
-                        } catch (_: android.content.ActivityNotFoundException) {
-                            result.error("unavailable", null, null)
                         }
                     }
                     call.method == "reminders" -> {

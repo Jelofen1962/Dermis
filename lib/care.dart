@@ -17,8 +17,8 @@ const lilac = Color(0xffe8dff4),
     quiet = Color(0xff635b6c);
 const gap = SizedBox(height: 16);
 const titleStyle = TextStyle(
-  fontFamily: 'Sepahbod',
-  fontFamilyFallback: ['SFArabic'],
+  fontFamily: 'Vazirmatn',
+  fontVariations: [FontVariation('wght', 760)],
   fontSize: 21,
   height: 1.4,
 );

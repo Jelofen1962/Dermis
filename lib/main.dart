@@ -15,7 +15,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'advice_page.dart';
-import 'ai_settings.dart';
 import 'appearance.dart';
 
 import 'history.dart';
@@ -408,7 +407,7 @@ class _PhotoPageState extends State<PhotoPage> {
             offstage: i != tab,
             child: TickerMode(
               enabled: i == tab,
-              child: pages[i] ?? const SizedBox.shrink(),
+              child: _TabEntrance(selected: i == tab, child: pages[i] ?? const SizedBox.shrink()),
             ),
           ),
       ],
@@ -577,7 +576,7 @@ class _PhotoPageState extends State<PhotoPage> {
     final page = AdvicePage(
       analysis: captured,
       livePhoto: captured != null,
-      rememberAnswers: saved,
+      preview: preview,
       answers: report == null ? null : answers,
     );
     openSection('guide', page);
@@ -1043,10 +1042,8 @@ class _PhotoPageState extends State<PhotoPage> {
           title: const Text('درباره‌ی پوست شما'),
           onTap: () => showPage(const SkinProfilePage()),
         ),
-        const AiLink(),
         SwitchListTile(
           title: const Text('ذخیره‌ی خودکار تاریخچه'),
-          subtitle: const Text('عکس، نتیجه و پاسخ‌های اختیاری روی این گوشی'),
           value: care.autoSave,
           onChanged: (v) {
             care.autoSave = v;
@@ -1055,40 +1052,10 @@ class _PhotoPageState extends State<PhotoPage> {
         ),
         ListTile(
           onTap: recommendations,
-          title: const Text('توضیحات و محصولات پیشنهادی'),
+          title: const Text('راهنمای مراقبت'),
           trailing: const Icon(CupertinoIcons.chevron_left),
         ),
       ], pad: 6),
-      gap,
-      panel([
-        const Text('درمیس چگونه پوست شما را بررسی می‌کند؟', style: sub),
-        gap,
-        const Text(
-          'ابتدا جای چشم‌ها و زاویه‌ی صورت مشخص می‌شود. سپس مدل بخش‌های پوست را از مو، چشم و لب جدا می‌کند و یک نمای کامل و چهار نمای نزدیک را بررسی می‌کند.\n\nرنگ و بافت هر بخش با اطراف آن مقایسه می‌شود. نور، آرایش و کیفیت دوربین روی نتیجه اثر دارند. این برآورد جایگزین نظر پزشک نیست.',
-          style: hint,
-        ),
-      ]),
-      gap,
-      panel(
-        [
-          ListTile(
-            leading: Image.asset('icon.png', width: 44, cacheWidth: 128),
-            title: const Text(
-              '<JelofenTheDev./>',
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.end,
-              style: sub,
-            ),
-            subtitle: const Text('پیامی برای شما و راه‌های ارتباط'),
-            trailing: const Icon(CupertinoIcons.chevron_left),
-            onTap: () => creatorMessage(context),
-          ),
-        ],
-        color: lilac,
-        pad: 6,
-      ),
-      gap,
-      const Text(rights, style: hint, textAlign: TextAlign.center),
     ],
   );
   Widget processing() => Center(
@@ -1163,78 +1130,6 @@ class _PhotoPageState extends State<PhotoPage> {
   }
 }
 
-const rights =
-    'تمام حقوق برای JelofenTheDev محفوظ است. استفاده‌ی تجاری از این برنامه بدون اجازه‌ی من مجاز نیست.';
-
-Future<void> creatorMessage(BuildContext context) => showDialog<void>(
-  context: context,
-  builder: (ctx) {
-    Future<void> contact(String method) async {
-      try {
-        await bridge.invokeMethod<void>(method);
-      } catch (_) {
-        if (ctx.mounted)
-          ScaffoldMessenger.of(ctx).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'برنامه‌ی مناسب پیدا نشد. می‌توانید نشانی را کپی کنید.',
-              ),
-            ),
-          );
-      }
-    }
-
-    return AlertDialog(
-      scrollable: true,
-      title: const Text('با مهر، برای شما'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'درمیس را ساختم تا هر روز چند دقیقه برای خودتان وقت بگذارید. پوست شما هر روز می‌تواند کمی متفاوت باشد. امیدوارم در این مسیر، با خودتان مهربان باشید.',
-            style: TextStyle(
-              fontFamily: 'Sepahbod',
-              fontSize: 22,
-              height: 1.55,
-            ),
-          ),
-          gap,
-          const Text('<JelofenTheDev./>', textDirection: TextDirection.ltr),
-          TextButton.icon(
-            onPressed: () => contact('dialCreator'),
-            icon: const Icon(CupertinoIcons.phone),
-            label: const Text('تماس تلفنی'),
-          ),
-          const SelectableText(
-            '+989109721962',
-            textDirection: TextDirection.ltr,
-            textAlign: TextAlign.center,
-          ),
-          TextButton.icon(
-            onPressed: () => contact('telegramCreator'),
-            icon: const Icon(CupertinoIcons.paperplane),
-            label: const Text('تلگرام'),
-          ),
-          const SelectableText(
-            't.me/Jelofen1962',
-            textDirection: TextDirection.ltr,
-            textAlign: TextAlign.center,
-          ),
-          gap,
-          const Text(rights, style: hint),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('بستن'),
-        ),
-      ],
-    );
-  },
-);
-
 Future<bool> askReplace(
   BuildContext context,
   HistoryEntry previous,
@@ -1289,4 +1184,37 @@ String photoHelp(String? issue) {
   if (issue.contains('dark') || issue.contains('bright'))
     return 'کنار پنجره و دور از نور مستقیم دوباره امتحان کنید.';
   return 'چهره را در مرکز قاب قرار دهید تا پیشانی و چانه‌تان دیده شوند.';
+}
+
+class _TabEntrance extends StatefulWidget {
+  const _TabEntrance({required this.selected, required this.child});
+  final bool selected;
+  final Widget child;
+  @override
+  State<_TabEntrance> createState() => _TabEntranceState();
+}
+class _TabEntranceState extends State<_TabEntrance> with SingleTickerProviderStateMixin {
+  late final controller = AnimationController(vsync: this, value: 1);
+  @override
+  void didUpdateWidget(_TabEntrance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.selected && widget.selected) {
+      controller.duration = motion(context, 240);
+      if (controller.duration == Duration.zero) {
+        controller.value = 1;
+      } else {
+        controller.forward(from: .55);
+      }
+    }
+  }
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: controller.drive(CurveTween(curve: Curves.easeOutCubic)),
+    child: widget.child,
+  );
 }

@@ -155,39 +155,6 @@ void main() {
     }
   });
 
-  testWidgets('creator links are opt-in and use the two native openers', (
-    tester,
-  ) async {
-    final messenger = tester.binding.defaultBinaryMessenger;
-    final methods = <String>[];
-    messenger.setMockMethodCallHandler(bridge, (call) async {
-      methods.add(call.method);
-      return null;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(bridge, null));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (ctx) => TextButton(
-            onPressed: () => creatorMessage(ctx),
-            child: const Text('open'),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(find.text(rights), findsOneWidget);
-    expect(methods, isEmpty);
-    for (final label in ['تماس تلفنی', 'تلگرام']) {
-      await tester.ensureVisible(find.text(label));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-    }
-    expect(methods, ['dialCreator', 'telegramCreator']);
-  });
-
   testWidgets('vertical picker selects an area without moving the page', (
     tester,
   ) async {

@@ -2,7 +2,7 @@ part of 'main.dart';
 
 TextTheme studioText() {
   TextStyle at(double size, double weight) => TextStyle(
-    fontFamily: 'SFArabic',
+    fontFamily: 'Vazirmatn',
     fontVariations: [ui.FontVariation('wght', weight)],
     letterSpacing: 0,
     fontSize: size,
@@ -42,7 +42,7 @@ ThemeData studioTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    fontFamily: 'SFArabic',
+    fontFamily: 'Vazirmatn',
     scaffoldBackgroundColor: Colors.transparent,
     textTheme: studioText(),
     dividerColor: Colors.transparent,
@@ -91,7 +91,7 @@ ThemeData studioTheme() {
       style: FilledButton.styleFrom(
         minimumSize: const Size(64, 52),
         textStyle: const TextStyle(
-          fontFamily: 'SFArabic',
+          fontFamily: 'Vazirmatn',
           fontVariations: [ui.FontVariation('wght', 700)],
           fontSize: 16,
         ),
@@ -133,8 +133,34 @@ class _BloomRoute extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    return child;
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    // The outgoing page fades before the incoming text becomes visible.
+    return FadeTransition(
+      opacity: animation.drive(CurveTween(curve: const Interval(.28, 1))),
+      child: SlideTransition(
+        position: animation.drive(CurveTween(curve: Curves.easeOutCubic)).drive(
+          Tween(begin: const Offset(0, .035), end: Offset.zero),
+        ),
+        child: FadeTransition(
+          opacity: secondaryAnimation.drive(Tween(begin: 1.0, end: 0.0)),
+          child: child,
+        ),
+      ),
+    );
   }
+}
+
+// Keep the incoming page full-size during startup and section changes.
+Widget pageReveal(BuildContext context, Widget child, Object page) {
+  return AnimatedSwitcher(
+    duration: motion(context, 300),
+    layoutBuilder: (current, previous) => SizedBox.expand(child: current),
+    transitionBuilder: (child, animation) => FadeTransition(
+      opacity: animation.drive(CurveTween(curve: Curves.easeOutCubic)),
+      child: child,
+    ),
+    child: KeyedSubtree(key: ValueKey(page), child: child),
+  );
 }
 
 class Rise extends StatelessWidget {
@@ -149,98 +175,17 @@ class BloomSplash extends StatelessWidget {
   const BloomSplash({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    return SafeArea(
-      child: LayoutBuilder(
-        builder: (_, box) => SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: box.maxHeight),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(height: box.maxHeight * .10),
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: reduce ? 1.0 : 0.0, end: 1),
-                    duration: motion(context, 300),
-                    curve: Curves.easeOutCubic,
-                    builder: (_, t, child) => Transform.scale(
-                      scale: .88 + .12 * t,
-                      child: Opacity(opacity: t, child: child),
-                    ),
-                    child: Container(
-                      width: 112,
-                      height: 112,
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.white, Color(0xffeee7f7)],
-                        ),
-                        boxShadow: lift,
-                      ),
-                      child: Image.asset(
-                        'icon.png',
-                        width: 90,
-                        cacheWidth: 300,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  const Rise(
-                    Text(
-                      'درمیس',
-                      style: TextStyle(
-                        fontFamily: 'Sepahbod',
-                        fontSize: 36,
-                        height: 1.4,
-                        color: ink,
-                      ),
-                    ),
-                    delay: 65,
-                  ),
-                  const SizedBox(height: 8),
-                  const Rise(
-                    Text(
-                      'هر روز، چند دقیقه برای خودتان',
-                      textAlign: TextAlign.center,
-                      style: hint,
-                    ),
-                    delay: 140,
-                  ),
-                  SizedBox(height: box.maxHeight * .22),
-                  const Rise(
-                    Column(
-                      children: [
-                        Text('با مهر، برای شما', style: hint),
-                        SizedBox(height: 4),
-                        Text(
-                          '<JelofenTheDev./>',
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(
-                            fontFamily: 'Roboto',
-                            fontSize: 13,
-                            color: ink,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    delay: 210,
-                  ),
-                ],
-              ),
-            ),
-          ),
+  Widget build(BuildContext context) => SizedBox.expand(
+    child: ColoredBox(
+      color: const Color(0xffeee8f3),
+      child: SafeArea(
+        child: Center(
+          child: Image.asset('icon.png', width: 100, cacheWidth: 300,
+            semanticLabel: 'درمیس'),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class Welcome extends StatefulWidget {
@@ -250,7 +195,7 @@ class Welcome extends StatefulWidget {
 }
 
 class _WelcomeState extends State<Welcome> {
-  int phase = -1;
+  int phase = 0;
   @override
   void initState() {
     super.initState();
@@ -259,96 +204,105 @@ class _WelcomeState extends State<Welcome> {
 
   Future<void> start() async {
     try {
-      await Future.wait([Care.shared.load(), AiPreferences.shared.restore()]);
+      await Care.shared.load();
     } catch (_) {
-      if (mounted) setState(() => phase = -2);
+      if (mounted) setState(() => phase = -1);
       return;
     }
-    if (!mounted) return;
-    setState(() => phase = Care.shared.name.isEmpty ? 0 : 3);
-    if (phase != 0) return;
-    await Future.delayed(const Duration(milliseconds: 1350));
-    if (mounted) setState(() => phase = 1);
-    await Future.delayed(const Duration(milliseconds: 6500));
-    if (mounted && phase == 1) setState(() => phase = 2);
+    if (mounted) setState(() => phase = Care.shared.name.isEmpty ? 1 : 3);
   }
 
   @override
   Widget build(BuildContext context) {
     final page = switch (phase) {
-      -2 => Center(
-        child: TextButton(
-          onPressed: start,
-          child: const Text('باز کردن پروفایل ممکن نشد؛ تلاش دوباره'),
-        ),
-      ),
-      1 => SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(26),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Rise(Text('برای شما و پوستتان', style: titleStyle)),
-                gap,
-                for (final (i, e) in const [
-                  (
-                    CupertinoIcons.viewfinder,
-                    'شناخت بهتر پوست',
-                    'با یک عکس، رنگ و بافت پوستتان را از نزدیک ببینید.',
-                  ),
-                  (
-                    CupertinoIcons.calendar,
-                    'مراقبت گام‌به‌گام',
-                    'برنامه‌ی صبح و شب خود را در تقویم دنبال کنید.',
-                  ),
-                  (
-                    CupertinoIcons.lock,
-                    'انتخاب با شماست',
-                    'بررسی عکس روی گوشی شما انجام می‌شود. ارسال نتیجه فقط با اجازه‌ی شماست.',
-                  ),
-                ].indexed)
-                  Rise(
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: panel([
-                        Icon(e.$1, size: 31),
-                        gap,
-                        Text(e.$2, style: sub),
-                        Text(e.$3, style: hint),
-                      ], color: i == 1 ? lilac : Colors.white),
-                    ),
-                    delay: 300 + i * 900,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      -1 => Center(child: TextButton(
+        onPressed: start, child: const Text('باز کردن پروفایل · تلاش دوباره'),
+      )),
+      1 => _IntroPreview(onDone: () => setState(() => phase = 2)),
       2 => ProfileEditor(first: true, finish: () => setState(() => phase = 3)),
       3 => const PhotoPage(loadLatest: true),
       _ => const BloomSplash(),
     };
-    return Scaffold(
-      body: AnimatedSwitcher(
-        duration: motion(context, 290),
-        transitionBuilder: (child, a) => FadeTransition(
-          opacity: a,
-          child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0, .17),
-              end: Offset.zero,
-            ).animate(CurvedAnimation(parent: a, curve: Curves.easeOut)),
-            child: child,
-          ),
-        ),
-        child: KeyedSubtree(
-          key: ValueKey(phase == -1 ? 0 : phase),
-          child: page,
-        ),
-      ),
-    );
+    return Scaffold(body: pageReveal(context, page, phase));
   }
+}
+
+class _IntroPreview extends StatefulWidget {
+  const _IntroPreview({required this.onDone});
+  final VoidCallback onDone;
+
+  @override
+  State<_IntroPreview> createState() => _IntroPreviewState();
+}
+
+class _IntroPreviewState extends State<_IntroPreview> {
+  final controller = PageController();
+  int page = 0;
+  static const slides = [
+    (CupertinoIcons.viewfinder, 'یک عکس، یک شروع', 'ظاهر پوستتان را در نور ملایم بررسی کنید.'),
+    (CupertinoIcons.calendar, 'مراقبت در چند قدم', 'برنامه‌ی صبح و شب را در تقویم دنبال کنید.'),
+    (CupertinoIcons.lock, 'عکس در اختیار شماست', 'بررسی روی گوشی انجام می‌شود. ارسال به راهنما با اجازه‌ی شماست.'),
+  ];
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(22, 12, 22, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('درمیس', style: type(21, 800)),
+          Expanded(
+            child: PageView.builder(
+              controller: controller,
+              onPageChanged: (index) => setState(() => page = index),
+              itemCount: slides.length,
+              itemBuilder: (context, index) {
+                final (icon, title, description) = slides[index];
+                return Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: panel([
+                      if (index == 0) ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
+                        child: Image.asset('art/portrait.png', height: 160,
+                          fit: BoxFit.cover, alignment: const Alignment(0, -.3),
+                          cacheWidth: 700),
+                      ) else Icon(icon, size: 54, color: ink),
+                      gap,
+                      Text(title, style: type(23, 780)),
+                      const SizedBox(height: 6),
+                      Text(description, style: hint),
+                    ], color: Colors.white, pad: 18),
+                  ),
+                );
+              },
+            ),
+          ),
+          Center(child: Text('${fa(page + 1)} از ${fa(slides.length)}', style: small)),
+          const SizedBox(height: 10),
+          FilledButton(
+            onPressed: () {
+              if (page == slides.length - 1) {
+                widget.onDone();
+              } else if (MediaQuery.disableAnimationsOf(context)) {
+                controller.jumpToPage(page + 1);
+              } else {
+                controller.nextPage(duration: motion(context, 320), curve: Curves.easeOutCubic);
+              }
+            },
+            child: Text(page == slides.length - 1 ? 'ساخت پروفایل' : 'ادامه'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class ProfileEditor extends StatefulWidget {
@@ -783,99 +737,50 @@ class _RoutineState extends State<Routine> {
                 ),
               ),
               SizedBox(height: tight ? 10 : 12),
-              AnimatedSwitcher(
-                duration: motion(context, 200),
-                layoutBuilder: (current, old) => Stack(
-                  alignment: Alignment.topCenter,
-                  children: [
-                    for (final item in old)
-                      IgnorePointer(child: ExcludeSemantics(child: item)),
-                    if (current != null) current,
-                  ],
-                ),
+              AnimatedSize(
+                duration: motion(context, 230),
+                alignment: Alignment.topCenter,
                 child: Column(
-                  key: ValueKey((key, period)),
                   children: [
-                    if (rows.isEmpty)
-                      const Text('برای این بخش هنوز مرحله‌ای ثبت نشده است.'),
-                    for (final (n, (index, step)) in rows.indexed)
+                    if (rows.isEmpty) const Text('برنامه‌ای برای این نوبت نیست.', style: hint),
+                    for (final (index, step) in rows)
                       Padding(
-                        padding: EdgeInsets.only(bottom: tight ? 6 : 10),
-                        child: Press(
-                          selected: done.contains(index),
-                          onTap: future
-                              ? null
-                              : () => care.toggle(context, day, index),
-                          child: Container(
-                            decoration: surface(),
-                            constraints: BoxConstraints(
-                              minHeight: tight ? 74 : 94,
-                            ),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: narrow ? 9 : 16,
-                              vertical: tight ? 3 : 10,
-                            ),
-                            child: Row(
-                              children: [
-                                AnimatedContainer(
-                                  duration: motion(context, 180),
-                                  width: 28,
-                                  height: 28,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: done.contains(index)
-                                        ? violet
-                                        : const Color(0xffedeaf0),
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Container(
+                          decoration: surface(radius: 24),
+                          padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 8, 6),
+                          child: Row(
+                            children: [
+                              Column(
+                                children: [
+                                  IconButton(
+                                    tooltip: done.contains(index) ? 'برداشتن علامت' : 'انجام شد',
+                                    isSelected: done.contains(index),
+                                    onPressed: future ? null : () => care.toggle(context, day, index),
+                                    icon: const Icon(CupertinoIcons.circle),
+                                    selectedIcon: const Icon(CupertinoIcons.check_mark_circled_solid),
                                   ),
-                                  child: AnimatedSwitcher(
-                                    duration: motion(context, 180),
-                                    child: done.contains(index)
-                                        ? glyph('check', size: 17)
-                                        : null,
-                                  ),
+                                  Text(clock(stepMinute(steps, step)), style: small),
+                                ],
+                              ),
+                              space6,
+                              Expanded(
+                                child: ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(fa(step.product), style: sub, maxLines: 2,
+                                    overflow: TextOverflow.ellipsis),
+                                  subtitle: const Text('روش استفاده', style: hint),
+                                  trailing: const Icon(CupertinoIcons.chevron_left, size: 15),
+                                  onTap: () => showStepDetails(context, step),
                                 ),
-                                narrow ? space6 : space10,
-                                CircleAvatar(
-                                  radius: 12,
-                                  backgroundColor: lilac,
-                                  child: Text(
-                                    fa(n + 1),
-                                    style: type(14, 500, quiet),
-                                  ),
-                                ),
-                                narrow ? space6 : space10,
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        fa(step.product),
-                                        style: type(narrow ? 13 : 15, 680),
-                                      ),
-                                      Text(fa(step.detail), style: small),
-                                    ],
-                                  ),
-                                ),
-                                space6,
-                                Text(
-                                  clock(stepMinute(steps, step)),
-                                  style: small,
-                                ),
-                                Bottle(step.kind),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                   ],
                 ),
               ),
-              if (future)
-                const Text(
-                  'در این روز می‌توانید قدم‌های انجام‌شده را علامت بزنید.',
-                ),
             ],
           ),
         ),
@@ -883,3 +788,27 @@ class _RoutineState extends State<Routine> {
     );
   }
 }
+
+
+Future<void> showStepDetails(BuildContext context, StepItem step) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(fa(step.product), style: titleStyle),
+              const SizedBox(height: 8),
+              Text(fa(step.detail), style: hint),
+              const SizedBox(height: 16),
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text('بستن')),
+            ],
+          ),
+        ),
+      ),
+    );
