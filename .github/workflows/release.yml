@@ -40,8 +40,14 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ env.RUN_ID }}
-          pattern: 'dermis-{release*,model-bundle.zip}'
+          pattern: 'dermis-release*'
           merge-multiple: true
+          skip-decompress: true
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN_ID }}
+          name: dermis-model-bundle.zip
           skip-decompress: true
       - name: Publish the original packages at their build commit
         run: |

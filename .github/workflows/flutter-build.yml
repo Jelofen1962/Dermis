@@ -77,7 +77,10 @@ jobs:
       - name: Check Dart formatting
         run: |
           dart format lib test
-          git diff --exit-code -- lib test
+          if ! git diff --exit-code -- lib test > "$RUNNER_TEMP/format.patch"; then
+            echo "::error::Dart format patch $(base64 -w0 "$RUNNER_TEMP/format.patch")"
+            exit 1
+          fi
       - run: node --test server/guide.test.mjs
       - run: flutter analyze
       - run: flutter test --reporter expanded
