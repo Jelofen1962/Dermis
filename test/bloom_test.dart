@@ -43,6 +43,12 @@ void main() {
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 700);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(bridge, (call) async {
+        if (call.method != 'modelStatus') return null;
+        return {'installed': true, 'enabled': false, 'progress': -1};
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(bridge, null));
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(

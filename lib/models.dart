@@ -114,7 +114,7 @@ class _ModelControlState extends State<ModelControl> {
   Widget build(BuildContext context) {
     final data = pack;
     if (data == null) {
-      if (error == null) return const LinearProgressIndicator();
+      if (error == null) return const Text('مدل‌های بررسی عکس', style: sub);
       return TextButton(onPressed: refresh, child: Text(error!));
     }
     final installed = data['installed'] == true;

@@ -93,7 +93,7 @@ jobs:
           flutter analyze 2>&1 | tee analyze.log || { echo "::error::$(tail -12 analyze.log | tr '\n' ' ')"; exit 1; }
         shell: bash
       - run: |
-          flutter test --reporter expanded 2>&1 | tee tests.log || { echo "::error::$(grep -B10 -A5 -m1 -E 'EXCEPTION|\[E\]|Error:' tests.log | tr '\n' ' ')"; exit 1; }
+          flutter test --reporter expanded 2>&1 | tee tests.log || { echo "::error::$(grep -B1 -A16 -m2 -E 'EXCEPTION|\[E\]|Error:' tests.log | tr '\n' ' ')"; exit 1; }
         shell: bash
         env:
           BLOOM_PREVIEW: 'true'
