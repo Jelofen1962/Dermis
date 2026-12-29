@@ -74,7 +74,7 @@ Under **فضای من**, switch on dark mode and choose how to scan.
 - **نیمه‌آنلاین** uses downloaded models to measure the photo. Only measurements and selected answers go online when you confirm the plan.
 - **روی گوشی** runs the scan offline and opens the local report. Online guidance remains a separate action.
 
-When no relay is configured, enter your own Aimony key on the first online request. A successful request saves it in Android secure storage. [Relay configuration](TECHNICAL.md#network-and-privacy)
+Online scans use the configured Aimony connection automatically. No activation step is required. [Relay configuration](TECHNICAL.md#network-and-privacy)
 
 <a id="fa"></a>
 <div dir="rtl" lang="fa">

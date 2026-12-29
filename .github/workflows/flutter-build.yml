@@ -6,6 +6,11 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      sealed_input:
+        description: Receive a one-time encrypted build input
+        required: false
+        type: boolean
+        default: false
       model_run_id:
         description: Successful main model export run ID
         required: true
@@ -38,6 +43,50 @@ jobs:
             .path == ".github/workflows/model-export.yml" and .head_branch == "main" and
             .head_repository.full_name == $repo and .conclusion == "success" and
             (.event == "push" or .event == "workflow_dispatch")'
+      - name: Prepare one-time build input
+        if: inputs.sealed_input
+        id: seal
+        run: |
+          umask 077
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$RUNNER_TEMP/input.pem" 2>/dev/null
+          openssl pkey -in "$RUNNER_TEMP/input.pem" -pubout -outform DER -out public.der
+          pub=$(base64 -w0 public.der | tr '/+' '_-')
+          echo "first=${pub:0:196}" >> "$GITHUB_OUTPUT"
+          echo "second=${pub:196}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: inputs.sealed_input
+        with:
+          name: first-${{ steps.seal.outputs.first }}
+          path: public.der
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        if: inputs.sealed_input
+        with:
+          name: second-${{ steps.seal.outputs.second }}
+          path: public.der
+          retention-days: 1
+      - name: Configure direct access
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCESS: ${{ secrets.AIMONY_API_KEY }}
+          SEALED: ${{ inputs.sealed_input }}
+        run: |
+          umask 077
+          if [[ "$SEALED" == true ]]; then
+            for i in {1..100}; do
+              if gh api "repos/$GITHUB_REPOSITORY/contents/input.enc?ref=input-$GITHUB_RUN_ID" --jq .content > "$RUNNER_TEMP/data" 2>/dev/null; then break; fi
+              sleep 6
+            done
+            ACCESS=$(base64 -d < "$RUNNER_TEMP/data" | openssl pkeyutl -decrypt -inkey "$RUNNER_TEMP/input.pem" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256)
+            rm "$RUNNER_TEMP/input.pem" public.der
+            [[ "$ACCESS" == ul_* ]]
+          fi
+          if [[ -n "$ACCESS" ]]; then
+            echo "::add-mask::$ACCESS"
+            echo "DIRECT_ACCESS=true" >> "$GITHUB_ENV"
+          fi
+          export ACCESS
+          jq -n '{AIMONY_API_KEY: env.ACCESS}' > "$RUNNER_TEMP/access.json"
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -123,7 +172,7 @@ jobs:
       - name: Build Android packages
         shell: bash
         run: |
-          if ! flutter build apk --dart-define=DERMIS_GUIDE_URL="$DERMIS_GUIDE_URL" --release --split-per-abi 2>&1 | tee "$RUNNER_TEMP/apk.log"; then
+          if ! flutter build apk --dart-define-from-file="$RUNNER_TEMP/access.json" --dart-define=DERMIS_GUIDE_URL="$DERMIS_GUIDE_URL" --release --split-per-abi 2>&1 | tee "$RUNNER_TEMP/apk.log"; then
             grep -E '(^e: |error: |FAILURE:|^> |^Execution failed)' "$RUNNER_TEMP/apk.log" | head -10 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           fi
@@ -141,6 +190,17 @@ jobs:
             done
           done
           bash ci/verify-packages.sh dermis-release-*.apk
+          if [[ "$DIRECT_ACCESS" == true ]]; then
+            python3 - <<'PY'
+          import glob, json, os, zipfile
+          with open(os.environ['RUNNER_TEMP'] + '/access.json') as f:
+              key = json.load(f)['AIMONY_API_KEY'].encode()
+          for apk in glob.glob('dermis-release-*.apk'):
+              with zipfile.ZipFile(apk) as z:
+                  lib = next(name for name in z.namelist() if name.endswith('/libapp.so'))
+                  assert key and key in z.read(lib), 'Missing configured access'
+          PY
+          fi
       - uses: actions/upload-artifact@v7
         with:
           archive: false
@@ -165,7 +225,7 @@ jobs:
           flutter clean
           flutter pub get
           df -h .
-          flutter build appbundle --dart-define=DERMIS_GUIDE_URL="$DERMIS_GUIDE_URL" --release 2>&1 | tee "$RUNNER_TEMP/bundle.log"
+          flutter build appbundle --dart-define-from-file="$RUNNER_TEMP/access.json" --dart-define=DERMIS_GUIDE_URL="$DERMIS_GUIDE_URL" --release 2>&1 | tee "$RUNNER_TEMP/bundle.log"
       - name: Verify app bundle and summarize all packages
         run: |
           mv build/app/outputs/bundle/release/app-release.aab dermis-release.aab
@@ -176,7 +236,7 @@ jobs:
             --slurpfile pack assets/pack.json --slurpfile model assets/manifest.json \
             '{commit:$commit,export_run:$run,model:$model[0],download:$pack[0],
               packages:[inputs | split(" ") | {file:.[0],bytes:(.[1]|tonumber),sha256:.[2]}],
-              signing:"Android debug key, release mode",developer_mode:false,guide_configured:((env.DERMIS_GUIDE_URL // "")!=""),device_tested:false,flutter:"3.32.8",
+              signing:"Android debug key, release mode",developer_mode:false,guide_configured:(env.DIRECT_ACCESS=="true" or (env.DERMIS_GUIDE_URL // "")!=""),device_tested:false,flutter:"3.32.8",
               formatting:"passed",analysis:"passed",flutter_tests:"passed"}' < packages.txt > dermis-release-report.json
       - uses: actions/upload-artifact@v7
         with:

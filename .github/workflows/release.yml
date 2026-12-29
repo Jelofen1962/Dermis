@@ -54,7 +54,7 @@ jobs:
           packages=(dermis-release-{arm64-v8a,armeabi-v7a,x86_64}.apk dermis-release.aab)
           sha256sum "${packages[@]}" > SHA256SUMS
           report=dermis-release-report.json
-          commit=$(jq -er 'select(.developer_mode == false) | .commit' "$report")
+          commit=$(jq -er 'select(.developer_mode == false and .guide_configured == true) | .commit' "$report")
           jq -r '.packages[] | "\(.sha256)  \(.file)"' "$report" | sort > expected
           sort SHA256SUMS | diff - expected
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]]

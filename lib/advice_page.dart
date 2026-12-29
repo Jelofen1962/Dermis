@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
@@ -47,50 +46,6 @@ class _AdvicePageState extends State<AdvicePage> {
   Guide? get stored => care.guides[analysis?.id ?? basicId];
   bool get busy => request != null;
   bool get online => widget.onlinePhoto != null;
-  static const vault = FlutterSecureStorage();
-  static const slot = 'dermis.aimony.v1';
-
-  Future<String?> activateGuide() async {
-    final saved = await vault.read(key: slot);
-    if (saved != null || !mounted) return saved;
-    String value = '';
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('فعال‌سازی بررسی آنلاین'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'کلید شخصی آیمونی را یک‌بار وارد کنید. کلید در حافظه‌ی امن گوشی ذخیره می‌شود.',
-                style: hint,
-              ),
-              gap,
-              TextField(
-                obscureText: true,
-                enableSuggestions: false,
-                autocorrect: false,
-                textDirection: TextDirection.ltr,
-                onChanged: (v) => value = v.trim(),
-                decoration: const InputDecoration(labelText: 'کلید آیمونی'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('انصراف'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, value),
-            child: const Text('ادامه'),
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   void initState() {
@@ -214,7 +169,6 @@ class _AdvicePageState extends State<AdvicePage> {
     final target = analysis;
     if (busy || (target == null && !online && basicAnswers.isEmpty)) return;
     final id = target?.id ?? DateTime.now().microsecondsSinceEpoch.toString();
-    final direct = !GuideService.supported(GuideService.deployedEndpoint);
     final client = http.Client();
     setState(() {
       request = client;
@@ -222,9 +176,6 @@ class _AdvicePageState extends State<AdvicePage> {
     });
     bool current() => mounted && request == client;
     try {
-      final token = direct ? await activateGuide() : null;
-      if (direct && token == null) return;
-      if (!current()) return;
       final answers = target == null
           ? basicAnswers
           : target == widget.analysis && widget.answers != null
@@ -234,25 +185,16 @@ class _AdvicePageState extends State<AdvicePage> {
           .generate(
             prompt(target, answers, onlinePhoto: online),
             photo: widget.onlinePhoto,
-            token: token,
           )
           .timeout(const Duration(seconds: 90));
-      if (!current()) return;
-      if (token != null) await vault.write(key: slot, value: token);
       if (!current()) return;
       setState(() => saving = true);
       await care.install(id, guide);
       if (target == null) basicId = id;
       if (current()) editing = false;
     } catch (e) {
-      if (e is ActivationError) {
-        try {
-          await vault.delete(key: slot);
-        } catch (_) {}
-      }
       if (current()) {
         error = switch (e) {
-          ActivationError() => 'کلید پذیرفته نشد. دوباره وارد کنید.',
           ProviderError() => e.message,
           TimeoutException() => 'زمان انتظار پایان یافت.',
           FormatException() ||

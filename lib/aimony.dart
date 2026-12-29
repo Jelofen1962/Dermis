@@ -28,6 +28,7 @@ class GuideService {
       !uri.hasQuery &&
       !uri.hasFragment;
 
+  static const access = String.fromEnvironment('AIMONY_API_KEY');
   static final direct = Uri.https('genai.aimony.ir', '/v1/ask');
 
   Future<Guide> generate(
@@ -35,9 +36,10 @@ class GuideService {
     Uint8List? photo,
     String? token,
   }) async {
+    token ??= access.isEmpty ? null : access;
     if (token != null) {
       if (!RegExp(r'^[!-~]{8,512}$').hasMatch(token))
-        throw const ActivationError();
+        throw const ProviderError('بررسی آنلاین فعلاً در دسترس نیست.');
       final request = http.MultipartRequest('POST', direct)
         ..followRedirects = false
         ..headers['Authorization'] = 'Bearer $token'
@@ -74,7 +76,7 @@ class GuideService {
     if (response.statusCode != 200) {
       await response.stream.listen(null).cancel();
       if (token != null && [401, 403].contains(response.statusCode)) {
-        throw const ActivationError();
+        throw const ProviderError('بررسی آنلاین فعلاً در دسترس نیست.');
       }
       throw ProviderError(
         response.statusCode == 429
@@ -118,8 +120,4 @@ class GuideService {
     }
     return Guide(json);
   }
-}
-
-class ActivationError implements Exception {
-  const ActivationError();
 }
