@@ -940,14 +940,9 @@ class _PhotoPageState extends State<PhotoPage> {
                   child: const Text('راهنمای مراقبت'),
                 ),
               ] else ...[
-                Text(
-                  '${fa(usable)} از ۵ ناحیه قابل بررسی بود.',
-                  style: hint,
-                ),
+                Text('${fa(usable)} از ۵ ناحیه قابل بررسی بود.', style: hint),
                 if (r.colorLimited)
-                  const Text(
-                    'برای مقایسه در نور یکدست عکس بگیرید.',
-                  ),
+                  const Text('برای مقایسه در نور یکدست عکس بگیرید.'),
                 if (r.scan['detectorAvailable'] != true)
                   const Text('این بار تشخیص نقاط در دسترس نبود.'),
                 gap,

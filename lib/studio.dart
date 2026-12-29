@@ -142,7 +142,9 @@ class _BloomRoute extends PageTransitionsBuilder {
             .drive(CurveTween(curve: Curves.easeOutCubic))
             .drive(Tween(begin: const Offset(0, .035), end: Offset.zero)),
         child: FadeTransition(
-          opacity: secondaryAnimation.drive(Tween(begin: 1.0, end: 0.0)),
+          opacity: secondaryAnimation
+              .drive(CurveTween(curve: const Interval(0, .28)))
+              .drive(Tween(begin: 1.0, end: 0.0)),
           child: child,
         ),
       ),
@@ -180,11 +182,13 @@ class BloomSplash extends StatelessWidget {
       color: const Color(0xffeee8f3),
       child: SafeArea(
         child: Center(
-          child: Image.asset(
-            'icon.png',
-            width: 100,
-            cacheWidth: 300,
-            semanticLabel: 'درمیس',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset('icon.png', width: 100, cacheWidth: 300, excludeFromSemantics: true),
+              const SizedBox(height: 12),
+              Text('درمیس', style: type(24, 800)),
+            ],
           ),
         ),
       ),

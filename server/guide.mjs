@@ -50,7 +50,7 @@ function unpack(body) {
   return payload;
 }
 
-export function createGuideServer({ key, dailyLimit = 100, request = fetch }) {
+export function createGuideHandler({ key, dailyLimit = 100, request = fetch }) {
   if (typeof key !== 'string' || !/^[!-~]{8,512}$/.test(key)) {
     throw new Error('AIMONY_API_KEY is required');
   }
@@ -65,7 +65,7 @@ export function createGuideServer({ key, dailyLimit = 100, request = fetch }) {
     response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     response.end(JSON.stringify(body));
   }
-  return createServer({ requestTimeout: 95000 }, async (incoming, response) => {
+  return async (incoming, response) => {
     if (incoming.url !== '/v1/guide' || incoming.method !== 'POST') {
       return send(response, 404, { error: 'not_found' });
     }
@@ -109,19 +109,21 @@ export function createGuideServer({ key, dailyLimit = 100, request = fetch }) {
         return send(response, result.status === 429 ? 429 : 502, { error: 'provider_unavailable' });
       }
       const body = await readLimited(result.body, maxOutput);
-      if (body.includes(key)) throw new TypeError('response');
-      return send(response, 200, unpack(body));
+      const guide = unpack(body);
+      if (JSON.stringify(guide).includes(key)) throw new TypeError('response');
+      return send(response, 200, guide);
     } catch {
       return send(response, 502, { error: 'provider_unavailable' });
     } finally {
       active--;
     }
-  });
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  createGuideServer({
+  const handler = createGuideHandler({
     key: process.env.AIMONY_API_KEY,
     dailyLimit: Number(process.env.GUIDE_DAILY_LIMIT ?? 100),
-  }).listen(Number(process.env.PORT ?? 8787), process.env.HOST ?? '127.0.0.1');
+  });
+  createServer({ requestTimeout: 95000 }, handler).listen(Number(process.env.PORT ?? 8787), process.env.HOST ?? '127.0.0.1');
 }

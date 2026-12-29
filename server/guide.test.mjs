@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { EventEmitter } from 'node:events';
+import { Readable } from 'node:stream';
 import { test } from 'node:test';
 
-import { createGuideServer } from './guide.mjs';
+import { createGuideHandler } from './guide.mjs';
 
-test('relay pins the model, forwards an optional image and enforces its quota', async t => {
+test('relay pins the model, forwards an optional image and enforces its quota', async () => {
   const key = 'test-key-not-a-real-credential';
   const guide = { explanation: { summary: 'نمونه' }, products: [], routine: [] };
   let calls = 0;
-  const server = createGuideServer({
+  const handle = createGuideHandler({
     key,
     dailyLimit: 2,
     async request(url, options) {
@@ -22,18 +23,20 @@ test('relay pins the model, forwards an optional image and enforces its quota', 
       return Response.json({ text: JSON.stringify(guide) });
     },
   });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => server.close());
-  const url = 'http://127.0.0.1:' + server.address().port + '/v1/guide';
-  const post = body => fetch(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  async function post(body) {
+    const request = Readable.from([Buffer.from(JSON.stringify(body))]);
+    request.url = '/v1/guide';
+    request.method = 'POST';
+    request.headers = { 'content-type': 'application/json' };
+    const response = new EventEmitter();
+    response.writeHead = status => { response.status = status; };
+    response.end = json => { response.json = JSON.parse(json); };
+    await handle(request, response);
+    return response;
+  }
 
   assert.equal((await post({ prompt: 'نمونه', image: 'YmFkIQ==' })).status, 400);
-  assert.deepEqual(await (await post({ prompt: 'نمونه', model: 'override' })).json(), guide);
+  assert.deepEqual((await post({ prompt: 'نمونه', model: 'override' })).json, guide);
   assert.equal((await post({ prompt: 'نمونه', image: 'iVBORw0KGgo=' })).status, 200);
   assert.equal((await post({ prompt: 'نمونه' })).status, 429);
   assert.equal(calls, 2);

@@ -63,7 +63,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('فضای من'));
       await tester.pumpAndSettle();
-      expect(find.text('تنظیمات هوش مصنوعی'), findsOneWidget);
+      expect(find.text('تنظیمات هوش مصنوعی'), findsNothing);
       expect(find.text('تاریخچه'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
