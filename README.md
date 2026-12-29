@@ -50,6 +50,9 @@ Dermis helps you compare photos over time and follow a morning and evening routi
 1. Download the APK for your device. Choose `armeabi-v7a` for 32-bit ARM or `x86_64` for an Intel emulator.
 2. Open the downloaded APK on Android 9 or newer. The AAB is for distribution tooling.
 3. Create your local profile. Adding a profile photo is optional.
+4. For photo measurements choose **دانلود مدل‌ها** on the first scan or in **فضای من**. The app shows the download size and required free space. Use Wi-Fi and keep the app open until the download finishes. The five models run offline after installation. Turn them off in **فضای من** to pause new measurements while keeping the files and saved scans.
+
+The calendar and basic routine work without a download. Where the online guide service is configured, you can also request a basic plan from your answers alone.
 
 > **Before updating** — Evaluation builds use temporary signing keys. Android may reject an update signed with a different key. Uninstalling clears local photos, history and plans. Export any reports you need first. PDFs cannot restore the journal.
 
@@ -82,6 +85,8 @@ Online guides use Aimony Gemini. Building a plan sends measurements and optional
 <li>برای بیشتر گوشی‌ها نسخه‌ی <bdi>ARM64</bdi> مناسب است. برای گوشی‌های ۳۲ بیتی نسخه‌ی <bdi>armeabi-v7a</bdi> را انتخاب کنید.</li>
 <li>فایل دانلودشده‌ی <bdi>APK</bdi> را روی اندروید ۹ یا بالاتر باز کنید.</li>
 <li>نام خود را وارد کنید. افزودن عکس پروفایل اختیاری است.</li>
+<li>برای بررسی عکس، «دانلود مدل‌ها» را بزنید. حجم دانلود و فضای لازم پیش از شروع نمایش داده می‌شوند. بهتر است از وای‌فای استفاده کنید و تا پایان دانلود برنامه را باز نگه دارید. بعد از دانلود، بررسی عکس آفلاین است.</li>
+<li>در «فضای من» می‌توانید «مدل‌های بررسی عکس» را خاموش کنید. فایل‌ها و تاریخچه روی گوشی می‌مانند. استفاده از تقویم و برنامه‌ی پایه به دانلود نیاز ندارد.</li>
 </ol>
 
 <blockquote><strong>پیش از به‌روزرسانی</strong> به خاطر داشته باشید که نسخه‌های آزمایشی با کلید موقت امضا می‌شوند. اگر امضا تغییر کرده باشد، ممکن است نصب نسخه‌ی جدید روی نسخه‌ی قبلی ممکن نباشد. حذف برنامه، عکس‌های ذخیره‌شده در درمیس، تاریخچه و برنامه‌های مراقبتی را پاک می‌کند. پیش از حذف، گزارش‌های موردنیازتان را ذخیره کنید. بازیابی تاریخچه از روی گزارش امکان‌پذیر نیست.</blockquote>
@@ -104,7 +109,7 @@ Online guides use Aimony Gemini. Building a plan sends measurements and optional
 
 ## Releases
 
-[Publish Android release](https://github.com/Jelofen1962/Dermis/actions/workflows/release.yml) publishes each new standard version from a successful Flutter build on `main`. To publish an existing build, select **Run workflow** on `main` and paste the **Flutter build** run ID. The three APKs, AAB and build report must still be available. The workflow attaches them and `SHA256SUMS` to the version tag at the build commit. Existing releases are left intact. No model export or rebuild is required.
+[Publish Android release](https://github.com/Jelofen1962/Dermis/actions/workflows/release.yml) publishes each new standard version from a successful Flutter build on `main`. To publish an existing build, select **Run workflow** on `main` and paste the **Flutter build** run ID. The three APKs, AAB and build report must still be available. The workflow attaches them, the verified model archive and `SHA256SUMS` to the version tag at the build commit. Existing releases are left intact. No model export or rebuild is required.
 
 <div dir="rtl" lang="fa">
 <p>برای انتشار خروجی موجود، در بخش <bdi>Actions</bdi> گردش کار <bdi>Publish Android release</bdi> را روی شاخه‌ی <bdi>main</bdi> اجرا کنید و شناسه‌ی اجرای موفق <bdi>Flutter build</bdi> را وارد کنید. سه فایل نصب، بسته‌ی اندروید و گزارش ساخت باید هنوز در دسترس باشند. نیازی به ساخت دوباره‌ی برنامه نیست.</p>

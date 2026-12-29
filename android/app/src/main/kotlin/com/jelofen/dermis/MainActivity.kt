@@ -159,7 +159,7 @@ class MainActivity : FlutterActivity() {
                         background(result) { pack.download() }
                     }
                     call.method == "enableModels" && !running -> {
-                        if (!pack.status().getValue("installed").equals(true)) {
+                        if (!pack.installed()) {
                             result.error("missing", null, null)
                         } else {
                             pack.toggle(call.arguments == true)

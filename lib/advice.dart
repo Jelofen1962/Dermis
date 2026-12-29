@@ -364,15 +364,16 @@ String prompt(
     if (profile.isNotEmpty) 'profile': profile,
     if (analysis == null)
       'mode': 'برنامه‌ی پایه فقط بر اساس پاسخ‌ها، بدون تحلیل عکس',
-    if (analysis != null) 'measurements': {
-      for (final area in analysis.values.entries)
-        area.key: {
-          for (final m in area.value.entries)
-            m.key: m.value is int
-                ? m.value
-                : double.parse(m.value.toStringAsFixed(2)),
-        },
-    },
+    if (analysis != null)
+      'measurements': {
+        for (final area in analysis.values.entries)
+          area.key: {
+            for (final m in area.value.entries)
+              m.key: m.value is int
+                  ? m.value
+                  : double.parse(m.value.toStringAsFixed(2)),
+          },
+      },
     if (analysis != null) 'quality': analysis.quality,
     if (analysis != null) 'patterns': analysis.predictions,
     'answers': {

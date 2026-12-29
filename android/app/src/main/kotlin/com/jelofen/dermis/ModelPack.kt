@@ -2,11 +2,8 @@ package com.jelofen.dermis
 
 import android.content.Context
 import java.io.File
-import java.io.InputStream
 import java.net.URL
-import java.security.DigestInputStream
 import java.security.MessageDigest
-import java.util.zip.ZipInputStream
 import javax.net.ssl.HttpsURLConnection
 import org.json.JSONObject
 
@@ -17,7 +14,9 @@ class ModelPack(context: Context) {
     private val files = meta.getJSONObject("files")
     private val names = files.keys().asSequence().toSet()
     private val bytes = meta.getLong("bytes")
-    private val installedBytes = names.sumOf { files.getJSONObject(it).getLong("size") }
+    private val sizes = names.associateWith { files.getJSONObject(it).getLong("size") }
+    private val hashes = names.associateWith { files.getJSONObject(it).getString("sha256") }
+    private val installedBytes = sizes.values.sum()
     private val prefs = context.getSharedPreferences("models", Context.MODE_PRIVATE)
     private val root = File(context.noBackupFilesDir, "models")
     private val folder = File(root, files.getJSONObject("segformer.onnx").getString("sha256").take(16) +
@@ -27,7 +26,7 @@ class ModelPack(context: Context) {
     @Volatile private var connection: HttpsURLConnection? = null
     private fun hex(data: ByteArray) = data.joinToString("") { "%02x".format(it) }
     private fun sha(data: ByteArray) = hex(MessageDigest.getInstance("SHA-256").digest(data))
-    private fun installed() = names.all {
+    fun installed() = names.all {
         File(folder, it).length() == files.getJSONObject(it).getLong("size")
     }
     private fun enabled() = prefs.getBoolean("enabled", true)
@@ -71,7 +70,12 @@ class ModelPack(context: Context) {
             remote.setRequestProperty("Accept-Encoding", "identity")
             check(remote.responseCode == 200 && remote.url.protocol == "https")
             check(remote.contentLengthLong == -1L || remote.contentLengthLong == bytes)
-            remote.inputStream.buffered(131072).use { input -> unpack(input, temp) }
+            remote.inputStream.use { input ->
+                ModelArchive.unpack(input, temp, bytes, meta.getString("sha256"), sizes, hashes) {
+                    check(!cancelled)
+                    progress = it
+                }
+            }
             check(!cancelled && temp.renameTo(folder))
             toggle(true)
             return "ok"
@@ -85,54 +89,4 @@ class ModelPack(context: Context) {
         }
     }
 
-    private fun unpack(input: InputStream, temp: File) {
-        val hash = MessageDigest.getInstance("SHA-256")
-        var count = 0L
-        val source = object : DigestInputStream(input, hash) {
-            override fun read(b: ByteArray, off: Int, len: Int): Int {
-                check(!cancelled)
-                val n = super.read(b, off, len)
-                if (n > 0) {
-                    count += n
-                    check(count <= bytes)
-                    progress = (99 * count / bytes).toInt()
-                }
-                return n
-            }
-        }
-        val remaining = names.toMutableSet()
-        val buffer = ByteArray(65536)
-        ZipInputStream(source.buffered(65536)).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                val name = entry.name
-                if (name !in names) {
-                    check(name in setOf("LICENSE", "LICENSE-Skintelligent.txt", "NOTICE-Spatial.txt", "manifest.json"))
-                    check(entry.size in 0L..1048576L)
-                    zip.closeEntry()
-                    continue
-                }
-                check(remaining.remove(name))
-                val expected = files.getJSONObject(name)
-                val length = expected.getLong("size")
-                val digest = MessageDigest.getInstance("SHA-256")
-                var written = 0L
-                File(temp, name).outputStream().use { out ->
-                    while (true) {
-                        check(!cancelled)
-                        val n = zip.read(buffer)
-                        if (n < 0) break
-                        written += n
-                        check(written <= length)
-                        digest.update(buffer, 0, n)
-                        out.write(buffer, 0, n)
-                    }
-                }
-                check(written == length && hex(digest.digest()) == expected.getString("sha256"))
-            }
-            // Include the central directory and trailing bytes in the archive digest.
-            while (source.read(buffer, 0, buffer.size) >= 0) {}
-            check(remaining.isEmpty() && count == bytes && hex(hash.digest()) == meta.getString("sha256"))
-        }
-    }
 }

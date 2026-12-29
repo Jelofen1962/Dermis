@@ -45,7 +45,13 @@ Tabs mount on first visit. Hidden tabs pause animations and defer care updates. 
 
 Android retains the RGB buffer until classification or cancellation. A Dart worker receives the native arrays, extracts regions, measures the photo and packs heatmap channels. Layer changes convert a single channel into RGBA on a worker. Rapid changes discard stale results. Comparison previews use a bounded display decode. The underlying scan and saved JPEG retain their original resolution.
 
-Android reuses complete model files in its private code cache when space allows. On 64-bit devices outside Android's low-RAM class, non-segmentation sessions up to 32 MiB per model can be reused until memory pressure or activity destruction. The large segmentation session closes after each use.
+### Optional photo models
+
+From 2.6, GitHub Actions verifies the original export and produces a signed-in-package asset named `pack.json` with a version-specific GitHub Release URL, sizes and SHA-256 values. The APK and AAB checks reject ONNX files and the model ZIP. The release workflow verifies and publishes the same ZIP used by the Android archive test.
+
+The user initiates the download. GitHub receives the file request without any photo, answers or other profile data. Android streams into a temporary directory under private no-backup storage. It checks available storage, file names, lengths and SHA-256 digests before renaming the directory. Cancelling or retrying discards partial data. Retry starts from the beginning. Compatible files survive app restarts. The switch in فضای من persists independently of the files and blocks new scans when disabled. Existing results and the calendar stay available. With a configured relay, the basic guide can use selected answers alone.
+
+ On 64-bit devices outside Android's low-RAM class, non-segmentation sessions up to 32 MiB per model can be reused until memory pressure or activity destruction. The large segmentation session closes after each use.
 
 Product art is rasterized per size and pixel density. The photo view caches five 512 × 512 masks and changes their tint on selection. The display decode follows screen density up to 2048 pixels wide. The map view uses a 2048-pixel decode. These limits apply only to display. For frame timing, compare UI and raster times on the same physical phone in profile mode during startup, tab changes, scrolling and region selection. Widget checks verify texture reuse and decode targets but cannot measure device FPS.
 
@@ -169,8 +175,7 @@ classifiers. They take a bilinear 384 × 384 view of the measurement image scale
 to [-1, 1]. Each ViT averages logits from a 224 × 224 view and a 384 × 384
 view with interpolated positional embeddings. Both use the same trained
 weights. The larger view is experimental and may change predictions.
-The classifiers run sequentially offline. Only
-temporary model weights pass through private cache. A runtime failure leaves
+The classifiers run sequentially offline. A runtime failure leaves
 measurements available and labels the classifier outputs unavailable.
 
 The MIT-licensed imfarzanansari Skintelligent checkpoints are pinned in
@@ -221,7 +226,7 @@ samples. Fine detail requires 400 eligible centers. The skin mask and
 color measurements remain on the 1024 grid. Hair, shadows, makeup, noise
 and compression can imitate these patterns. Thresholds are experimental.
 Synthetic tests exercise detection logic only. No representative labeled
-portrait validation has been performed. No extra models are downloaded.
+portrait validation has been performed. These patterns need no additional download beyond the photo pack.
 
 ## Interactive maps
 

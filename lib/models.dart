@@ -121,7 +121,10 @@ class _ModelControlState extends State<ModelControl> {
     final enabled = installed && data['enabled'] == true;
     final progress = data['progress'] as int;
     if (widget.guide && enabled) {
-      return const Text('برای بررسی دقیق‌تر، از صفحه‌ی عکس شروع کنید.', style: hint);
+      return const Text(
+        'برای بررسی دقیق‌تر، از صفحه‌ی عکس شروع کنید.',
+        style: hint,
+      );
     }
     return PopScope(
       canPop: !busy,
@@ -132,7 +135,9 @@ class _ModelControlState extends State<ModelControl> {
           if (installed && !sheet && !widget.guide)
             SwitchListTile.adaptive(
               title: const Text('مدل‌های بررسی عکس'),
-              subtitle: Text(enabled ? 'فعال روی گوشی' : 'خاموش · فایل‌ها حفظ شده‌اند'),
+              subtitle: Text(
+                enabled ? 'فعال روی گوشی' : 'خاموش · فایل‌ها حفظ شده‌اند',
+              ),
               value: enabled,
               onChanged: busy ? null : change,
             )

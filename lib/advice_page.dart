@@ -294,7 +294,10 @@ class _AdvicePageState extends State<AdvicePage> {
                           ),
                       ])
                     else if (guide != null && !editing) ...[
-                      _GuideCards(key: ValueKey(analysis?.id ?? basicId), guide: guide),
+                      _GuideCards(
+                        key: ValueKey(analysis?.id ?? basicId),
+                        guide: guide,
+                      ),
                       if (available)
                         TextButton(
                           onPressed: () => setState(() => editing = true),
