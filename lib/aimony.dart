@@ -35,6 +35,20 @@ class GuideService {
     String prompt, {
     Uint8List? photo,
     String? token,
+  }) async => Guide(await _request(prompt, photo: photo, token: token));
+
+  Future<Comparison> compare(
+    String prompt, {
+    Uint8List? photo,
+    String? token,
+  }) async =>
+      Comparison(await _request(prompt, photo: photo, token: token, png: true));
+
+  Future<Json> _request(
+    String prompt, {
+    Uint8List? photo,
+    String? token,
+    bool png = false,
   }) async {
     token ??= access.isEmpty ? null : access;
     if (token != null) {
@@ -50,8 +64,8 @@ class GuideService {
           http.MultipartFile.fromBytes(
             'image',
             photo,
-            filename: 'scan.jpg',
-            contentType: MediaType('image', 'jpeg'),
+            filename: png ? 'pair.png' : 'scan.jpg',
+            contentType: MediaType('image', png ? 'png' : 'jpeg'),
           ),
         );
       }
@@ -71,7 +85,7 @@ class GuideService {
     return send(request, null);
   }
 
-  Future<Guide> send(http.BaseRequest request, String? token) async {
+  Future<Json> send(http.BaseRequest request, String? token) async {
     final response = await client.send(request);
     if (response.statusCode != 200) {
       await response.stream.listen(null).cancel();
@@ -96,6 +110,7 @@ class GuideService {
     if (token != null &&
         json is Map &&
         !json.containsKey('explanation') &&
+        !json.containsKey('changes') &&
         json['retake'] != true) {
       final parts = json['candidates']?[0]?['content']?['parts'] as List?;
       json =
@@ -118,6 +133,6 @@ class GuideService {
         'لطفاً یک عکس واضح از روبه‌رو و در نور ملایم بگیرید.',
       );
     }
-    return Guide(json);
+    return json;
   }
 }

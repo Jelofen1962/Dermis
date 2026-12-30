@@ -60,7 +60,7 @@ The calendar and basic routine work without a download.
 
 - **Take a photo** in even light with your face centered. Select an area from the vertical controls or tap the eye to compare with the original. Lighting and camera angle affect the estimates. Dermis does not diagnose skin conditions.
 - **Track a routine** by checking off morning and evening steps. The percentage on Home measures steps completed. You can turn on reminders for either period.
-- **Compare two scans** in History. If you scan again within three hours, choose whether to replace the previous scan or keep both. Dismissing the prompt keeps both.
+- **Compare two scans** in History. Select any two Online or Smart entries, then confirm to send their results and available photos. Tap a chart row for details. Request a fresh routine to preview instructions before adding it to your calendar. If you scan again within three hours, choose whether to replace the previous scan or keep both. Dismissing the prompt keeps both.
 
 ### Scans and guides
 
@@ -99,7 +99,7 @@ Online scans use the configured Aimony connection automatically. No activation s
 <ul>
 <li><strong>بررسی عکس</strong> — در نور ملایم و از روبه‌رو عکس بگیرید. با نوار عمودی، ناحیه‌ی دلخواه را انتخاب کنید و با لمس نماد چشم، عکس اصلی را ببینید. نور و زاویه بر نتیجه اثر دارند. این برآوردها جای تشخیص پزشکی را نمی‌گیرند.</li>
 <li><strong>تقویم</strong> — قدم‌های صبح و شب را پس از انجام علامت بزنید. درصد صفحه‌ی خانه میزان پیشرفت برنامه‌ی روزانه را نشان می‌دهد. یادآور هر نوبت را می‌توانید جداگانه روشن کنید.</li>
-<li><strong>تاریخچه</strong> — برای مقایسه، دو بررسی را انتخاب کنید. اگر از بررسی قبلی کمتر از سه ساعت گذشته باشد، می‌توانید آن را جایگزین کنید یا هر دو را نگه دارید. با بستن پیام، هر دو بررسی می‌مانند.</li>
+<li><strong>تاریخچه</strong> — روی «مقایسه» بزنید و دو بررسی آنلاین یا هوشمند را انتخاب کنید. با تأیید شما، هوش مصنوعی دو نتیجه و عکس‌های موجود را مقایسه می‌کند. روی هر ردیف نمودار بزنید تا توضیحش را ببینید. «دریافت برنامه‌ی تازه» بر اساس همین تغییرات، روتین صبح و شب و روش مصرف را پیشنهاد می‌دهد. تا وقتی آن را به تقویم اضافه نکنید، برنامه‌ی قبلی حفظ می‌شود. اگر از بررسی قبلی کمتر از سه ساعت گذشته باشد، می‌توانید آن را جایگزین کنید یا هر دو را نگه دارید. با بستن پیام، هر دو بررسی می‌مانند.</li>
 </ul>
 
 <h3>دو روش بررسی</h3>

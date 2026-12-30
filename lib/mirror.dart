@@ -946,12 +946,7 @@ class _MirrorResultState extends State<MirrorResult> {
                 ListenableBuilder(
                   listenable: Care.shared,
                   builder: (_, _) => Care.shared.applied(id, guide)
-                      ? Center(
-                          child: Text(
-                            'روتین فعلی تقویم',
-                            style: sub.copyWith(color: heading),
-                          ),
-                        )
+                      ? const SizedBox.shrink()
                       : FilledButton.icon(
                           onPressed: applying ? null : apply,
                           icon: const Icon(CupertinoIcons.calendar),
@@ -1240,22 +1235,9 @@ class _GuideDeckState extends State<GuideDeck>
                       minHeight: 48,
                       maxWidth: 154,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            labels[widget.index],
-                            style: sub.copyWith(color: heading),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Icon(
-                          CupertinoIcons.chevron_down,
-                          size: 14,
-                          color: heading,
-                        ),
-                      ],
+                    child: Text(
+                      labels[widget.index],
+                      style: sub.copyWith(color: heading),
                     ),
                   ),
                 ),

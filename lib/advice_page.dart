@@ -154,13 +154,7 @@ class _AdvicePageState extends State<AdvicePage> {
             title: Text(
               'برنامه‌ی ${moment(DateTime.fromMicrosecondsSinceEpoch(int.parse(id)))}',
             ),
-            subtitle: Text(
-              id == care.active
-                  ? 'برنامه‌ی فعلی تقویم'
-                  : photos.containsKey(id)
-                  ? 'آنلاین'
-                  : 'بدون ذخیره‌ی عکس',
-            ),
+            subtitle: photos.containsKey(id) ? const Text('آنلاین') : null,
             children: [
               MirrorResult(
                 guide: care.guides[id]!,
@@ -540,7 +534,11 @@ class ArchivedGuide extends StatelessWidget {
   );
 }
 
-Future<bool> confirmUpload(BuildContext context, bool online) async {
+Future<bool> confirmUpload(
+  BuildContext context,
+  bool online, {
+  String? message,
+}) async {
   bool agreed = false;
   return await showModalBottomSheet<bool>(
         context: context,
@@ -560,9 +558,10 @@ Future<bool> confirmUpload(BuildContext context, bool online) async {
                     value: agreed,
                     onChanged: (v) => update(() => agreed = v == true),
                     title: Text(
-                      online
-                          ? 'با پذیرش این شرایط، عکس خود را برای هوش مصنوعی درمیس می‌فرستم.'
-                          : 'با پذیرش این شرایط، عکس، اندازه‌گیری‌های پوست، نتایج مدل‌ها و پاسخ‌های این بررسی را برای هوش مصنوعی درمیس می‌فرستم.',
+                      message ??
+                          (online
+                              ? 'با پذیرش این شرایط، عکس خود را برای هوش مصنوعی درمیس می‌فرستم.'
+                              : 'با پذیرش این شرایط، عکس، اندازه‌گیری‌های پوست، نتایج مدل‌ها و پاسخ‌های این بررسی را برای هوش مصنوعی درمیس می‌فرستم.'),
                       style: hint,
                     ),
                   ),

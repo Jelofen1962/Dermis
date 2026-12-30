@@ -1,4 +1,5 @@
-import 'elements.dart' show ResumeScroll;
+import 'comparison_page.dart';
+import 'elements.dart' show ResumeScroll, motion;
 import 'care.dart';
 import 'advice_page.dart';
 import 'dart:typed_data';
@@ -109,7 +110,10 @@ class _HistoryPageState extends State<HistoryPage> {
       final saved = entries
           .where((e) => e.guide != null && e.id == resume.detailId)
           .firstOrNull;
-      if (page == 'advice' && saved != null) open(page, ArchivedGuide(saved));
+      if (page == 'advice' && saved != null) {
+        open(page, ArchivedGuide(saved));
+        return;
+      }
       final entry = valid
           .where((e) => e.analysis!.id == resume.detailId)
           .firstOrNull;
@@ -117,24 +121,20 @@ class _HistoryPageState extends State<HistoryPage> {
       if (entry != null && page == 'advice')
         open(page, AdvicePage(analysis: entry.analysis));
       if (page == 'chart' && valid.length >= 2) open(page, ProgressPage(valid));
-      if (page == 'compare' && selected.length == 2)
-        open(
-          page,
-          AnalysisPage(
-            valid.reversed
-                .where((e) => selected.contains(e.analysis!.id))
-                .toList(),
-          ),
-        );
+      if (page == 'compare' && pair.length == 2)
+        open(page, ComparisonPage(pair));
     });
   }
+
+  late bool comparing = selected.isNotEmpty;
+  List<HistoryEntry> get pair =>
+      entries.where((e) => e.id != null && selected.contains(e.id)).toList()
+        ..sort((a, b) => a.time.compareTo(b.time));
 
   Future<void> refresh() async {
     try {
       entries = await widget.store.load();
-      selected.removeWhere(
-        (id) => !entries.any((entry) => entry.analysis?.id == id),
-      );
+      selected.removeWhere((id) => !entries.any((entry) => entry.id == id));
       error = null;
     } catch (_) {
       error = 'تاریخچه باز نشد. دوباره امتحان کنید.';
@@ -169,7 +169,9 @@ class _HistoryPageState extends State<HistoryPage> {
 
   Future<void> delete(HistoryEntry? entry) async {
     final all = entry == null;
-    final target = entry?.title ?? 'هر ${entries.length} مورد';
+    final target = entry != null
+        ? (entry.id == null ? "بررسی ناقص" : entry.title)
+        : 'هر ${entries.length} مورد';
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -218,6 +220,7 @@ class _HistoryPageState extends State<HistoryPage> {
 
   void select(String id) {
     setState(() {
+      comparing = true;
       if (!selected.remove(id) && selected.length < 2) selected.add(id);
       resume.offsets.remove('compare');
       resume.checkpoint();
@@ -227,36 +230,58 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     final valid = entries.where((e) => e.analysis != null).toList();
-    final pair = valid.reversed.where((e) => selected.contains(e.analysis!.id));
+    final ready = !busy && error == null && entries.isNotEmpty;
+    final enough = entries.where((e) => e.id != null).take(2).length == 2;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('تاریخچه'),
+        title: Text(comparing ? 'انتخاب دو بررسی' : 'تاریخچه'),
         actions: [
-          if (!busy && error == null && entries.isNotEmpty)
-            IconButton(
-              tooltip: 'حذف کل تاریخچه',
-              onPressed: () => delete(null),
-              icon: const Icon(Icons.delete_sweep_outlined),
+          if (ready && (enough || comparing))
+            TextButton(
+              onPressed: () => setState(() {
+                comparing = !comparing;
+                selected.clear();
+                resume.checkpoint();
+              }),
+              child: Text(comparing ? 'لغو' : 'مقایسه'),
+            ),
+          if (ready && !comparing)
+            PopupMenuButton<String>(
+              tooltip: 'گزینه‌های تاریخچه',
+              onSelected: (value) => value == 'chart'
+                  ? open('chart', ProgressPage(valid))
+                  : delete(null),
+              itemBuilder: (_) => [
+                if (valid.isNotEmpty)
+                  const PopupMenuItem(
+                    value: 'chart',
+                    child: Text('روند تغییرات'),
+                  ),
+                const PopupMenuItem(
+                  value: 'delete',
+                  child: Text('حذف کل تاریخچه'),
+                ),
+              ],
             ),
         ],
       ),
-      bottomNavigationBar: busy || error != null || valid.length < 2
+      bottomNavigationBar: !ready || !comparing
           ? null
           : SafeArea(
               minimum: const EdgeInsets.all(16),
               child: FilledButton.icon(
-                onPressed: selected.length == 2
-                    ? () => open('compare', AnalysisPage(pair.toList()))
+                onPressed: pair.length == 2
+                    ? () => open('compare', ComparisonPage(pair))
                     : null,
-                icon: const Icon(Icons.compare_outlined),
+                icon: const Icon(Icons.compare_rounded),
                 label: Text(fa('مقایسه (${selected.length}/2)')),
               ),
             ),
-      body: SafeArea(child: ResumeScroll('history', body(valid))),
+      body: SafeArea(child: ResumeScroll('history', body(enough))),
     );
   }
 
-  Widget body(List<HistoryEntry> valid) {
+  Widget body(bool enough) {
     if (busy) return const Center(child: CircularProgressIndicator());
     if (error != null) {
       return Center(
@@ -289,124 +314,162 @@ class _HistoryPageState extends State<HistoryPage> {
         ),
       );
     }
+    String month(HistoryEntry e) =>
+        e.id == null ? 'سایر' : persianDate(e.time.toLocal(), year: true);
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: entries.length + 1,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      itemCount: entries.length,
       itemBuilder: (_, index) {
-        if (index == 0) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (valid.isNotEmpty)
-                FilledButton.tonalIcon(
-                  onPressed: () => open('chart', ProgressPage(valid)),
-                  icon: const Icon(Icons.bar_chart),
-                  label: const Text('روند تغییرات'),
-                ),
-              const SizedBox(height: 12),
-              if (valid.isNotEmpty)
-                Text(
-                  valid.length >= 2
-                      ? 'برای مقایسه، دو بررسی را انتخاب کنید.'
-                      : 'با ثبت دو بررسی می‌توانید تغییرات را ببینید.',
-                ),
-              const SizedBox(height: 12),
-            ],
-          );
-        }
-        final entry = entries[index - 1];
-        final a = entry.analysis;
-        final checked = a != null && selected.contains(a.id);
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          color: checked ? lilac : glass,
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-            selected: checked,
-            onTap: entry.guide != null
-                ? () => open('advice', ArchivedGuide(entry), id: entry.id)
-                : a == null
-                ? null
-                : () => open('detail', AnalysisPage([entry]), id: a.id),
-            leading: entry.guide != null
-                ? const Icon(Icons.cloud_done_outlined)
-                : a == null
-                ? const Icon(Icons.warning_amber)
-                : valid.length < 2
-                ? const Icon(Icons.assignment_outlined)
-                : Checkbox(
-                    semanticLabel: 'انتخاب ${entry.title}',
-                    value: checked,
-                    onChanged: checked || selected.length < 2
-                        ? (_) => select(a.id)
+        final e = entries[index];
+        final id = e.id;
+        final a = e.analysis;
+        final checked = selected.contains(id);
+        final blocked =
+            comparing && !checked && (selected.length == 2 || id == null);
+        final hasPlan = Care.shared.guides.containsKey(id);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (index == 0 || month(entries[index - 1]) != month(e))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 16, 6, 10),
+                child: Text(month(e), style: sub.copyWith(color: heading)),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: AnimatedOpacity(
+                opacity: blocked ? 0.5 : 1,
+                duration: motion(context),
+                child: Material(
+                  color: checked ? lilac : glass,
+                  borderRadius: BorderRadius.circular(24),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: ValueKey('entry-$id'),
+                    onLongPress: !comparing && enough && id != null
+                        ? () => select(id)
                         : null,
-                  ),
-            title: Text(
-              entry.id != null && entry.name.isEmpty
-                  ? moment(entry.time)
-                  : fa(entry.title),
-            ),
-            subtitle: entry.id == null
-                ? const Text('این نتیجه باز نمی‌شود')
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (entry.name.isNotEmpty) Text(moment(entry.time)),
-                      if (entry.photo != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Image.file(
-                              entry.photo!,
-                              width: double.infinity,
-                              height: 140,
-                              cacheWidth: 520,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  const Text('عکس باز نشد'),
+                    onTap: blocked || id == null
+                        ? null
+                        : comparing
+                        ? () => select(id)
+                        : e.guide != null
+                        ? () => open('advice', ArchivedGuide(e), id: id)
+                        : () => open('detail', AnalysisPage([e]), id: id),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        10,
+                        10,
+                        4,
+                        10,
+                      ),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 76,
+                            height: 90,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: ColoredBox(
+                                color: card,
+                                child: scanPhoto(e, 230),
+                              ),
                             ),
                           ),
-                        )
-                      else
-                        const Text('فقط نتیجه'),
-                      if (a == null)
-                        const Text('بررسی آنلاین · مشاهده‌ی نتیجه')
-                      else
-                        TextButton.icon(
-                          onPressed: () =>
-                              open('advice', AdvicePage(analysis: a), id: a.id),
-                          icon: const Icon(
-                            Icons.auto_awesome_outlined,
-                            size: 18,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  id == null
+                                      ? 'بررسی ناقص'
+                                      : e.name.isEmpty
+                                      ? persianDate(e.time.toLocal())
+                                      : fa(e.name),
+                                  style: sub,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  id == null
+                                      ? 'نتیجه باز نمی‌شود'
+                                      : e.name.isEmpty
+                                      ? clock(
+                                          e.time.toLocal().hour * 60 +
+                                              e.time.toLocal().minute,
+                                        )
+                                      : moment(e.time),
+                                  style: hint,
+                                ),
+                                if (id != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 5),
+                                    child: Text(
+                                      a == null ? 'آنلاین' : 'هوشمند',
+                                      style: hint.copyWith(
+                                        color: heading,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                          label: Text(
-                            Care.shared.guides.containsKey(a.id)
-                                ? 'برنامه‌ی ذخیره‌شده'
-                                : 'دریافت برنامه',
-                          ),
-                        ),
-                    ],
+                          if (comparing)
+                            Checkbox(
+                              value: checked,
+                              onChanged: blocked || id == null
+                                  ? null
+                                  : (_) => select(id),
+                            )
+                          else
+                            PopupMenuButton<String>(
+                              tooltip: 'مدیریت ${id == null ? index : e.title}',
+                              icon: const Icon(Icons.more_horiz),
+                              onSelected: (v) {
+                                if (v == 'plan') {
+                                  open(
+                                    'advice',
+                                    AdvicePage(analysis: a),
+                                    id: id,
+                                  );
+                                } else if (v == 'rename') {
+                                  rename(e);
+                                } else {
+                                  delete(e);
+                                }
+                              },
+                              itemBuilder: (_) => [
+                                if (a != null && (e.photo != null || hasPlan))
+                                  PopupMenuItem(
+                                    value: 'plan',
+                                    child: Text(
+                                      hasPlan
+                                          ? 'برنامه‌ی ذخیره‌شده'
+                                          : 'دریافت برنامه',
+                                    ),
+                                  ),
+                                if (id != null)
+                                  const PopupMenuItem(
+                                    value: 'rename',
+                                    child: Text('ویرایش نام'),
+                                  ),
+                                const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('حذف'),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
-            trailing: PopupMenuButton<String>(
-              tooltip: 'مدیریت ${entry.title}',
-              onSelected: (action) {
-                if (action == 'rename') {
-                  rename(entry);
-                } else {
-                  delete(entry);
-                }
-              },
-              itemBuilder: (_) => [
-                if (entry.id != null)
-                  const PopupMenuItem(
-                    value: 'rename',
-                    child: Text('ویرایش نام'),
-                  ),
-                const PopupMenuItem(value: 'delete', child: Text('حذف')),
-              ],
+                ),
+              ),
             ),
-          ),
+          ],
         );
       },
     );

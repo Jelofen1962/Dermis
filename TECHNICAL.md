@@ -341,7 +341,17 @@ off, choose **ذخیره‌ی عکس و نتیجه** on the results page to save
 The archive contains no original path, landmark coordinates or per-pixel maps.
 
 Open **تاریخچه** for the newest entries first. Tap one to review it or
-select two and tap **مقایسه**. The earlier analysis appears first. Pinch
+tap **مقایسه** and choose two Online or Smart entries in any order.
+The earlier entry appears on the right. After confirmation the app sends
+selected measurements or observations and available previews as a single
+1280 × 800 PNG with empty space for missing photos. A text-only pair omits
+the image. The chart shows qualitative AI estimates for tone consistency,
+texture, redness and spots. Each row includes an explanation. Uncertain
+results carry no direction. A separate request sends just the comparison
+for a morning and evening guide. The guide is saved as a separate preview
+and only changes the calendar on explicit application.
+
+For two Smart entries, open **جزئیات اندازه‌گیری‌ها** to compare locally. Pinch
 to zoom both previews together. Measurements can be compared even without
 photos. Use **روند تغییرات** to chart an individual measurement for the
 whole photo or a region, oldest first. Missing values stay unavailable.
