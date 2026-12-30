@@ -170,6 +170,43 @@ void main() {
     expect(find.text('همراه با عکس'), findsNothing);
   });
 
+  testWidgets('one online scan stays compact on a narrow RTL screen', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
+    final id = DateTime(2026, 1, 1, 14, 37).microsecondsSinceEpoch.toString();
+    final store = _Store();
+    store.items
+      ..clear()
+      ..add(
+        HistoryEntry(Directory(id), null, '', null, Guide(jsonDecode(sample))),
+      );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: HistoryPage(store),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final row = find.byKey(ValueKey('entry-$id'));
+    expect(tester.getSize(row).height, lessThanOrEqualTo(68));
+    expect(find.textContaining('۱۴:۳۷'), findsOneWidget);
+    expect(find.text('مقایسه'), findsNothing);
+    expect(
+      tester.getCenter(find.byIcon(Icons.document_scanner_outlined)).dx,
+      greaterThan(tester.getCenter(find.textContaining('آنلاین')).dx),
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('نتیجه‌ی بررسی آنلاین'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('compares in time order and confirms deletion', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);

@@ -234,7 +234,11 @@ class _HistoryPageState extends State<HistoryPage> {
     final enough = entries.where((e) => e.id != null).take(2).length == 2;
     return Scaffold(
       appBar: AppBar(
-        title: Text(comparing ? 'انتخاب دو بررسی' : 'تاریخچه'),
+        toolbarHeight: 50,
+        title: Text(
+          comparing ? 'انتخاب دو بررسی' : 'تاریخچه',
+          style: sub.copyWith(fontSize: 17, color: heading),
+        ),
         actions: [
           if (ready && (enough || comparing))
             TextButton(
@@ -248,6 +252,7 @@ class _HistoryPageState extends State<HistoryPage> {
           if (ready && !comparing)
             PopupMenuButton<String>(
               tooltip: 'گزینه‌های تاریخچه',
+              icon: const Icon(Icons.tune_rounded, size: 20),
               onSelected: (value) => value == 'chart'
                   ? open('chart', ProgressPage(valid))
                   : delete(null),
@@ -317,12 +322,36 @@ class _HistoryPageState extends State<HistoryPage> {
     String month(HistoryEntry e) =>
         e.id == null ? 'سایر' : persianDate(e.time.toLocal(), year: true);
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       itemCount: entries.length,
       itemBuilder: (_, index) {
         final e = entries[index];
         final id = e.id;
         final a = e.analysis;
+        final first = index == 0 || month(entries[index - 1]) != month(e);
+        final last =
+            index == entries.length - 1 ||
+            month(entries[index + 1]) != month(e);
+        final single = entries.length == 1;
+        final local = id == null ? null : e.time.toLocal();
+        final date = local == null ? '' : persianDate(local);
+        final time = local == null ? '' : clock(local.hour * 60 + local.minute);
+        final mode = a == null ? 'آنلاین' : 'هوشمند';
+        final named = e.name.isNotEmpty;
+        final title = local == null
+            ? 'بررسی ناقص'
+            : named
+            ? fa(e.name)
+            : single
+            ? fullDate(local)
+            : persianDate(local, weekday: true);
+        final details = local == null
+            ? 'نتیجه باز نمی‌شود'
+            : named && single
+            ? moment(local)
+            : named
+            ? '$date، $time'
+            : time;
         final checked = selected.contains(id);
         final blocked =
             comparing && !checked && (selected.length == 2 || id == null);
@@ -330,19 +359,25 @@ class _HistoryPageState extends State<HistoryPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (index == 0 || month(entries[index - 1]) != month(e))
+            if (!single && first)
               Padding(
-                padding: const EdgeInsets.fromLTRB(6, 16, 6, 10),
-                child: Text(month(e), style: sub.copyWith(color: heading)),
+                padding: EdgeInsets.fromLTRB(6, index == 0 ? 0 : 16, 6, 6),
+                child: Text(
+                  month(e),
+                  style: sub.copyWith(color: quiet, fontSize: 13),
+                ),
               ),
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: EdgeInsets.only(bottom: last ? 0 : 2),
               child: AnimatedOpacity(
                 opacity: blocked ? 0.5 : 1,
                 duration: motion(context),
                 child: Material(
                   color: checked ? lilac : glass,
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(first ? 20 : 5),
+                    bottom: Radius.circular(last ? 20 : 5),
+                  ),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     key: ValueKey('entry-$id'),
@@ -359,61 +394,58 @@ class _HistoryPageState extends State<HistoryPage> {
                     child: Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(
                         10,
-                        10,
+                        9,
                         4,
-                        10,
+                        9,
                       ),
                       child: Row(
                         children: [
                           SizedBox(
-                            width: 76,
-                            height: 90,
+                            width: 48,
+                            height: 48,
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
+                              borderRadius: BorderRadius.circular(13),
                               child: ColoredBox(
                                 color: card,
-                                child: scanPhoto(e, 230),
+                                child: scanPhoto(e, 144),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  id == null
-                                      ? 'بررسی ناقص'
-                                      : e.name.isEmpty
-                                      ? persianDate(e.time.toLocal())
-                                      : fa(e.name),
-                                  style: sub,
+                                  title,
+                                  style: sub.copyWith(
+                                    fontSize: 15,
+                                    height: 1.45,
+                                    color: ink,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  id == null
-                                      ? 'نتیجه باز نمی‌شود'
-                                      : e.name.isEmpty
-                                      ? clock(
-                                          e.time.toLocal().hour * 60 +
-                                              e.time.toLocal().minute,
-                                        )
-                                      : moment(e.time),
-                                  style: hint,
-                                ),
-                                if (id != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 5),
-                                    child: Text(
-                                      a == null ? 'آنلاین' : 'هوشمند',
-                                      style: hint.copyWith(
-                                        color: heading,
-                                        fontWeight: FontWeight.w700,
+                                const SizedBox(height: 2),
+                                DefaultTextStyle(
+                                  style: DefaultTextStyle.of(context).style
+                                      .merge(
+                                        hint.copyWith(
+                                          fontSize: 12,
+                                          height: 1.5,
+                                          color: quiet,
+                                        ),
                                       ),
-                                    ),
+                                  child: Wrap(
+                                    spacing: 8,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      if (id != null) Text(mode),
+                                      Text(details),
+                                    ],
                                   ),
+                                ),
                               ],
                             ),
                           ),
@@ -427,7 +459,11 @@ class _HistoryPageState extends State<HistoryPage> {
                           else
                             PopupMenuButton<String>(
                               tooltip: 'مدیریت ${id == null ? index : e.title}',
-                              icon: const Icon(Icons.more_horiz),
+                              icon: Icon(
+                                Icons.more_horiz_rounded,
+                                size: 21,
+                                color: quiet,
+                              ),
                               onSelected: (v) {
                                 if (v == 'plan') {
                                   open(

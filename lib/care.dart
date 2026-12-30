@@ -57,9 +57,12 @@ String persianDate(DateTime d, {bool year = false, bool weekday = false}) {
   );
 }
 
+String fullDate(DateTime local) =>
+    '${persianDate(local)} ${fa(Jalali.fromDateTime(local).year)}';
+
 String moment(DateTime value) {
   final local = value.toLocal();
-  return '${persianDate(local)} ${fa(Jalali.fromDateTime(local).year)}، ${clock(local.hour * 60 + local.minute)}';
+  return '${fullDate(local)}، ${clock(local.hour * 60 + local.minute)}';
 }
 
 String dayKey(DateTime day) => day.toIso8601String().split('T').first;
