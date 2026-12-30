@@ -285,10 +285,6 @@ class _AdvicePageState extends State<AdvicePage> {
       return PopScope(
         canPop: false,
         child: Scaffold(
-          appBar: AppBar(
-            title: const Text('بررسی پوست'),
-            automaticallyImplyLeading: false,
-          ),
           body: SafeArea(
             child: ScanWait(
               photo: photo,
@@ -401,16 +397,9 @@ class _AdvicePageState extends State<AdvicePage> {
                         child: const Text('ساخت برنامه‌ی تازه'),
                       ),
                     ] else if (photo != null) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(28),
-                        child: Image(
-                          image: ResizeImage.resizeIfNeeded(820, null, photo),
-                          height: MediaQuery.sizeOf(context).height * .35,
-                          fit: BoxFit.cover,
-                          alignment: const Alignment(0, -.24),
-                          errorBuilder: (_, _, _) =>
-                              const Center(child: Text('عکس باز نشد')),
-                        ),
+                      ScanPortrait(
+                        photo: photo,
+                        label: online ? 'بررسی آنلاین' : 'بررسی هوشمند',
                       ),
                       gap,
                       Container(
@@ -423,7 +412,7 @@ class _AdvicePageState extends State<AdvicePage> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              online ? 'بررسی آنلاین' : 'بررسی هوشمند',
+                              online ? 'آماده‌ی بررسی' : 'نتیجه‌ی اسکن',
                               style: titleStyle.copyWith(color: heading),
                             ),
                             const SizedBox(height: 6),

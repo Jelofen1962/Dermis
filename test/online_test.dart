@@ -45,56 +45,64 @@ void main() {
     expect(count, 2);
   });
 
-  testWidgets('Not now continues online and the offer starts checked', (
-    t,
-  ) async {
-    t.view.devicePixelRatio = 1;
-    t.view.physicalSize = const Size(390, 844);
-    addTearDown(t.view.reset);
-    final messenger = t.binding.defaultBinaryMessenger;
-    final care = Care.shared;
-    final calls = <String>[];
-    messenger.setMockMethodCallHandler(bridge, (call) async {
-      calls.add(call.method);
-      if (call.method == 'modelStatus') {
-        return {
-          'installed': false,
-          'enabled': false,
-          'bytes': 479000000,
-          'space': 512000000,
-          'progress': -1,
-        };
-      }
-      return null;
-    });
-    addTearDown(() {
-      messenger.setMockMethodCallHandler(bridge, null);
-      care.skipOffer = false;
-      care.dark.value = false;
-    });
-    care.dark.value = true;
-    expect(studioTheme().brightness, Brightness.dark);
-    await t.pumpWidget(
-      MaterialApp(theme: studioTheme(), home: const PhotoPage()),
-    );
-    await t.pumpAndSettle();
-    final button = find.text('انتخاب از گالری');
-    await t.ensureVisible(button);
-    await t.tap(button);
-    await t.pumpAndSettle();
-    expect(
-      t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-      isTrue,
-    );
-    expect(calls, isNot(contains('downloadModels')));
-    await t.tap(find.text('فعلاً نه'));
-    await t.pumpAndSettle();
-    expect(calls, contains('onlineGallery'));
-    expect(care.skipOffer, isTrue);
-    calls.clear();
-    await t.tap(button);
-    await t.pumpAndSettle();
-    expect(calls, contains('onlineGallery'));
-    expect(find.byType(ModelControl), findsNothing);
-  });
+  testWidgets(
+    'Not now and both Online pickers work with battery saver enabled',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      final messenger = t.binding.defaultBinaryMessenger;
+      final care = Care.shared;
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(bridge, (call) async {
+        calls.add(call.method);
+        if (call.method == 'powerSaver') return true;
+        if (call.method == 'modelStatus') {
+          return {
+            'installed': false,
+            'enabled': false,
+            'bytes': 479000000,
+            'space': 512000000,
+            'progress': -1,
+          };
+        }
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(bridge, null);
+        care.mode = ScanMode.smart;
+        care.skipOffer = false;
+        care.dark.value = false;
+      });
+      care.dark.value = true;
+      expect(studioTheme().brightness, Brightness.dark);
+      await t.pumpWidget(
+        MaterialApp(theme: studioTheme(), home: const PhotoPage()),
+      );
+      await t.pumpAndSettle();
+      final button = find.text('انتخاب از گالری');
+      await t.ensureVisible(button);
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(
+        t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isTrue,
+      );
+      expect(calls, isNot(contains('downloadModels')));
+      await t.tap(find.text('فعلاً نه'));
+      await t.pumpAndSettle();
+      expect(calls, contains('onlineGallery'));
+      expect(care.skipOffer, isTrue);
+      calls.clear();
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(calls, contains('onlineGallery'));
+      expect(find.byType(ModelControl), findsNothing);
+      await t.tap(find.text('گرفتن عکس').hitTestable());
+      await t.pumpAndSettle();
+      expect(calls, contains('onlineCamera'));
+      expect(calls, isNot(contains('powerSaver')));
+      expect(find.text(powerNote), findsNothing);
+    },
+  );
 }

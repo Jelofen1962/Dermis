@@ -685,10 +685,6 @@ class _PhotoPageState extends State<PhotoPage> {
       final mode = rescan == null ? await prepareScan(context) : ScanMode.smart;
       if (mode == null || !mounted) return;
       if (mode == ScanMode.online) {
-        if (await channel.invokeMethod<bool>('powerSaver') == true) {
-          if (mounted) setState(() => problem = powerNote);
-          return;
-        }
         final photo = await channel.invokeMethod<Uint8List>(
           camera ? 'onlineCamera' : 'onlineGallery',
         );

@@ -113,6 +113,59 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+  testWidgets(
+    'rounded scan frame stays visible without pause controls in both modes',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 640);
+      addTearDown(t.view.reset);
+      final bytes = await t.runAsync(
+        () => File('art/portrait.png').readAsBytes(),
+      );
+      final photo = MemoryImage(bytes!);
+      for (final ai in [false, true]) {
+        await t.pumpWidget(
+          MaterialApp(
+            theme: studioTheme(),
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: const Size(320, 640),
+                disableAnimations: ai,
+                textScaler: const TextScaler.linear(1.2),
+              ),
+              child: Scaffold(
+                body: Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: ScanWait(
+                    ai: ai,
+                    phase: 1,
+                    stage: 'در حال بررسی تصویر',
+                    photo: photo,
+                    progress: ai ? null : .5,
+                    cancel: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pump(const Duration(milliseconds: 420));
+        final frame = find.byKey(const ValueKey('scanPortrait'));
+        expect(
+          t.widget<ClipRRect>(frame).borderRadius,
+          BorderRadius.circular(32),
+        );
+        expect(t.getSize(frame).width, 288);
+        expect(find.byType(IconButton), findsNothing);
+        expect(
+          find.text('لغو و پاک کردن این بررسی').hitTestable(),
+          findsOneWidget,
+        );
+        expect(t.takeException(), isNull);
+      }
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
   testWidgets('scan tips and cancellation work while waiting', (t) async {
     var stopped = false;
     await t.pumpWidget(

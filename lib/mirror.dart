@@ -39,7 +39,6 @@ class _ScanWaitState extends State<ScanWait>
     duration: const Duration(milliseconds: 2900),
   );
   int tip = 0;
-  bool paused = false;
   static const tips = [
     'برای مقایسه‌ی بهتر، هر بار در نور یکسان عکس بگیرید.',
     'مرطوب‌کننده را روی پوست کمی نم‌دار بزنید.',
@@ -49,7 +48,7 @@ class _ScanWaitState extends State<ScanWait>
 
   void syncMotion() {
     if (MediaQuery.disableAnimationsOf(context) ||
-        paused ||
+        widget.progress == 1 ||
         widget.photo == null) {
       sweep.stop();
     } else if (!sweep.isAnimating) {
@@ -77,52 +76,22 @@ class _ScanWaitState extends State<ScanWait>
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
     final value = widget.progress;
     return Column(
       children: [
         Expanded(
           child: ListView(
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             children: [
-              if (widget.photo case final photo?)
-                Stack(
-                  children: [
-                    _Portrait(photo: photo),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: RepaintBoundary(
-                          child: CustomPaint(painter: _Sweep(sweep, reduce)),
-                        ),
-                      ),
-                    ),
-                    if (!reduce)
-                      PositionedDirectional(
-                        top: 14,
-                        end: 16,
-                        child: IconButton.filledTonal(
-                          style: IconButton.styleFrom(
-                            backgroundColor: card,
-                            foregroundColor: heading,
-                          ),
-                          tooltip: paused
-                              ? 'ادامه‌ی پویانمایی'
-                              : 'توقف پویانمایی',
-                          icon: Icon(
-                            paused
-                                ? CupertinoIcons.play_fill
-                                : CupertinoIcons.pause_fill,
-                            size: 19,
-                          ),
-                          onPressed: () {
-                            setState(() => paused = !paused);
-                            syncMotion();
-                          },
-                        ),
-                      ),
-                  ],
-                )
-              else
+              if (widget.photo case final photo?) ...[
+                ScanPortrait(
+                  photo: photo,
+                  sweep: sweep,
+                  complete: value == 1,
+                  label: widget.ai ? 'راهنمای مراقبت' : 'اسکن هوشمند',
+                ),
+                gap,
+              ] else
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 36),
                   child: Center(
@@ -157,25 +126,23 @@ class _ScanWaitState extends State<ScanWait>
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 22),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      widget.ai ? 'راهنمای مراقبت' : 'اسکن هوشمند',
-                      style: titleStyle.copyWith(color: heading),
-                    ),
-                    const SizedBox(height: 4),
                     Semantics(
                       liveRegion: true,
                       child: AnimatedSwitcher(
-                        duration: motion(context, 190),
+                        duration: motion(context, 210),
                         layoutBuilder: (child, _) =>
                             child ?? const SizedBox.shrink(),
                         child: Text(
                           widget.stage,
                           key: ValueKey(widget.stage),
-                          style: hint.copyWith(color: quiet),
+                          style: titleStyle.copyWith(
+                            color: heading,
+                            fontSize: 19,
+                          ),
                         ),
                       ),
                     ),
@@ -253,8 +220,21 @@ class _ScanWaitState extends State<ScanWait>
                         ],
                       ),
                     gap,
-                    if (widget.questions case final questions?) questions,
+                    if (widget.questions case final questions?) ...[
+                      questions,
+                      gap,
+                    ],
                     TextButton(
+                      style: TextButton.styleFrom(
+                        backgroundColor: glass,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                      ),
                       onPressed: () =>
                           setState(() => tip = (tip + 1) % tips.length),
                       child: Row(
@@ -262,10 +242,22 @@ class _ScanWaitState extends State<ScanWait>
                           Icon(CupertinoIcons.wand_stars, color: heading),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
-                              tips[tip],
-                              style: hint,
-                              textAlign: TextAlign.start,
+                            child: AnimatedSize(
+                              duration: motion(context, 200),
+                              alignment: AlignmentDirectional.centerStart,
+                              child: AnimatedSwitcher(
+                                duration: motion(context, 180),
+                                layoutBuilder: (child, _) => Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: child,
+                                ),
+                                child: Text(
+                                  tips[tip],
+                                  key: ValueKey(tip),
+                                  style: hint.copyWith(color: ink),
+                                  textAlign: TextAlign.start,
+                                ),
+                              ),
                             ),
                           ),
                           const Icon(CupertinoIcons.chevron_left, size: 16),
@@ -295,57 +287,199 @@ class _ScanWaitState extends State<ScanWait>
   }
 }
 
+// Keep the scan decoration separate from the photo and result annotations.
+class ScanPortrait extends StatelessWidget {
+  const ScanPortrait({
+    super.key,
+    required this.photo,
+    required this.label,
+    this.sweep,
+    this.complete = false,
+  });
+  final ImageProvider photo;
+  final String label;
+  final Animation<double>? sweep;
+  final bool complete;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context) || complete;
+    final radius = BorderRadius.circular(32);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final height = (MediaQuery.sizeOf(context).height * .43)
+            .clamp(204.0, 428.0)
+            .toDouble();
+        final width = (box.maxWidth * MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(480, 1440);
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: card,
+            borderRadius: radius,
+            boxShadow: lift,
+          ),
+          child: ClipRRect(
+            key: const ValueKey('scanPortrait'),
+            borderRadius: radius,
+            child: SizedBox(
+              height: height,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image(
+                    image: ResizeImage.resizeIfNeeded(width, null, photo),
+                    fit: BoxFit.cover,
+                    alignment: const Alignment(0, -.22),
+                    gaplessPlayback: true,
+                    semanticLabel: 'عکس انتخابی',
+                    errorBuilder: (_, _, _) => ColoredBox(
+                      color: lilac,
+                      child: Center(
+                        child: Icon(
+                          CupertinoIcons.photo,
+                          color: heading,
+                          size: 36,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: [0, .25, .64, 1],
+                        colors: [
+                          Color(0x401b102a),
+                          Colors.transparent,
+                          Colors.transparent,
+                          Color(0x991b102a),
+                        ],
+                      ),
+                    ),
+                  ),
+                  RepaintBoundary(
+                    child: CustomPaint(painter: _Sweep(sweep, still)),
+                  ),
+                  PositionedDirectional(
+                    start: 16,
+                    end: 16,
+                    bottom: 14,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xdf21182c),
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              complete
+                                  ? CupertinoIcons.check_mark
+                                  : sweep == null
+                                  ? CupertinoIcons.photo
+                                  : CupertinoIcons.wand_stars,
+                              color: violet,
+                              size: 17,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                label,
+                                style: sub.copyWith(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _Sweep extends CustomPainter {
-  _Sweep(this.animation, this.still) : super(repaint: animation);
-  final Animation<double> animation;
+  _Sweep(this.animation, this.still) : super(repaint: still ? null : animation);
+  final Animation<double>? animation;
   final bool still;
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTRB(
-      size.width * .09,
-      size.height * .12,
-      size.width * .91,
-      size.height * .82,
-    );
-    final paint = Paint()
-      ..color = Colors.white
+    final frame = Rect.fromLTRB(22, 22, size.width - 22, size.height - 66);
+    if (frame.width < 60 || frame.height < 50) return;
+    final brush = Paint()
+      ..color = const Color(0xd9ffffff)
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
-    for (final p in [
-      rect.topLeft,
-      rect.topRight,
-      rect.bottomLeft,
-      rect.bottomRight,
+    for (final corner in [
+      frame.topLeft,
+      frame.topRight,
+      frame.bottomLeft,
+      frame.bottomRight,
     ]) {
+      final dx = corner.dx < frame.center.dx ? 1.0 : -1.0;
+      final dy = corner.dy < frame.center.dy ? 1.0 : -1.0;
       canvas.drawPath(
         Path()
-          ..moveTo(p.dx + (p.dx < rect.center.dx ? 22 : -22), p.dy)
-          ..lineTo(p.dx, p.dy)
-          ..lineTo(p.dx, p.dy + (p.dy < rect.center.dy ? 22 : -22)),
-        paint,
+          ..moveTo(corner.dx + dx * 22, corner.dy)
+          ..lineTo(corner.dx + dx * 12, corner.dy)
+          ..quadraticBezierTo(
+            corner.dx,
+            corner.dy,
+            corner.dx,
+            corner.dy + dy * 12,
+          )
+          ..lineTo(corner.dx, corner.dy + dy * 22),
+        brush,
       );
     }
-    final y =
-        rect.top +
-        rect.height *
-            (still ? .5 : Curves.easeInOut.transform(animation.value));
-    final light = Rect.fromLTRB(
-      rect.left,
-      y,
-      rect.right,
-      y + size.height * .12,
-    );
+    if (still || animation == null) return;
+    final t = Curves.easeInOutSine.transform(animation!.value);
+    final y = frame.top + 16 + (frame.height - 32) * t;
+    final beam = Rect.fromLTRB(frame.left + 6, y - 24, frame.right - 6, y + 24);
     canvas.drawRect(
-      light,
+      beam,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x78f7ebff), Color(0x00f7ebff)],
-        ).createShader(light),
+          colors: [Color(0x00e1c7ff), Color(0x66e1c7ff), Color(0x00e1c7ff)],
+        ).createShader(beam),
     );
-    canvas.drawLine(light.topLeft, light.topRight, paint);
+    canvas.drawLine(
+      Offset(beam.left, y),
+      Offset(beam.right, y),
+      Paint()
+        ..strokeWidth = 1.6
+        ..shader = const LinearGradient(
+          colors: [
+            Color(0x00ffffff),
+            Colors.white,
+            Colors.white,
+            Color(0x00ffffff),
+          ],
+        ).createShader(beam),
+    );
+    final glint = Offset(beam.left + beam.width * (.15 + .70 * t), y);
+    canvas.drawCircle(glint, 8, Paint()..color = const Color(0x47ffffff));
+    canvas.drawCircle(glint, 3, Paint()..color = Colors.white);
   }
 
   @override
@@ -360,13 +494,11 @@ class _Portrait extends StatelessWidget {
     this.points = const {},
     this.selected = '',
     this.select,
-    this.framed = false,
   });
   final ImageProvider photo;
   final Map<String, Offset> points;
   final String selected;
   final ValueChanged<String>? select;
-  final bool framed;
   @override
   Widget build(BuildContext context) {
     final height = (MediaQuery.sizeOf(context).height * .47).clamp(
@@ -495,19 +627,6 @@ class _Portrait extends StatelessWidget {
               ),
             ),
           ),
-          if (!framed)
-            IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0, .80, 1],
-                    colors: [paper.withAlpha(0), paper.withAlpha(0), paper],
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -740,7 +859,6 @@ class _MirrorResultState extends State<MirrorResult> {
               points: original ? const {} : points,
               selected: selected,
               select: pick,
-              framed: true,
             ),
             controls: !canOpen
                 ? null
