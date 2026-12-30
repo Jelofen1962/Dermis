@@ -194,7 +194,13 @@ void main() {
     await tester.pumpAndSettle();
     final row = find.byKey(ValueKey('entry-$id'));
     expect(tester.getSize(row).height, lessThanOrEqualTo(68));
-    expect(find.textContaining('۱۴:۳۷'), findsOneWidget);
+    expect(find.byIcon(Icons.schedule_rounded), findsOneWidget);
+    for (final label in ['آنلاین', '۱۴:۳۷']) {
+      final rich = tester.widget<RichText>(
+        find.descendant(of: find.text(label), matching: find.byType(RichText)),
+      );
+      expect(rich.text.style?.decoration, TextDecoration.none);
+    }
     expect(find.text('مقایسه'), findsNothing);
     expect(
       tester.getCenter(find.byIcon(Icons.document_scanner_outlined)).dx,

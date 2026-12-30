@@ -427,24 +427,10 @@ class _HistoryPageState extends State<HistoryPage> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 2),
-                                DefaultTextStyle(
-                                  style: DefaultTextStyle.of(context).style
-                                      .merge(
-                                        hint.copyWith(
-                                          fontSize: 12,
-                                          height: 1.5,
-                                          color: quiet,
-                                        ),
-                                      ),
-                                  child: Wrap(
-                                    spacing: 8,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      if (id != null) Text(mode),
-                                      Text(details),
-                                    ],
-                                  ),
+                                _ScanMetadata(
+                                  mode: id == null ? null : mode,
+                                  details: details,
+                                  selected: checked,
                                 ),
                               ],
                             ),
@@ -508,6 +494,61 @@ class _HistoryPageState extends State<HistoryPage> {
           ],
         );
       },
+    );
+  }
+}
+
+class _ScanMetadata extends StatelessWidget {
+  const _ScanMetadata({
+    required this.mode,
+    required this.details,
+    required this.selected,
+  });
+  final String? mode;
+  final String details;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final caption = hint.copyWith(
+      decoration: TextDecoration.none,
+      fontSize: 11.5,
+      height: 1.45,
+      color: quiet,
+      fontVariations: const [FontVariation('wght', 500)],
+    );
+    if (mode == null) return Text(details, style: caption);
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: selected
+                ? glass
+                : lilac.withValues(alpha: night ? 0.75 : 0.6),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+          child: Text(
+            mode!,
+            style: caption.copyWith(
+              color: heading,
+              fontSize: 11.5,
+              fontVariations: const [FontVariation('wght', 620)],
+            ),
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.schedule_rounded, size: 12, color: quiet),
+            const SizedBox(width: 3),
+            Flexible(child: Text(details, style: caption)),
+          ],
+        ),
+      ],
     );
   }
 }
